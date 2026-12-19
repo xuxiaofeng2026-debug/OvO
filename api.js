@@ -1,0 +1,443 @@
+/* OVO Web 前端 API 封装 —— 严格按《ovo-chatslo 服务端接口文档》3.0.30 实现
+ *
+ * 说明：所有请求经本地后端代理转发到官方服务器，客户端密钥、访问码等鉴权信息
+ *       全部保存在后端，前端代码中不包含任何密钥。
+ *       业务参数统一走 POST JSON body，由代理还原为文档定义的方法（GET/POST）与参数后转发。
+ */
+const API = (() => {
+  let token = localStorage.getItem('ovo_token') || '';
+  let me = null;
+  let lastForumId = null;
+  const POST_CACHE = {};
+  try { me = JSON.parse(localStorage.getItem('ovo_me') || 'null'); } catch (e) {}
+
+  function setAuth(t, user) {
+    token = t; me = user;
+    if (t) localStorage.setItem('ovo_token', t); else localStorage.removeItem('ovo_token');
+    if (user) localStorage.setItem('ovo_me', JSON.stringify(user)); else localStorage.removeItem('ovo_me');
+  }
+  function getMe() { return me; }
+
+  function fixAvatar(a) {
+    if (!a) return '';
+    return a;
+  }
+  function normUser(u) {
+    if (!u) return null;
+    const uid = u.id ?? u.uid;
+    return {
+      uid, id: uid,
+      nickname: u.name ?? u.nickname ?? u.nick_name ?? '用户' + uid,
+      name: u.name ?? u.nickname ?? u.nick_name,
+      avatar: fixAvatar(u.avatar),
+      signature: u.signature ?? '',
+      is_admin: !!(u.is_admin || u.is_admin === 1 || u.is_reviewer || uid === 1 || (typeof u.role === 'string' && /admin|owner|reviewer/i.test(u.role))),
+      coins: u.coins ?? 0,
+      online: !!(u.online || u.online === 1),
+    };
+  }
+
+  // 归一化响应：统一为 {code, msg, data}；成功 200。
+  // 官方结构：{ok:true, ...字段} 或 {ok:true, data:{...}}；失败 {ok:false, error|message}
+  function normalize(j) {
+    if (j == null) return { code: -1, msg: '空响应', data: {} };
+    if (j.code !== undefined) return { code: j.code, msg: j.msg || j.error || '', data: j.data || {}, raw: j };
+    if (j.ok === true) {
+      const data = Object.assign({}, j, (j.data && typeof j.data === 'object') ? j.data : {});
+      delete data.ok; delete data.data;
+      return { code: 200, msg: 'success', data, raw: j };
+    }
+    if (j.ok === false) {
+      const err = j.error || j.message || j.msg || '请求失败';
+      const code = /登录|token|未登录|失效/.test(err) ? 401 : 400;
+      return { code, msg: err, data: {}, raw: j };
+    }
+    return { code: -1, msg: '响应格式异常', data: {}, raw: j };
+  }
+
+  function splitPath(path) {
+    const i = path.indexOf('?');
+    if (i < 0) return { url: path, query: {} };
+    const query = {};
+    new URLSearchParams(path.slice(i + 1)).forEach((v, k) => { query[k] = v; });
+    return { url: path.slice(0, i), query };
+  }
+  async function req(method, path, body) {
+    const headers = { 'Content-Type': 'application/json' };
+    const { url, query } = splitPath(path);
+    const payload = Object.assign({}, query, (body && typeof body === 'object') ? body : {});
+    if (method === 'GET') payload.__method = 'GET';
+    let finalUrl = url.startsWith('/api/') ? url : '/api' + url;
+    if (token) finalUrl += '?_t=' + encodeURIComponent(token);
+    try {
+      const res = await fetch(finalUrl, { method: 'POST', headers, body: JSON.stringify(payload) });
+      const j = await res.json();
+      const out = normalize(j);
+      if (out.code === 401) { setAuth('', null); if (typeof onUnauthorized === 'function') onUnauthorized(); }
+      return out;
+    } catch (e) { return { code: -1, msg: '网络连接失败', data: {} }; }
+  }
+  const get = (p) => req('GET', p);
+  const post = (p, b) => req('POST', p, b || {});
+
+  // ============ 账号与系统 ============
+  async function login(name, password) {
+    // POST /login  {name, password}
+    const r = await post('/login', { name, password });
+    if (r.code === 200) {
+      const user = normUser(r.data.user || r.data);
+      r.data = { token: r.data.token, ...user, is_reviewer: r.data.is_reviewer, official_gid: r.data.official_gid };
+    }
+    return r;
+  }
+  async function register(data) {
+    // POST /register {name, password, email, code}
+    return post('/register', { name: data.nickname || data.name, password: data.password, email: data.email, code: data.code });
+  }
+  async function profile() {
+    const r = await get('/profile');
+    if (r.code === 200 && r.data.user) r.data = normUser(r.data.user);
+    return r;
+  }
+  async function updateProfile(data) {
+    // POST /profile {name, avatar, signature}
+    const body = {};
+    if (data.nickname !== undefined) body.name = data.nickname;
+    else if (data.name !== undefined) body.name = data.name;
+    if (data.avatar !== undefined) body.avatar = data.avatar;
+    if (data.signature !== undefined) body.signature = data.signature;
+    const r = await post('/profile', body);
+    if (r.code === 200 && r.data.user) r.data = normUser(r.data.user);
+    return r;
+  }
+  async function users(kw) {
+    const r = await get('/users?q=' + encodeURIComponent(kw || ''));
+    if (r.code === 200) {
+      const arr = r.data.users || r.data.list || [];
+      r.data = { list: arr.map(normUser) };
+    }
+    return r;
+  }
+
+  return {
+    setAuth, getMe, get, post, normUser, fixAvatar, normalize,
+    get token() { return token; },
+    ping: () => get('/health'),
+    login, register, profile, updateProfile, users, searchUser: users,
+
+    logout: () => post('/logout', {}),
+    resetPassword: (email, code, password) => post('/reset_password', { email, code, password }),
+    changePassword: (oldP, newP) => post('/change_password', { old_password: oldP, new_password: newP }),
+    emailCode: (email, scene) => post('/email_code', { email, scene: scene || 'register' }),
+    emailBind: (email, code) => post('/email_bind', { email, code }),
+    emailMy: () => get('/email_my'),
+    settings: () => get('/settings'),
+    saveSettings: (data) => post('/settings', data || {}),
+    unread: () => post('/unread', {}),
+    notifications: () => get('/notifications'),
+    banStatus: () => post('/my_ban_status', {}),
+    emailMyBound: () => get('/email_my'),
+
+    // ============ 好友 ============
+    async friends() {
+      const r = await get('/friends');
+      if (r.code === 200) {
+        const arr = r.data.friends || r.data.list || [];
+        r.data = { list: arr.map(normUser) };
+      }
+      return r;
+    },
+    async friendReqs() {
+      const r = await get('/friend_reqs');
+      if (r.code === 200) {
+        const arr = r.data.requests || r.data.list || [];
+        r.data = { list: arr.map(x => ({ ...x, from: x.from ?? x.uid ?? x.id, fromUser: normUser(x.user || x.fromUser || { id: x.from }) })) };
+      }
+      return r;
+    },
+    friendReq: (uid, msg) => post('/friend_req', { to: uid, msg }),
+    addFriend: (uid, msg) => post('/friend_req', { to: uid, msg }),
+    friendAccept: (id, from) => post('/friend_accept', { from: from ?? id }),
+    friendReject: (id, from) => post('/friend_reject', { from: from ?? id }),
+    delFriend: (uid) => post('/friend_delete', { uid }),
+    async blocks() {
+      const r = await get('/blocks');
+      if (r.code === 200) { const arr = r.data.blocks || r.data.list || []; r.data = { list: arr.map(normUser) }; }
+      return r;
+    },
+    block: (uid) => post('/block', { uid }),
+    unblock: (uid) => post('/unblock', { uid }),
+    friendCard: (uid) => get('/profile?id=' + uid),
+
+    // ============ 群聊 ============
+    async groups() {
+      const r = await get('/group_list');
+      if (r.code === 200) {
+        const arr = r.data.groups || r.data.list || [];
+        r.data = { list: arr.map(g => ({
+          gid: g.gid ?? g.id, group_name: g.name ?? g.group_name, name: g.name ?? g.group_name,
+          avatar: fixAvatar(g.avatar), member_count: g.member_count ?? g.members ?? 0,
+          notice: g.notice || '', my_role: g.my_role || g.role || 'member',
+          all_muted: !!(g.all_muted || g.mute_all), owner: g.owner, qrcode: g.qrcode, join_link: g.join_link,
+        })) };
+      }
+      return r;
+    },
+    async groupInfo(gid) {
+      const r = await get('/group_info?gid=' + gid);
+      if (r.code === 200) {
+        const g = r.data.group || r.data;
+        r.data = {
+          gid: g.gid ?? g.id, group_name: g.name ?? g.group_name, avatar: fixAvatar(g.avatar),
+          member_count: g.members?.length ?? g.member_count ?? 0,
+          notice: g.notice || '', owner: g.owner, admins: g.admins || [],
+          my_role: g.my_role || g.role || 'member', all_muted: !!(g.all_muted || g.mute_all),
+          i_am_kicked: !!g.i_am_kicked, i_am_muted: !!g.i_am_muted,
+          members: (g.members || []).map(m => typeof m === 'object'
+            ? { ...normUser(m), role: m.role || 'member', muted: !!m.muted }
+            : { uid: m, role: 'member' }),
+        };
+      }
+      return r;
+    },
+    groupMembers: async (gid) => {
+      const r = await get('/group_info?gid=' + gid);
+      if (r.code === 200) {
+        const g = r.data.group || r.data;
+        const arr = g.members || [];
+        r.data = { list: arr.map(m => typeof m === 'object'
+          ? { ...normUser(m), role: m.role || 'member' }
+          : { uid: m, nickname: '用户' + m, avatar: '', role: 'member' }) };
+      }
+      return r;
+    },
+    groupCreate: (name, members) => post('/group_create', { name, members: members || [] }),
+    groupJoin: (gid) => post('/group_join', { gid }),
+    groupAdd: (gid, uid) => post('/group_add', { gid, uid }),
+    groupKick: (gid, uid) => post('/group_remove', { gid, uid }),
+    groupTransfer: (gid, uid) => post('/group_transfer', { gid, uid }),
+    groupRename: (gid, name) => post('/group_rename', { gid, name }),
+    groupNotice: (gid, content) => post('/group_notice', { gid, notice: content }),
+    groupNoticeAck: (gid) => post('/group_notice_ack', { gid }),
+    groupQuit: (gid) => post('/group_quit', { gid }),
+    groupDelete: (gid) => post('/group_delete', { gid }),
+    groupMute: (gid, uid) => post('/group_mute_member', { gid, uid, on: 1 }),
+    groupUnmute: (gid, uid) => post('/group_mute_member', { gid, uid, on: 0 }),
+    groupAllMute: (gid, on) => post('/group_mute', { gid, on: on ? 1 : 0, mute_all: 1 }),
+    groupTodo: (gid, content, title) => post('/group_todo', { gid, title: title || '', content, action: 'add' }),
+    groupPoll: (gid, title, options) => post('/group_poll', { gid, title, options, action: 'add' }),
+    // 以下 3.0.30 文档未定义，保留旧接口仅作兼容
+    groupSetAdmin: (gid, uid, on) => post('/group_set_admin', { gid, uid, on: on ? 1 : 0 }),
+    groupUnkick: (gid, uid) => post('/group_unkick', { gid, uid }),
+
+    // ============ 消息 ============
+    async getMsg(type, id) {
+      const path = type === 'group' ? '/history?gid=' + id : '/history?to=' + id;
+      const r = await get(path);
+      if (r.code === 200) {
+        const arr = r.data.messages || r.data.list || [];
+        r.data = { list: arr.map(normMsg), has_more: !!r.data.has_more };
+      }
+      return r;
+    },
+    sendMsg: async (type, id, msgType, content) => {
+      const body = type === 'group'
+        ? { gid: Number(id), type: msgType, content }
+        : { to: Number(id), type: msgType, content };
+      const r = await post('/send', body);
+      if (r.code === 200 && r.data.message) r.data = normMsg(r.data.message);
+      else if (r.code === 200 && r.data.id != null) {
+        const m = getMe() || {};
+        r.data = {
+          id: r.data.id, msg_id: r.data.id,
+          from: m.uid, from_uid: m.uid, nickname: m.nickname, avatar: m.avatar,
+          type: msgType, msg_type: msgType, content,
+          time: Date.now(), read: false, recalled: false,
+          target_type: type, target_id: Number(id),
+        };
+      }
+      return r;
+    },
+    async stream(cursor) {
+      const r = await get('/stream?mode=poll&fast=1&cursor=' + encodeURIComponent(cursor || ''));
+      if (r.code === 200) {
+        const events = r.data.events || [];
+        const msgs = events.filter(e => e.type === 'message' && e.message).map(e => normMsg(e.message));
+        r.data = { list: msgs, cursor: r.data.cursor || r.data.next_cursor || '', events };
+      }
+      return r;
+    },
+    recall: (msgId) => post('/recall', { id: msgId }),
+    editMsg: (msgId, content) => post('/msg_edit', { id: msgId, content }),
+    read: (type, id, msgId) => post('/read', type === 'group' ? { ids: [msgId], gid: id } : { ids: [msgId], peer: id }),
+    ack: (ids) => post('/ack', { ids: Array.isArray(ids) ? ids : [ids] }),
+    react: (id, emoji) => post('/react', { id, emoji: emoji || '👍' }),
+    typing: (gid, uid) => post('/typing', gid ? { gid } : { to: uid }),
+    pat: (uid, gid) => post('/pat', gid ? { gid } : { to: uid }),
+    newyearMsg: (text, cid) => post('/newyear_msg', { text, cid }),
+    danmakuList: (mid) => post('/danmaku_list', { mid }),
+    danmaku: (content, mid) => post('/danmaku_send', { mid, text: content }),
+
+    // ============ 上传（文档：POST /upload，裸字节 + 真实 Content-Type + X-File-Name） ============
+    async upload(dataUrl, name) {
+      try {
+        let payload, mime = 'application/octet-stream';
+        if (/^data:/.test(dataUrl)) {
+          const m = /^data:([^;]+);base64,/.exec(dataUrl);
+          if (m) mime = m[1];
+          payload = await (await fetch(dataUrl)).blob();
+          if (payload.type) mime = payload.type;
+        } else if (dataUrl && typeof dataUrl === 'object' && typeof dataUrl.type === 'string') {
+          payload = dataUrl; mime = dataUrl.type || mime;
+        } else payload = dataUrl;
+        const headers = { 'X-File-Name': name || 'file', 'Content-Type': mime };
+        const url = '/api/upload' + (token ? '?_t=' + encodeURIComponent(token) : '');
+        const res = await fetch(url, { method: 'POST', headers, body: payload });
+        const j = await res.json();
+        return normalize(j);
+      } catch (e) { return { code: -1, msg: '上传失败', data: {} }; }
+    },
+
+    // ============ 论坛 ============
+    async forumPosts(page) {
+      // 文档：POST /forum_posts {q}
+      const r = await post('/forum_posts', { q: '' });
+      if (r.code === 200) {
+        const arr = r.data.posts || r.data.list || [];
+        r.data = { list: arr.map(p => normPost(p)), has_more: r.data.has_more || arr.length >= 10 };
+        arr.forEach(p => { POST_CACHE[p.id] = normPost(p); });
+      }
+      return r;
+    },
+    async forumDetail(id) {
+      // 3.0.30 文档没有 forum_detail：从列表缓存取
+      let p = POST_CACHE[id];
+      if (!p) {
+        const r = await post('/forum_posts', { q: '' });
+        const arr = r.data.posts || r.data.list || [];
+        arr.forEach(x => { POST_CACHE[x.id] = normPost(x); });
+        p = POST_CACHE[id];
+      }
+      if (p) return { code: 200, msg: 'success', data: p };
+      return { code: 404, msg: '帖子不存在或已被删除', data: {} };
+    },
+    forumPost: (title, content, imgs) => post('/forum_post', {
+      text: (title ? title + '\n' : '') + (content || ''),
+      images: imgs || [], video: null, tags: [],
+    }),
+    forumDel: (id) => post('/forum_del', { id, post_id: id }),
+    forumCoin: (id, n) => post('/forum_coin', { pid: id, count: Number(n) }),
+    forumLike: (id) => post('/forum_like', { pid: id }),
+    forumFav: (id) => post('/forum_favorite', { post_id: id, pid: id }),
+    async forumReplies(id) {
+      // 文档写 POST /forum_replies {id,page,size}；实测 POST 报 unknown_forum_action，GET 可用 → 先按文档，失败回退 GET
+      let r = await post('/forum_replies', { id, page: 1, size: 50 });
+      if (r.code !== 200 && /unknown_forum_action/i.test(r.msg || '')) {
+        r = await get('/forum_replies?id=' + id);
+      }
+      if (r.code === 200) {
+        const arr = r.data.replies || r.data.list || [];
+        r.data = { list: arr.map(x => ({
+          ...x,
+          uid: x.uid ?? x.user_id,
+          text: x.text ?? x.content ?? '',
+          time: (x.ts || x.time || 0) * (String(x.ts || x.time || '').length <= 10 ? 1000 : 1),
+          user: normUser(x.user || { id: x.uid, name: x.name, avatar: x.avatar }),
+        })) };
+      }
+      return r;
+    },
+    forumReply: (id, text) => post('/forum_reply', { pid: id, text }),
+    forumDelReply: (id, pid) => post('/forum_del_reply', { pid: pid || '', rid: id, id }),
+    forumPinReply: (id, pid) => post('/forum_pin_reply', { pid: pid || '', rid: id }),
+    myFavs: async () => {
+      const r = await get('/vfav_list');
+      if (r.code === 200) { const arr = r.data.list || r.data.posts || r.data.videos || []; r.data = { list: arr.map(normPost) }; }
+      return r;
+    },
+
+    // ============ 签到/积分/跨年 ============
+    checkinMy: async () => {
+      const r = await get('/checkin_my');
+      if (r.code === 200) {
+        const c = r.data.checkin || {};
+        r.data = { checked: !!c.today, days: c.streak ?? 0, best: c.best ?? 0, total: c.total ?? 0, coins: r.data.coins ?? c.coins ?? 0 };
+      }
+      return r;
+    },
+    checkin: () => post('/checkin', {}),
+    checkinRank: async () => {
+      const r = await get('/checkin_rank');
+      if (r.code === 200) {
+        const arr = r.data.rank || r.data.list || [];
+        r.data = { list: arr.map((x, i) => ({ ...normUser(x.user || x), days: x.days ?? x.streak ?? 0, rank: x.rank ?? i + 1 })) };
+      }
+      return r;
+    },
+    coinMy: () => get('/coin_my'),
+    newyear: () => get('/newyear'),
+    countdown: () => get('/newyear'),
+    newyearMessages: () => get('/newyear_messages'),
+
+    // ============ 公共/管理 ============
+    announcement: async () => {
+      const r = await get('/announcement');
+      if (r.code === 200) {
+        let arr = r.data.list || r.data.announcements || [];
+        if (!arr.length && r.data.notice) {
+          arr = [{ title: '系统公告', content: r.data.notice.text || '', time: (r.data.notice.ts || 0) * 1000, author: r.data.notice.author }];
+        }
+        r.data = { list: arr };
+      }
+      return r;
+    },
+    announcementSet: (text, force) => post('/announcement_set', { text, force: force ? 1 : 0 }),
+    adminList: () => get('/admin_list'),
+    adminBanned: () => get('/admin_banned'),
+    adminBan: (uid, on) => post('/admin_ban', { uid, on: on ? 1 : 0 }),
+    adminTakedown: (id, kind) => post('/admin_takedown', { kind: kind || 'post', id, reason: '' }),
+    contributors: async () => {
+      const r = await get('/contributors');
+      if (r.code === 200) { const arr = r.data.list || []; r.data = { list: arr.map(normUser) }; }
+      return r;
+    },
+  };
+
+  function normMsg(m) {
+    const from = m.from ?? m.from_uid ?? m.uid;
+    const to = m.to ?? m.target_id;
+    return {
+      id: m.id ?? m.msg_id, msg_id: m.id ?? m.msg_id, from, from_uid: from,
+      to, target_id: to,
+      target_type: m.target_type || (m.gid ? 'group' : 'user'), gid: m.gid,
+      nickname: m.from_name || m.name || m.nickname || ('用户' + from),
+      avatar: fixAvatar(m.from_avatar || m.avatar),
+      type: m.type || m.msg_type || 'text', msg_type: m.type || m.msg_type || 'text',
+      content: m.content ?? m.text ?? '',
+      time: (m.ts || m.time || 0) * (String(m.ts || m.time || '').length <= 10 ? 1000 : 1),
+      duration: m.duration,
+      read: !!(m.read || m.acked || (m.read_by && m.read_by.length)),
+      recalled: !!(m.recalled || m.recall), edited: !!m.edited,
+      quote: m.quote, mentions: m.mentions,
+    };
+  }
+  function normPost(p) {
+    return {
+      ...p,
+      title: p.title || (p.text ? String(p.text).split('\n')[0].slice(0, 30) : ''),
+      content: p.content ?? p.text ?? '',
+      text: p.text ?? p.content ?? '',
+      uid: p.uid ?? p.user_id, user: normUser(p.user || { id: p.uid ?? p.user_id, name: p.name, avatar: p.avatar }),
+      imgs: p.images || p.imgs || [], images: p.images || p.imgs || [],
+      coins: p.coinCount ?? p.coins ?? 0,
+      likes: p.likeCount ?? p.likes ?? 0, liked: !!p.liked,
+      favs: p.favCount ?? p.favs ?? 0,
+      reply_count: p.replyCount ?? p.reply_count ?? p.replies ?? 0,
+      pinned: !!p.pinned,
+      time: (p.ts || p.time || 0) * (String(p.ts || p.time || '').length <= 10 ? 1000 : 1),
+    };
+  }
+})();
+function onUnauthorized() {
+  if (location.hash !== '#login' && location.hash !== '#register') { location.hash = '#login'; }
+}

@@ -1,0 +1,636 @@
+/* OVO 聊天室 Web 版 —— 主应用 */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DEFAULT_AV = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" rx="16" fill="#5B8DEF"/><text x="40" y="54" font-size="40" fill="#fff" text-anchor="middle" font-family="sans-serif">O</text></svg>');
+const avatar = (u, size = '') => `<img class="avatar ${size}" src="${esc(u.avatar || DEFAULT_AV)}" alt="" onerror="this.onerror=null;this.src='${DEFAULT_AV}'">`;
+const fmtTime = t => { const d = new Date(t), n = new Date(); if (d.toDateString() === n.toDateString()) return d.toTimeString().slice(0, 5); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const fmtFull = t => new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const ICON = {
+  chat: '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8A8.5 8.5 0 0 1 12 20a8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.4 8.4 0 0 1 16.3 4.4 8.5 8.5 0 0 1 21 11.5z"/></svg>',
+  friends: '<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>',
+  group: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5.1a3 3 0 0 1 0 5.8M22 20a6 6 0 0 0-3-5.2"/></svg>',
+  forum: '<svg viewBox="0 0 24 24"><path d="M4 4h16v12H8l-4 4z"/><path d="M8 8h8M8 12h5"/></svg>',
+  checkin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l2.5 2.5L16 9"/></svg>',
+  settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21h-4v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3v-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3.1V3h4v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21v4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  admin: '<svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  search: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg>',
+  plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
+  emoji: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
+  mic: '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>',
+  send: '<svg viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>',
+  more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>',
+  coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h6M9 14h6"/></svg>',
+  like: '<svg viewBox="0 0 24 24"><path d="M7 10v11H3V10zM7 10l5-8a2 2 0 0 1 3 2l-1 6h6a2 2 0 0 1 2 2.4l-2 8a2 2 0 0 1-2 1.6H7"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="M12 2l3 6 6 .9-4.5 4.4 1 6.2L12 17l-5.5 2.5 1-6.2L3 8.9 9 8z"/></svg>',
+  comment: '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8A8.5 8.5 0 0 1 12 20a8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.5 8.5 0 0 1 21 11.5z"/></svg>',
+  qr: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM19 19h2v2h-2z"/></svg>',
+};
+
+const S = { view: 'chat', chatType: null, chatId: null, search: '', listTab: 'all', unread: {}, pollTimer: null, cursor: 0 };
+
+function toast(msg, ms = 2200) {
+  $$('.toast').forEach(t => t.remove());
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
+  document.body.appendChild(el); setTimeout(() => el.remove(), ms);
+}
+function modal(title, bodyHtml, footHtml) {
+  closeModal();
+  const m = document.createElement('div'); m.className = 'mask';
+  m.innerHTML = `<div class="modal"><h3>${title}</h3><div class="modal-body">${bodyHtml}</div><div class="modal-foot">${footHtml || '<button class="btn" onclick="closeModal()">关闭</button>'}</div></div>`;
+  m.id = 'modal-root'; m.onclick = e => { if (e.target === m) closeModal(); };
+  document.body.appendChild(m);
+}
+function closeModal() { const m = $('#modal-root'); if (m) m.remove(); }
+function confirmBox(text, onYes) {
+  modal('确认操作', `<p style="color:var(--ink2);line-height:1.7">${esc(text)}</p>`,
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="cfmYes">确定</button>`);
+  $('#cfmYes').onclick = () => { closeModal(); onYes(); };
+}
+
+/* ============ 登录页 ============ */
+function renderAuth() {
+  const mode = location.hash === '#register' ? 'register' : 'login';
+  $('#app').innerHTML = `<div class="auth">
+    <div class="auth-card">
+      <div class="auth-logo">O</div>
+      <h1>OVO 聊天室</h1>
+      <p class="sub">聊天 · 视频 · 论坛 · Web 版</p>
+      <div class="tabs-auth">
+        <button class="${mode === 'login' ? 'on' : ''}" onclick="location.hash='#login'">登录</button>
+        <button class="${mode === 'register' ? 'on' : ''}" onclick="location.hash='#register'">注册</button>
+      </div>
+      <div id="authForm"></div>
+      <div class="auth-foot">© 2026 ovo-chatslo · Web 版</div>
+    </div>
+  </div>`;
+  renderAuthForm(mode);
+}
+function renderAuthForm(mode) {
+  const box = $('#authForm'); if (!box) return;
+  if (mode === 'login') {
+    box.innerHTML = `<div class="field"><label>账号 ID / 邮箱</label><input id="aUid" placeholder="输入官方账号 ID 或邮箱" value="1007"></div>
+      <div class="field"><label>密码</label><input id="aPwd" type="password" placeholder="输入密码" value="123456"></div>
+      <div class="auth-err" id="authErr"></div>
+      <button class="btn btn-primary btn-block" id="authSubmit">登 录</button>
+      <div class="demo-tip">使用你的 <b>OVO 官方账号</b> 登录（与安卓 App 同一账号体系）。<br>体验账号：<b>1007</b> / 密码 <b>123456</b></div>`;
+    $('#authSubmit').onclick = async () => {
+      const btn = $('#authSubmit'); btn.disabled = true; btn.textContent = '登录中…';
+      const r = await API.login($('#aUid').value.trim(), $('#aPwd').value);
+      btn.disabled = false; btn.textContent = '登 录';
+      if (r.code === 200) { API.setAuth(r.data.token, r.data); location.hash = '#chat'; await boot(); }
+      else $('#authErr').textContent = r.msg || '登录失败';
+    };
+    $('#aPwd').onkeydown = e => { if (e.key === 'Enter') $('#authSubmit').click(); };
+  } else {
+    box.innerHTML = `<div class="field"><label>邮箱</label><input id="rEmail" placeholder="用于接收验证码"></div>
+      <div class="field"><label>邮箱验证码</label><div class="row"><input id="rCode" placeholder="6 位验证码" style="flex:1"><button class="btn btn-sm" id="rSendCode">获取验证码</button></div></div>
+      <div class="field"><label>昵称</label><input id="rNick" placeholder="你的昵称"></div>
+      <div class="field"><label>密码（至少 3 位）</label><input id="rPwd" type="password" placeholder="设置密码"></div>
+      <div class="auth-err" id="authErr"></div>
+      <button class="btn btn-primary btn-block" id="authSubmit">注 册</button>`;
+    let codeTimer = null;
+    $('#rSendCode').onclick = async () => {
+      const email = $('#rEmail').value.trim();
+      if (!email.includes('@')) { $('#authErr').textContent = '请先填写有效邮箱'; return; }
+      const r = await API.emailCode(email);
+      if (r.code === 200) {
+        toast('验证码已发送，请查收邮箱');
+        let s = 60; $('#rSendCode').disabled = true;
+        codeTimer = setInterval(() => { $('#rSendCode').textContent = s + 's'; if (--s < 0) { clearInterval(codeTimer); $('#rSendCode').disabled = false; $('#rSendCode').textContent = '重新获取'; } }, 1000);
+      } else $('#authErr').textContent = r.msg || '发送失败';
+    };
+    $('#authSubmit').onclick = async () => {
+      const r = await API.register({ email: $('#rEmail').value.trim(), code: $('#rCode').value.trim(), nickname: $('#rNick').value.trim(), password: $('#rPwd').value });
+      if (r.code === 200) {
+        // 注册成功后官方可能直接返回 token，否则引导登录
+        if (r.data.token) { API.setAuth(r.data.token, API.normUser(r.data.user || r.data)); location.hash = '#chat'; boot(); }
+        else { $('#authErr').style.color = 'var(--green)'; $('#authErr').textContent = '注册成功，请切换到登录页登录'; }
+      } else $('#authErr').textContent = r.msg || '注册失败';
+    };
+  }
+}
+
+/* ============ 主框架 ============ */
+const NAV = [
+  { key: 'chat', icon: 'chat', label: '消息' },
+  { key: 'friends', icon: 'friends', label: '好友' },
+  { key: 'groups', icon: 'group', label: '群聊' },
+  { key: 'forum', icon: 'forum', label: '论坛' },
+  { key: 'checkin', icon: 'checkin', label: '签到' },
+  { key: 'settings', icon: 'settings', label: '我的' },
+];
+function renderShell() {
+  const me = API.getMe();
+  const isAdmin = me.is_admin;
+  const navs = [...NAV];
+  if (isAdmin) navs.splice(7, 0, { key: 'admin', icon: 'admin', label: '管理' });
+  $('#app').innerHTML = `<div class="shell" id="shell">
+    <div class="rail" id="rail">
+      <button class="rail-expand" onclick="toggleRail()" title="展开侧边栏">»</button>
+      <div class="rail-top"><div class="rail-logo">O</div><button class="rail-toggle" onclick="toggleRail()" title="隐藏侧边栏">«</button></div>
+      ${navs.map(n => `<button class="rail-item ${S.view === n.key ? 'on' : ''}" data-nav="${n.key}">${ICON[n.icon]}<span>${n.label}</span>${n.key === 'friends' ? '<i class="badge hidden" id="reqBadge"></i>' : ''}</button>`).join('')}
+      <div class="rail-spacer"></div>
+      <img class="rail-me" src="${esc(me.avatar)}" title="${esc(me.nickname)}" onclick="go('settings')">
+    </div>
+    <div class="main-col"><div id="stage"></div></div>
+  </div>`;
+  $$('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav));
+  if (localStorage.getItem('ovo_rail') === 'hidden') document.body.classList.add('rail-collapsed');
+  loadReqBadge();
+}
+function toggleRail() {
+  const collapsed = document.body.classList.toggle('rail-collapsed');
+  localStorage.setItem('ovo_rail', collapsed ? 'hidden' : 'shown');
+}
+function loadReqBadge() {
+  API.friendReqs().then(r => { const b = $('#reqBadge'); if (b) { if (r.data.list?.length) { b.textContent = r.data.list.length; b.classList.remove('hidden'); } else b.classList.add('hidden'); } });
+}
+function go(view) {
+  S.view = view;
+  $$('.rail-item').forEach(b => b.classList.toggle('on', b.dataset.nav === view));
+  renderView();
+}
+function renderView() {
+  if (!$('#stage')) return;
+  if (S.view === 'chat') renderChatView();
+  else if (S.view === 'friends') renderFriendsView();
+  else if (S.view === 'groups') renderGroupsView();
+  else if (S.view === 'forum') renderForumView();
+  else if (S.view === 'checkin') renderCheckinView();
+  else if (S.view === 'admin') renderAdminView();
+  else if (S.view === 'settings') renderSettingsView();
+}
+
+/* ============ 消息：会话 + 聊天 ============ */
+let convData = [];
+async function renderChatView(stage) {
+  const me = API.getMe();
+  stage = stage || $('#stage');
+  if (!stage) return;
+  stage.innerHTML = `<div class="list-pane" id="convPane">
+      <div class="list-head"><h2>消息</h2>
+        <div class="row"><button class="icon-btn" title="发起群聊" onclick="go('groups')">${ICON.plus}</button><button class="icon-btn" title="搜索用户" onclick="modalSearchUser()">${ICON.search}</button></div>
+      </div>
+      <div class="searchbar">${ICON.search}<input id="convSearch" placeholder="搜索会话" value="${esc(S.search)}"></div>
+      <div class="list-scroll" id="convList"></div>
+    </div>
+    <div class="chat-pane" id="chatPane"></div>`;
+  $('#convSearch').oninput = e => { S.search = e.target.value; renderConvList(); };
+  await loadConversations();
+  if (S.chatId) openChat(S.chatType, S.chatId, true);
+  else renderChatPlaceholder();
+}
+async function loadConversations() {
+  const [fr, gr] = await Promise.all([API.friends(), API.groups()]);
+  const list = [];
+  (fr.data.list || []).forEach(u => list.push({ type: 'user', id: u.uid, name: u.nickname, avatar: u.avatar, sub: u.signature || '[消息]', time: 0, web: u.uid === 1 }));
+  (gr.data.list || []).forEach(g => list.push({ type: 'group', id: g.gid, name: g.group_name, avatar: g.avatar, sub: g.notice || '群聊', time: 0 }));
+  const sr = await API.stream(S.cursor);
+  (sr.data.list || []).forEach(m => {
+    const c = list.find(x => x.type === m.target_type && String(x.id) === String(m.target_type === 'group' ? m.target_id : (m.from == API.getMe().uid ? m.target_id : m.from)));
+    if (c) { c.sub = (m.recalled ? '[消息已撤回]' : (m.type === 'text' ? m.content : '[' + m.type + ']')); c.time = m.time; c.raw = m; }
+  });
+  convData = list.sort((a, b) => b.time - a.time);
+  renderConvList();
+}
+function renderConvList() {
+  const el = $('#convList'); if (!el) return;
+  const q = S.search.trim();
+  const list = convData.filter(c => !q || c.name.includes(q));
+  if (!list.length) { el.innerHTML = `<div class="empty">${ICON.chat}<p>还没有会话，去好友或群聊页发起吧</p></div>`; return; }
+  el.innerHTML = list.map(c => `<div class="conv ${S.chatType === c.type && String(S.chatId) === String(c.id) ? 'on' : ''}" onclick="openChat('${c.type}','${c.id}')">
+      ${avatar({ avatar: c.avatar }, '')}
+      <div class="conv-main"><div class="conv-top"><span class="conv-name">${esc(c.name)}${c.web ? '<span class="tag-web">站长</span>' : ''}</span><span class="conv-time">${c.time ? fmtTime(c.time) : ''}</span></div>
+      <div class="conv-msg">${esc(c.sub)}</div></div>
+    </div>`).join('');
+}
+function renderChatPlaceholder() {
+  $('#chatPane').innerHTML = `<div class="content-pane"><div class="hero-empty" style="margin:auto"><div class="big">💬</div><h2 style="color:var(--ink)">OVO 聊天室</h2><p>选择一个会话开始聊天，或从好友 / 群聊页发起新对话</p></div></div>`;
+}
+async function openChat(type, id, keepScroll) {
+  S.chatType = type; S.chatId = id;
+  $$('.conv').forEach(c => c.classList.remove('on'));
+  let title, sub, av;
+  if (type === 'user') { const r = await API.users(''); const u = (r.data.list || []).find(x => x.uid == id) || (await API.profile().data); title = u.nickname || ('用户 ' + id); av = u.avatar; sub = u.signature || ''; }
+  else { const g = (await API.groupInfo(id)).data; title = g.group_name; av = g.avatar; sub = `${g.member_count} 位成员` + (g.notice ? ' · ' + g.notice : ''); }
+  const info = { title, sub, av, web: type === 'user' && id == 1 };
+  const pane = $('#chatPane');
+  pane.innerHTML = `<div class="chat-head">
+      <button class="icon-btn" onclick="backToList()" title="返回会话列表">${ICON.back}</button>
+      ${avatar({ avatar: info.av }, 'sm')}
+      <div class="info"><h3>${esc(info.title)}${info.web ? '<span class="tag-web">站长</span>' : ''}</h3><p>${esc(info.sub)}</p></div>
+      ${type === 'group' ? `<button class="icon-btn" onclick="openGroupInfo(${id})">${ICON.more}</button>` : `<button class="icon-btn" onclick="openFriendCard(${id})">${ICON.more}</button>`}
+    </div>
+    <div class="chat-body" id="msgBody"></div>
+    <div class="chat-foot">
+      <div class="toolbar">
+        <button title="表情" onclick="toggleEmoji()">${ICON.emoji}</button>
+        <button title="图片" onclick="sendImage('${type}','${id}')">${ICON.image}</button>
+        <button title="语音消息" onclick="toast('当前客户端仅支持发送文字消息')">${ICON.mic}</button>
+        <button title="群公告" onclick="${type === 'group' ? `openGroupInfo(${id})` : `toast('个人聊天')`}">${ICON.more}</button>
+      </div>
+      <div class="composer"><textarea id="msgInput" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea><button class="send-btn" onclick="doSend()">发送</button></div>
+      <div class="emoji-pop hidden" id="emojiPop"></div>
+    </div>`;
+  // 移动端：打开会话后隐藏左侧会话列表，避免遮挡聊天界面
+  const cp = $('#convPane'); if (cp) cp.classList.add('hide');
+  $('#msgInput').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } };
+  buildEmoji();
+  await loadMessages();
+  if (!keepScroll) $('#msgBody').scrollTop = $('#msgBody').scrollHeight;
+}
+function backToList() { S.chatId = null; renderChatView(); const cp = $('#convPane'); if (cp) cp.classList.remove('hide'); }
+function buildEmoji() {
+  const set = ['😀','😂','🥰','😍','😎','🤔','😭','😡','👍','👎','👏','🙏','💪','🎉','❤️','🔥','✨','🌈','☀️','🌙','🍔','☕','🎮','💯'];
+  $('#emojiPop').innerHTML = set.map(e => `<button onclick="insertEmoji('${e}')">${e}</button>`).join('');
+}
+function insertEmoji(e) { const i = $('#msgInput'); i.value += e; i.focus(); }
+function toggleEmoji() { $('#emojiPop').classList.toggle('hidden'); }
+function doSend() {
+  const i = $('#msgInput'), text = i.value.trim(); if (!text) return;
+  i.value = ''; API.sendMsg(S.chatType, S.chatId, 'text', text).then(r => { if (r.code === 200) { appendLocalMsg(r.data); } else toast(r.msg); });
+}
+function sendImage(type, id) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = () => { const f = inp.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = async () => { const r = await API.upload(rd.result, f.name); if (r.code === 200) { const s = await API.sendMsg(type, id, 'image', r.data.url); appendLocalMsg(s.data); } else toast('上传失败'); }; rd.readAsDataURL(f); };
+  inp.click();
+}
+async function loadMessages() {
+  const r = await API.getMsg(S.chatType, S.chatId, 0);
+  const body = $('#msgBody'); if (!body) return;
+  const list = r.data.list || [];
+  if (!list.length) { body.innerHTML = `<div class="empty" style="margin:auto">还没有消息，打个招呼吧</div>`; return; }
+  body.innerHTML = list.map(msgBubble).join('');
+}
+function msgBubble(m) {
+  const me = API.getMe(); const mine = m.from == me.uid || m.from_uid == me.uid;
+  let inner;
+  if (m.recalled) inner = `<div class="msg-recall">${esc(m.content || '消息已撤回')}</div>`;
+  else if (m.type === 'image' || m.msg_type === 'image') inner = `<img class="msg-img" src="${esc(m.content)}" onclick="window.open('${esc(m.content)}')">`;
+  else if (m.type === 'audio' || m.msg_type === 'audio') inner = `<div class="msg-audio"><span class="play">▶</span><span>${m.duration ? m.duration + '″' : '语音'}</span></div>`;
+  else if (m.type === 'file' || m.msg_type === 'file') inner = `<div class="msg-file">📎 文件</div>`;
+  else if (m.type === 'card') inner = `<div class="msg-card"><b>👤 个人名片</b><div class="small muted mt8">点击查看资料</div></div>`;
+  else inner = `<div class="msg-bubble">${renderText(m.content)}</div>`;
+  return `<div class="msg-row ${mine ? 'me' : ''}" data-mid="${m.id}">
+    ${avatar({ avatar: m.avatar }, 'msg-avatar')}
+    <div class="msg-col">${!mine && m.nickname ? `<span class="msg-sender">${esc(m.nickname)}${m.from == 1 ? '<span class="tag-web">站长</span>' : ''}</span>` : ''}
+      ${inner}
+      <div class="msg-actions">${mine ? `<button onclick="editMsg(${m.id})">修改</button><button onclick="recallMsg(${m.id})">撤回</button>` : ''}<button onclick="toast('已转发')">转发</button></div>
+      <span class="msg-time">${fmtTime(m.time)}</span>
+    </div></div>`;
+}
+function renderText(t) {
+  let s = esc(t); if (s.length > 300) s = s.slice(0, 300) + `<span class="msg-fold" onclick="this.parentElement.innerHTML='${esc(t).replace(/'/g, "\\'")}'">… 全文</span>`;
+  return s;
+}
+function appendLocalMsg(m) {
+  const body = $('#msgBody'); if (!body) return;
+  const empty = body.querySelector('.empty'); if (empty) empty.remove();
+  body.insertAdjacentHTML('beforeend', msgBubble({ ...m, from: m.from, nickname: API.getMe().nickname, avatar: API.getMe().avatar }));
+  body.scrollTop = body.scrollHeight;
+  S.cursor = Math.max(S.cursor, m.id || 0);
+}
+function recallMsg(id) { confirmBox('确定撤回这条消息？', async () => { const r = await API.recall(id); if (r.code === 200) { const el = $(`[data-mid="${id}"] .msg-col`); if (el) el.innerHTML = '<div class="msg-recall">消息已撤回</div>'; } else toast(r.msg); }); }
+function editMsg(id) {
+  modal('修改消息', `<div class="field"><label>新内容</label><input id="editTxt" value=""></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="editOk">保存</button>`);
+  $('#editOk').onclick = async () => { const r = await API.editMsg(id, $('#editTxt').value); if (r.code === 200) { closeModal(); loadMessages(); } else toast(r.msg); };
+}
+
+/* 后续页面在 app2.js 中 */
+
+/* ============ 好友 / 通讯录 ============ */
+let friendTab = 'friends';
+async function renderFriendsView() {
+  const stage = $('#stage');
+  stage.innerHTML = `<div class="list-pane" id="friendPane">
+      <div class="list-head"><h2>通讯录</h2>
+        <div class="row"><button class="icon-btn" title="添加好友" onclick="modalSearchUser()">${ICON.plus}</button></div>
+      </div>
+      <div class="seg">
+        <button class="${friendTab === 'friends' ? 'on' : ''}" onclick="friendTab='friends';renderFriendsView()">好友</button>
+        <button class="${friendTab === 'reqs' ? 'on' : ''}" onclick="friendTab='reqs';renderFriendsView()">好友请求</button>
+        <button class="${friendTab === 'blocks' ? 'on' : ''}" onclick="friendTab='blocks';renderFriendsView()">黑名单</button>
+      </div>
+      <div class="list-scroll" id="friendList"></div>
+    </div>
+    <div class="content-pane" id="friendDetail"><div class="hero-empty" style="margin:auto"><div class="big">👥</div><p>选择一位好友查看资料或发起聊天</p></div></div>`;
+  const el = $('#friendList');
+  if (friendTab === 'friends') {
+    const r = await API.friends(); const list = r.data.list || [];
+    el.innerHTML = list.length ? `<div class="section-title">我的好友 · ${list.length}</div>` + list.map(u => `<div class="friend-row" onclick="openFriendCard(${u.uid})">
+        ${avatar(u, '')}<div class="meta"><h4>${esc(u.nickname)}${u.uid === 1 ? '<span class="tag-web">站长</span>' : ''}</h4><p>${esc(u.signature || '这个人很安静')}</p></div>
+        ${u.online ? '<i class="online-dot"></i>' : ''}</div>`).join('') : `<div class="empty">还没有好友，点右上角添加</div>`;
+  } else if (friendTab === 'reqs') {
+    const r = await API.friendReqs(); const list = r.data.list || [];
+    el.innerHTML = list.length ? list.map(q => `<div class="friend-row">
+        ${avatar(q.fromUser || {}, '')}<div class="meta"><h4>${esc(q.fromUser?.nickname || '用户 ' + q.from)}</h4><p>${esc(q.msg || '请求加你为好友')}</p></div>
+        <button class="btn btn-sm" onclick="event.stopPropagation();acceptReq(${q.id},${q.from})">接受</button>
+        <button class="btn btn-sm" onclick="event.stopPropagation();rejectReq(${q.id},${q.from})">拒绝</button></div>`).join('') : `<div class="empty">没有新的好友请求</div>`;
+  } else {
+    const r = await API.blocks(); const list = r.data.list || [];
+    el.innerHTML = list.length ? list.map(u => `<div class="friend-row">${avatar(u, '')}<div class="meta"><h4>${esc(u.nickname)}</h4><p>已拉黑</p></div><button class="btn btn-sm" onclick="unblock(${u.uid})">解除</button></div>`).join('') : `<div class="empty">黑名单为空</div>`;
+  }
+}
+async function acceptReq(id, from) { const r = await API.friendAccept(id, from); toast(r.msg); loadReqBadge(); renderFriendsView(); }
+async function rejectReq(id, from) { const r = await API.friendReject(id, from); toast(r.msg); loadReqBadge(); renderFriendsView(); }
+async function unblock(uid) { const r = await API.unblock(uid); toast(r.msg); renderFriendsView(); }
+function openFriendCard(uid) {
+  API.users('').then(async r => {
+    let u = (r.data.list || []).find(x => x.uid == uid);
+    if (!u) { const p = await API.profile(); u = p.data.uid == uid ? p.data : { uid, nickname: '用户 ' + uid, avatar: '' }; }
+    const isMe = u.uid == API.getMe().uid;
+    const detail = $('#friendDetail'); if (!detail) return;
+    detail.innerHTML = `<div class="content-scroll" style="max-width:640px;margin:0 auto">
+      <div class="card" style="text-align:center;padding:32px">
+        ${avatar(u, 'lg')}<h2 style="margin-top:14px;font-size:22px">${esc(u.nickname)}${u.uid === 1 ? '<span class="tag-web">站长</span>' : ''}</h2>
+        <p class="muted mt8">UID: ${u.uid}</p>
+        <p class="mt16" style="color:var(--ink2)">${esc(u.signature || '这个人很懒，什么都没写')}</p>
+        <div class="row" style="justify-content:center;gap:10px;margin-top:18px">
+          ${isMe ? '' : `<button class="btn btn-primary" onclick="startChatWith(${u.uid},'${esc(u.nickname)}','${esc(u.avatar)}')">发消息</button>`}
+          ${isMe ? '' : `<button class="btn" onclick="blockUser(${u.uid})">拉黑</button>`}
+        </div>
+      </div></div>`;
+  });
+}
+function startChatWith(uid, name, av) {
+  if (!convData.find(c => c.type === 'user' && c.id == uid)) convData.unshift({ type: 'user', id: uid, name, avatar: av, sub: '[消息]', time: Date.now() });
+  go('chat'); setTimeout(() => openChat('user', uid), 50);
+}
+async function blockUser(uid) { const r = await API.block(uid); toast(r.msg); }
+function modalSearchUser() {
+  modal('添加好友 / 搜索用户', `<div class="field"><label>输入昵称或 UID 搜索</label><input id="suKw" placeholder="输入关键词"></div><div id="suResult" class="mt12"></div>`,
+    `<button class="btn" onclick="closeModal()">关闭</button>`);
+  const doSearch = async () => {
+    const r = await API.users($('#suKw').value.trim());
+    $('#suResult').innerHTML = (r.data.list || []).map(u => `<div class="friend-row">${avatar(u, '')}<div class="meta"><h4>${esc(u.nickname)}</h4><p>UID: ${u.uid}</p></div><button class="btn btn-sm" onclick="sendFriendReq(${u.uid})">加好友</button></div>`).join('') || '<p class="muted small">没有匹配的用户</p>';
+  };
+  $('#suKw').oninput = doSearch; doSearch();
+}
+async function sendFriendReq(uid) { const r = await API.friendReq(uid, '你好，加个好友'); toast(r.msg); loadReqBadge(); }
+
+/* ============ 群聊 ============ */
+async function renderGroupsView() {
+  const stage = $('#stage');
+  stage.innerHTML = `<div class="list-pane" id="groupPane">
+      <div class="list-head"><h2>群聊</h2><button class="icon-btn" title="创建群聊" onclick="modalCreateGroup()">${ICON.plus}</button></div>
+      <div class="searchbar">${ICON.search}<input id="grpSearch" placeholder="搜索群聊"></div>
+      <div class="list-scroll" id="groupList"></div>
+    </div>
+    <div class="content-pane" id="groupDetail"><div class="hero-empty" style="margin:auto"><div class="big">👥</div><p>选择一个群聊查看资料或发起聊天</p></div></div>`;
+  $('#grpSearch').oninput = e => renderGroupList(e.target.value);
+  const r = await API.groups();
+  window._groups = r.data.list || [];
+  renderGroupList('');
+}
+function renderGroupList(q) {
+  const el = $('#groupList'); if (!el) return;
+  const list = (window._groups || []).filter(g => !q || g.group_name.includes(q));
+  el.innerHTML = list.length ? list.map(g => `<div class="conv" onclick="openGroupInfo(${g.gid})">${avatar(g, '')}
+      <div class="conv-main"><div class="conv-top"><span class="conv-name">${esc(g.group_name)}</span></div><div class="conv-msg">${g.member_count} 位成员 · ${esc(g.notice || '暂无公告')}</div></div></div>`).join('') : `<div class="empty">还没有群聊，点右上角创建</div>`;
+}
+function modalCreateGroup() {
+  modal('创建群聊', `<div class="field"><label>群名称</label><input id="gName" placeholder="给群取个名字"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="gCreate">创建</button>`);
+  $('#gCreate').onclick = async () => { const r = await API.groupCreate($('#gName').value.trim() || '新群聊'); if (r.code === 200) { closeModal(); toast(r.msg); renderGroupsView(); } else toast(r.msg); };
+}
+async function openGroupInfo(gid) {
+  const [gi, gm] = await Promise.all([API.groupInfo(gid), API.groupMembers(gid)]);
+  const g = gi.data, members = gm.data.list || [];
+  const isOwner = g.my_role === 'owner', canManage = isOwner || g.my_role === 'admin';
+  const detail = $('#groupDetail') || $('#stage');
+  const roleLabel = g.my_role === 'owner' ? '群主' : g.my_role === 'admin' ? '管理员' : '普通成员';
+  detail.innerHTML = `<div class="content-scroll" style="max-width:760px;margin:0 auto">
+    <div class="card">
+      <div class="row">${avatar(g, 'lg')}<div><h2 style="font-size:20px">${esc(g.group_name)}</h2><p class="muted small">群号 ${g.gid} · 你是${roleLabel}</p></div></div>
+      <div class="card mt16" style="background:var(--panel2)"><div class="between"><b>群公告</b>${canManage ? `<button class="btn btn-sm" onclick="editNotice(${g.gid})">编辑</button>` : ''}</div><p class="muted mt8">${esc(g.notice || '暂无公告')}</p></div>
+      <div class="row mt16" style="gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="startChatWithGroup(${g.gid},'${esc(g.group_name)}','${esc(g.avatar)}')">发消息</button>
+        ${!isOwner && !g.i_am_kicked ? `<button class="btn" onclick="quitGroup(${g.gid})">退群</button>` : ''}
+        ${isOwner ? `<button class="btn danger" onclick="dissolveGroup(${g.gid})">解散群</button>` : ''}
+        <button class="btn" onclick="modalInvite(${g.gid})">邀请好友</button>
+      </div>
+    </div>
+    <div class="section-title">群成员 · ${members.length}</div>
+    <div class="card">
+      ${members.map(m => `<div class="member-row">${avatar(m, '')}<div class="meta"><h4>${esc(m.nickname)}${m.uid === 1 ? '<span class="tag-web">站长</span>' : ''} ${m.role === 'owner' ? '<span class="chip gold">群主</span>' : m.role === 'admin' ? '<span class="chip brand">管理员</span>' : ''} ${m.muted ? '<span class="chip red">禁言中</span>' : ''}</h4><p>UID: ${m.uid}</p></div>
+        ${canManage && m.role !== 'owner' && m.uid != API.getMe().uid ? `<div class="modal-actions">
+          ${m.role === 'admin' ? `<button onclick="setAdmin(${g.gid},${m.uid},false)">取消管理</button>` : `<button onclick="setAdmin(${g.gid},${m.uid},true)">设管理员</button>`}
+          <button onclick="muteMember(${g.gid},${m.uid})">禁言</button>
+          <button class="danger" onclick="kickMember(${g.gid},${m.uid})">移出</button>
+        </div>` : ''}
+      </div>`).join('')}
+    </div>
+    ${canManage ? `<div class="card mt16"><b>群工具</b><div class="modal-actions mt12">
+      <button onclick="allMute(${g.gid},${!g.all_muted})">${g.all_muted ? '关闭全员禁言' : '开启全员禁言'}</button>
+      <button onclick="modalRename(${g.gid})">修改群名</button>
+      <button onclick="modalTodo(${g.gid})">发布待办</button>
+      <button onclick="modalPoll(${g.gid})">发起投票</button>
+      ${isOwner ? `<button onclick="modalTransfer(${g.gid})">转让群主</button>` : ''}
+    </div></div>` : ''}
+  </div>`;
+}
+function startChatWithGroup(gid, name, av) {
+  if (!convData.find(c => c.type === 'group' && c.id == gid)) convData.unshift({ type: 'group', id: gid, name, avatar: av, sub: '群聊', time: Date.now() });
+  go('chat'); setTimeout(() => openChat('group', gid), 50);
+}
+async function quitGroup(gid) { confirmBox('确定退出该群？退出后将不再接收该群消息。', async () => { const r = await API.groupQuit(gid); toast(r.msg); renderGroupsView(); }); }
+async function dissolveGroup(gid) { confirmBox('解散后所有成员都会被移出，无法恢复。确定解散？', async () => { const r = await API.groupDelete(gid); toast(r.msg); renderGroupsView(); }); }
+function editNotice(gid) {
+  modal('修改群公告', `<div class="field"><label>公告内容</label><textarea id="nContent" style="width:100%;min-height:100px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="nOk">保存</button>`);
+  $('#nOk').onclick = async () => { const r = await API.groupNotice(gid, $('#nContent').value); toast(r.msg); closeModal(); openGroupInfo(gid); };
+}
+function modalInvite(gid) {
+  modal('邀请好友入群', `<div id="invList"></div>`, `<button class="btn" onclick="closeModal()">关闭</button>`);
+  API.friends().then(r => { $('#invList').innerHTML = (r.data.list || []).map(u => `<div class="friend-row">${avatar(u, '')}<div class="meta"><h4>${esc(u.nickname)}</h4></div><button class="btn btn-sm" onclick="inviteOk(${gid},${u.uid},this)">邀请</button></div>`).join('') || '<p class="muted">没有好友</p>'; });
+}
+async function inviteOk(gid, uid, btn) { const r = await API.groupAdd(gid, uid); toast(r.msg); btn.textContent = '已邀请'; btn.disabled = true; }
+async function setAdmin(gid, uid, on) { const r = await API.groupSetAdmin(gid, uid, on); toast(r.msg); openGroupInfo(gid); }
+function muteMember(gid, uid) {
+  modal('禁言成员', `<div class="field"><label>时长（秒）</label><input id="mDur" type="number" value="3600"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="mOk">禁言</button>`);
+  $('#mOk').onclick = async () => { const r = await API.groupMute(gid, uid, $('#mDur').value); toast(r.msg); closeModal(); openGroupInfo(gid); };
+}
+async function kickMember(gid, uid) { confirmBox('确定移出该成员？', async () => { const r = await API.groupKick(gid, uid); toast(r.msg); openGroupInfo(gid); }); }
+async function allMute(gid, on) { const r = await API.groupAllMute(gid, on); toast(r.msg); openGroupInfo(gid); }
+function modalRename(gid) { modal('修改群名', `<div class="field"><label>新群名</label><input id="rnName"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="rnOk">保存</button>`); $('#rnOk').onclick = async () => { const r = await API.groupRename(gid, $('#rnName').value); toast(r.msg); closeModal(); renderGroupsView(); openGroupInfo(gid); }; }
+function modalTransfer(gid) { modal('转让群主', `<p class="muted small">输入要转让给成员的 UID</p><div class="field mt12"><label>目标 UID</label><input id="trUid" type="number"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="trOk">转让</button>`); $('#trOk').onclick = async () => { const r = await API.groupTransfer(gid, $('#trUid').value); toast(r.msg); closeModal(); openGroupInfo(gid); }; }
+function modalTodo(gid) { modal('发布群待办', `<div class="field"><label>待办内容</label><input id="tdContent" placeholder="输入待办内容"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="tdOk">发布</button>`); $('#tdOk').onclick = async () => { const r = await API.groupTodo(gid, $('#tdContent').value); toast(r.msg); closeModal(); }; }
+function modalPoll(gid) { modal('发起群投票', `<div class="field"><label>投票标题</label><input id="plTitle"></div><div class="field"><label>选项（逗号分隔）</label><input id="plOpts" value="赞成,反对"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="plOk">发起</button>`); $('#plOk').onclick = async () => { const r = await API.groupPoll(gid, $('#plTitle').value, $('#plOpts').value.split(',')); toast(r.msg); closeModal(); }; }
+
+/* ============ 论坛 ============ */
+let forumPage = 1, forumDetailId = null;
+async function renderForumView() {
+  const stage = $('#stage');
+  if (forumDetailId) return renderForumDetail(forumDetailId);
+  stage.innerHTML = `<div class="content-pane">
+    <div class="content-head"><h2>论坛</h2><div class="spacer"></div>
+      <button class="btn btn-primary btn-sm" onclick="modalCompose()">${ICON.plus} 发帖</button></div>
+    <div class="content-scroll"><div class="detail-wrap">
+      <div class="seg" style="padding:0 0 14px"><button class="on">最新</button><button onclick="toast('热门：按互动排序')">热门</button><button onclick="renderMyFavs()">我的收藏</button></div>
+      <div id="postList"></div>
+    </div></div></div>`;
+  const r = await API.forumPosts(forumPage);
+  const el = $('#postList'); if (!el) return;
+  const list = r.data.list || [];
+  el.innerHTML = list.length ? list.map(p => `<div class="post" onclick="openForumDetail(${p.id})">
+      <div class="row">${avatar(p.user, 'sm')}<div><b style="font-size:13px">${esc(p.user?.nickname || '用户')}</b>${p.uid === 1 ? '<span class="tag-web">站长</span>' : ''}<div class="muted small">${fmtFull(p.time)}</div></div></div>
+      <h3>${p.pinned ? '<span class="pin">📌 置顶</span> ' : ''}${esc(p.title)}</h3>
+      <p class="excerpt">${esc(p.content)}</p>
+      ${p.imgs?.length ? `<div class="row mt8">${p.imgs.slice(0, 2).map(i => `<img src="${esc(i)}" style="width:80px;height:60px;border-radius:8px">`).join('')}</div>` : ''}
+      <div class="post-actions"><span>${ICON.coin} ${p.coins}</span><span>${ICON.like} ${p.likes}</span><span>${ICON.comment} ${p.reply_count || 0}</span><span>${ICON.star} ${p.favs}</span></div>
+    </div>`).join('') : `<div class="empty">还没有帖子，发第一条</div>`;
+}
+function modalCompose() {
+  modal('发一条新帖子', `<div class="field"><label>标题</label><input id="pTitle" placeholder="输入标题"></div>
+    <div class="field"><label>正文</label><textarea id="pContent" style="width:100%;min-height:120px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none" placeholder="写点什么…"></textarea></div>`,
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="pOk">发布</button>`);
+  $('#pOk').onclick = async () => { const r = await API.forumPost($('#pTitle').value.trim(), $('#pContent').value); if (r.code === 200) { closeModal(); toast(r.msg); forumPage = 1; renderForumView(); } else toast(r.msg); };
+}
+async function openForumDetail(id) { forumDetailId = id; await renderForumDetail(id); }
+async function renderForumDetail(id) {
+  const [p, rp] = await Promise.all([API.forumDetail(id), API.forumReplies(id)]);
+  const post = p.data; if (!post) { forumDetailId = null; return renderForumView(); }
+  const replies = rp.data.list || [];
+  const me = API.getMe();
+  $('#stage').innerHTML = `<div class="content-pane"><div class="content-head"><button class="icon-btn" onclick="forumDetailId=null;renderForumView()">${ICON.back}</button><h2>帖子详情</h2></div>
+    <div class="content-scroll"><div class="detail-wrap">
+      <div class="row">${avatar(post.user, 'sm')}<div><b>${esc(post.user?.nickname || '用户')}</b>${post.uid === 1 ? '<span class="tag-web">站长</span>' : ''}<div class="muted small">${fmtFull(post.time)}</div></div></div>
+      <h1 class="detail-title mt16">${esc(post.title)}</h1>
+      <div class="detail-body">${esc(post.content)}</div>
+      ${post.imgs?.length ? `<div class="row mt8" style="flex-wrap:wrap">${post.imgs.map(i => `<img src="${esc(i)}" style="width:120px;height:90px;border-radius:10px;cursor:zoom-in" onclick="window.open('${esc(i)}')">`).join('')}</div>` : ''}
+      <div class="stat-bar">
+        <button onclick="coinPost(${post.id})">${ICON.coin} 投币 ${post.coins}</button>
+        <button onclick="likePost(${post.id},this)">${ICON.like} 点赞 ${post.likes}</button>
+        <button onclick="favPost(${post.id},this)">${ICON.star} 收藏 ${post.favs}</button>
+      </div>
+      <div class="section-title">评论 · ${replies.length}</div>
+      <div id="replyList">${replies.length ? replies.map(r => `<div class="reply" data-rid="${r.id}">
+        <div class="meta">${avatar(r.user, 'xs')}<b>${esc(r.user?.nickname || '用户')}</b>${r.pinned ? '<span class="chip gold">置顶</span>' : ''}<span class="muted small">${fmtFull(r.time)}</span></div>
+        <div class="text" style="margin-left:38px">${esc(r.text)}</div>
+        <div class="row mt8" style="margin-left:38px;gap:10px"><button class="small muted" onclick="toast('已点赞')">赞 ${r.likes || 0}</button><button class="small muted" onclick="replyTo(${r.id},${r.uid},'${esc(r.user?.nickname || '')}')">回复</button>
+          ${r.uid == me.uid || me.is_admin ? `<button class="small muted" onclick="delReply(${r.id})">删除</button>` : ''}${me.is_admin ? `<button class="small muted" onclick="pinReply(${r.id})">${r.pinned ? '取消置顶' : '置顶'}</button>` : ''}</div>
+      </div>`).join('') : '<p class="muted">还没有评论，来坐第一排</p>'}</div>
+      <div class="card mt24"><div class="composer"><textarea id="replyInput" placeholder="写评论…" style="flex:1;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:10px;outline:none;resize:none;min-height:44px"></textarea><button class="send-btn" onclick="sendReply(${post.id})">发送</button></div></div>
+    </div></div></div>`;
+}
+async function coinPost(id) { modal('投币', `<p class="muted small">一次最多投 10 枚，投币会消耗你的硬币。</p><div class="field mt12"><label>投币数量</label><input id="coinNum" type="number" value="1" min="1" max="10"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="coinOk">确认投币</button>`); $('#coinOk').onclick = async () => { const r = await API.forumCoin(id, $('#coinNum').value); toast(r.msg); closeModal(); if (r.code === 200) renderForumDetail(id); }; }
+async function likePost(id, btn) { const r = await API.forumLike(id); toast(r.msg); if (r.code === 200) btn.classList.toggle('on', r.data.liked); }
+async function favPost(id, btn) { const r = await API.forumFav(id); toast(r.msg); if (r.code === 200) btn.classList.toggle('on', r.data.faved); }
+function replyTo(rid, uid, name) { const i = $('#replyInput'); i.value = `回复 @${name}：`; i.focus(); }
+async function sendReply(id) { const i = $('#replyInput'); const t = i.value.trim(); if (!t) return; const r = await API.forumReply(id, t); if (r.code === 200) { i.value = ''; toast(r.msg); renderForumDetail(id); } else toast(r.msg); }
+async function delReply(id) { confirmBox('确定删除这条评论？删除后无法恢复。', async () => { const r = await API.forumDelReply(id, forumDetailId); toast(r.msg); renderForumDetail(forumDetailId); }); }
+async function pinReply(id) { const r = await API.forumPinReply(id, forumDetailId); toast(r.msg); renderForumDetail(forumDetailId); }
+async function renderMyFavs() { const r = await API.myFavs(); const list = r.data.list || []; $('#stage').querySelector('.content-scroll').innerHTML = `<div class="detail-wrap"><h2 class="mb16">我的收藏</h2>${list.length ? list.map(p => `<div class="post" onclick="openForumDetail(${p.id})"><h3>${esc(p.title)}</h3><p class="excerpt">${esc(p.content)}</p></div>`).join('') : '<div class="empty">还没有收藏的帖子</div>'}</div>`; }
+
+/* ============ 签到 ============ */
+async function renderCheckinView() {
+  const stage = $('#stage');
+  stage.innerHTML = `<div class="content-pane"><div class="content-head"><h2>签到与排行榜</h2></div>
+    <div class="content-scroll"><div class="detail-wrap">
+      <div class="checkin-hero"><div class="coin">🪙</div><h2>每日签到</h2><p class="muted">每天签到领取 1 枚硬币，连续签到有惊喜</p>
+        <button class="checkin-btn" id="checkinBtn">立即签到 · 硬币 +1</button></div>
+      <div class="grid-cards mt24">
+        <div class="card"><b>我的硬币</b><div style="font-size:34px;color:var(--gold);font-weight:800" id="myCoins">—</div></div>
+        <div class="card"><b>连续签到</b><div style="font-size:34px;color:var(--brand);font-weight:800" id="myDays">—</div></div>
+      </div>
+      <div class="section-title">签到排行榜 · 前三</div>
+      <div class="card" id="rankList"></div>
+    </div></div></div>`;
+  const my = await API.checkinMy();
+  $('#myCoins').textContent = my.data.coins ?? '—';
+  $('#myDays').textContent = (my.data.days ?? '—') + ' 天';
+  const btn = $('#checkinBtn');
+  if (my.data.checked) { btn.textContent = '今天已签到 ✓'; btn.disabled = true; btn.style.opacity = '.6'; }
+  btn.onclick = async () => { const r = await API.checkin(); toast(r.msg); if (r.code === 200) renderCheckinView(); };
+  const rank = await API.checkinRank();
+  $('#rankList').innerHTML = rank.data.list?.map(u => `<div class="rank-row"><span class="num">${u.rank}</span>${avatar(u, 'sm')}<div style="flex:1"><b>${esc(u.nickname)}</b>${u.uid === 1 ? '<span class="tag-web">站长</span>' : ''}</div><span class="chip gold">连续 ${u.days} 天</span></div>`).join('') || '';
+}
+
+/* ============ 管理 ============ */
+async function renderAdminView() {
+  const stage = $('#stage');
+  stage.innerHTML = `<div class="content-pane"><div class="content-head"><h2>管理后台</h2><div class="spacer"></div><button class="btn btn-sm" onclick="modalAnnounce()">发布公告</button></div>
+    <div class="content-scroll"><div class="detail-wrap" id="adminBody"><p class="muted">加载中…</p></div></div></div>`;
+  const r = await API.adminList();
+  if (r.code !== 200) { $('#adminBody').innerHTML = `<div class="empty">仅管理员可访问</div>`; return; }
+  $('#adminBody').innerHTML = `<div class="section-title">用户 · ${r.data.users.length}</div><div class="card">
+      ${r.data.users.map(u => `<div class="member-row">${avatar(u, '')}<div class="meta"><h4>${esc(u.nickname)} ${u.is_admin ? '<span class="chip brand">管理员</span>' : ''}${u.uid === 1 ? '<span class="chip gold">站长</span>' : ''}</h4><p>UID: ${u.uid} · 硬币 ${u.coins}</p></div></div>`).join('')}</div>
+    <div class="section-title">帖子 · ${r.data.posts.length}</div><div class="card">
+      ${r.data.posts.map(p => `<div class="member-row"><div class="meta"><h4>${esc(p.title)}</h4><p>作者 UID ${p.uid}</p></div><button class="btn btn-sm danger" onclick="takedown(${p.id})">下架</button></div>`).join('')}</div>`;
+}
+async function takedown(id) { confirmBox('确定下架这个帖子？', async () => { const r = await API.adminTakedown(id, 'post'); toast(r.msg); renderAdminView(); }); }
+function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
+
+/* ============ 我的 / 设置 ============ */
+async function renderSettingsView() {
+  const stage = $('#stage'); const me = API.getMe();
+  stage.innerHTML = `<div class="content-pane"><div class="content-head"><h2>我的</h2></div>
+    <div class="content-scroll"><div class="detail-wrap">
+      <div class="card"><div class="row">${avatar(me, 'lg')}<div><h2 style="font-size:20px">${esc(me.nickname)}${me.uid === 1 ? '<span class="tag-web">站长</span>' : ''}</h2><p class="muted small">UID: ${me.uid}</p><p class="mt8" style="color:var(--ink2)">${esc(me.signature || '这个人很懒，什么都没写')}</p></div></div>
+        <button class="btn mt16" style="width:100%" onclick="modalEditProfile()">编辑资料</button></div>
+      <div class="grid-cards mt16">
+        <div class="card" style="text-align:center"><div style="font-size:28px;color:var(--gold);font-weight:800">🪙 ${me.coins}</div><div class="muted small">我的硬币</div></div>
+        <div class="card" style="text-align:center"><div style="font-size:28px;color:var(--brand);font-weight:800">${me.is_admin ? '管理员' : '普通用户'}</div><div class="muted small">身份</div></div>
+      </div>
+      <div class="setting-group mt16">
+        <div class="setting-row" onclick="toggleTheme()"><span class="label">深色 / 浅色模式</span><span class="val" id="themeVal">${document.documentElement.dataset.theme === 'light' ? '浅色' : '深色'}</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="modalChangePwd()"><span class="label">修改密码</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="showAnnouncements()"><span class="label">系统公告</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="showContributors()"><span class="label">贡献者</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="toast('当前版本 3.0.23 Web 版')"><span class="label">关于</span><span class="val">v3.0.23-web</span><span class="arrow">›</span></div>
+      </div>
+      <button class="btn danger" style="width:100%" onclick="confirmBox('确定退出登录？',()=>{API.setAuth('',null);location.hash='#login';boot()})">退出登录</button>
+    </div></div></div>`;
+}
+function modalEditProfile() {
+  const me = API.getMe();
+  modal('编辑资料', `<div class="field"><label>昵称</label><input id="epNick" value="${esc(me.nickname)}"></div><div class="field"><label>个性签名</label><input id="epSig" value="${esc(me.signature || '')}"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="epOk">保存</button>`);
+  $('#epOk').onclick = async () => { const r = await API.updateProfile({ nickname: $('#epNick').value, signature: $('#epSig').value }); if (r.code === 200) { API.setAuth(API.token, { ...me, ...r.data }); toast(r.msg); closeModal(); renderSettingsView(); } else toast(r.msg); };
+}
+function modalChangePwd() { modal('修改密码', `<div class="field"><label>原密码</label><input id="cpOld" type="password"></div><div class="field"><label>新密码（至少 6 位）</label><input id="cpNew" type="password"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="cpOk">修改</button>`); $('#cpOk').onclick = async () => { const r = await API.changePassword($('#cpOld').value, $('#cpNew').value); toast(r.msg); if (r.code === 200) { closeModal(); setTimeout(() => { API.setAuth('', null); location.hash = '#login'; boot(); }, 1200); } }; }
+function toggleTheme() { const cur = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = cur; localStorage.setItem('ovo_theme', cur); renderSettingsView(); }
+async function showAnnouncements() { const r = await API.announcement(); modal('系统公告', (r.data.list || []).map(a => `<div class="card mb8"><b>${esc(a.title)}</b><p class="muted small mt8">${esc(a.content)}</p><div class="muted small mt8">${fmtFull(a.time)}</div></div>`).join('') || '<p class="muted">暂无公告</p>'); }
+async function showContributors() { const r = await API.contributors(); modal('贡献者', (r.data.list || []).map(c => `<div class="friend-row">${avatar(c, '')}<div class="meta"><h4>${esc(c.nickname)}</h4><p>${esc(c.role)}</p></div></div>`).join('')); }
+
+/* ============ 轮询新消息 ============ */
+function startPolling() {
+  if (S.pollTimer) clearInterval(S.pollTimer);
+  S.pollTimer = setInterval(async () => {
+    if (!API.token) return;
+    const r = await API.stream(S.cursor);
+    if (r.code === 200 && r.data.list?.length) {
+      r.data.list.forEach(m => { S.cursor = Math.max(S.cursor, m.id); });
+      if (S.chatId && r.data.list.some(m => (m.target_type === S.chatType && String(m.target_type === 'group' ? m.target_id : (m.from == API.getMe().uid ? m.target_id : m.from)) === String(S.chatId)))) {
+        if (S.view === 'chat') loadMessages();
+      }
+      loadConversations();
+    }
+  }, 4000);
+}
+
+/* ============ 启动 ============ */
+let booting = false;
+async function boot() {
+  if (!API.token) { renderAuth(); return; }
+  if (booting) return;
+  booting = true;
+  try {
+    const r = await API.profile();
+    if (r.code === 401) { renderAuth(); return; }
+    if (r.code === 200) { API.setAuth(API.token, { ...(API.getMe() || {}), ...r.data }); }
+    const hash = location.hash.replace('#', '');
+    S.view = ['chat','friends','groups','forum','checkin','admin','settings'].includes(hash) ? hash : 'chat';
+    renderShell();
+    renderView();
+    startPolling();
+  } finally { booting = false; }
+}
+window.addEventListener('hashchange', () => {
+  if (!API.token) { renderAuthForm(location.hash === '#register' ? 'register' : 'login'); return; }
+  const h = location.hash.replace('#', '');
+  if (['login','register'].includes(h)) { renderAuth(); return; }
+  if (['chat','friends','groups','forum','checkin','admin','settings'].includes(h)) go(h);
+});
+document.documentElement.dataset.theme = localStorage.getItem('ovo_theme') || 'dark';
+boot();
