@@ -15,6 +15,23 @@ const API = (() => {
   let me = null;
   let lastForumId = null;
   const POST_CACHE = {};
+  // 直传用 XMLHttpRequest：在安卓浏览器上比 fetch 稳，能拿到真实状态码和进度
+  function xhrUpload(url, headers, body, timeout) {
+    return new Promise((resolve) => {
+      let x;
+      try { x = new XMLHttpRequest(); } catch (e) { resolve({ status: 0, text: 'ERR no-xhr' }); return; }
+      x.open('POST', url, true);
+      x.timeout = timeout || 120000;
+      Object.keys(headers).forEach(k => { try { x.setRequestHeader(k, headers[k]); } catch (e) {} });
+      x.onload = () => resolve({ status: x.status, text: x.responseText || '' });
+      x.onerror = () => resolve({ status: 0, text: 'ERR network (被拦截或断网)' });
+      x.ontimeout = () => resolve({ status: 0, text: 'ERR timeout' });
+      x.onabort = () => resolve({ status: 0, text: 'ERR abort' });
+      x.send(body);
+    });
+  }
+
+
   try { me = JSON.parse(localStorage.getItem('ovo_me') || 'null'); } catch (e) {}
 
   function setAuth(t, user) {
@@ -326,12 +343,13 @@ const API = (() => {
         try {
           const h = { 'Content-Type': mime, 'X-File-Name': safeName, 'X-OVO-Client': OVO_CLIENT };
           if (token) h['X-Token'] = token;
-          const r = await fetch(OVO_DIRECT + '/upload?sharecode=' + OVO_SHARE + '&filename=' + encodeURIComponent(fileName), { method: 'POST', headers: h, body: payload });
-          let j = null; let raw = '';
-          try { raw = await r.text(); j = JSON.parse(raw); } catch (e) {}
+          const url = OVO_DIRECT + '/upload?sharecode=' + OVO_SHARE + '&filename=' + encodeURIComponent(fileName);
+          const r = await xhrUpload(url, h, payload, 120000);
+          let j = null; let raw = r.text || '';
+          try { j = JSON.parse(raw); } catch (e) {}
           if (j && (j.url || (j.data && j.data.url))) {
             const d = j.data || j;
-            diag.direct = 'ok ' + r.status;
+            diag.direct1 = 'ok ' + r.status + '（直连官方成功）';
             return { code: 200, msg: 'success', data: { url: d.url, size: d.size || bytes, name: d.name || fileName, ext: d.ext, mime: d.mime || mime, type: d.type || 'file' } };
           }
           diag['direct' + i] = r.status + ' ' + (j ? (j.error || j.msg || 'no-url') : ('HTML/' + raw.slice(0, 40).replace(/\s+/g, ' ')));

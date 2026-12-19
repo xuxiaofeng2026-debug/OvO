@@ -359,9 +359,36 @@ function playVoice(el) {
   el.classList.add('playing');
   a.play().catch(() => { el.classList.remove('playing'); toast('播放失败，请检查网络或格式'); });
 }
+// 大图先压缩再传：安卓手机照片动辄 4~8MB，压到 1MB 内可以绕开各种拦截
+function compressImage(file, maxSide = 1600, quality = 0.85) {
+  return new Promise((resolve) => {
+    try {
+      const rd = new FileReader();
+      rd.onerror = () => resolve(file);
+      rd.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve(file);
+        img.onload = () => {
+          try {
+            let w = img.width, h = img.height;
+            const k = Math.min(1, maxSide / Math.max(w, h));
+            w = Math.round(w * k); h = Math.round(h * k);
+            const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+            cv.getContext('2d').drawImage(img, 0, 0, w, h);
+            cv.toBlob(b => resolve(b && b.size < file.size ? b : file), 'image/jpeg', quality);
+          } catch (e) { resolve(file); }
+        };
+        img.src = rd.result;
+      };
+      rd.readAsDataURL(file);
+    } catch (e) { resolve(file); }
+  });
+}
 function sendImage(type, id) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; toast('上传中…'); const r = await API.upload(f, f.name); if (r.code === 200) { const s = await API.sendMsg(type, id, 'image', r.data.url); appendLocalMsg(s.data); toast('已发送'); } else toast('上传失败：' + (r.msg || '请重试')); };
+  inp.onchange = async () => { let f = inp.files[0]; if (!f) return; toast('上传中…');
+    if (/^image\//.test(f.type) && f.size > 1200 * 1024 && !/gif/i.test(f.type)) { toast('图片较大，正在压缩…'); f = await compressImage(f); }
+    const r = await API.upload(f, f.name); if (r.code === 200) { const s = await API.sendMsg(type, id, 'image', r.data.url); appendLocalMsg(s.data); toast('已发送'); } else toast('上传失败：' + (r.msg || '请重试')); };
   inp.click();
 }
 async function loadMessages() {
@@ -857,7 +884,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261219j';
+const BUILD = '20261219k';
 async function runUploadDiag() {
   modal('上传自检', '<p class="muted small" id="dgBody">正在用 1KB 测试文件走一遍上传通道…</p>', '<button class="btn" onclick="closeModal()">关闭</button>');
   try {
