@@ -594,3 +594,12 @@ html.is-mobile .modal{width:94vw;max-width:94vw;border-radius:18px;padding:20px}
 html.is-mobile .emoji-pop{left:10px;right:10px;width:auto;grid-template-columns:repeat(8,1fr);bottom:96px}
 html.is-mobile .friend-row,html.is-mobile .setting-row{padding:13px 12px;border-radius:12px}
 html.is-mobile .setting-row .label{font-size:14px}
+
+/* 图片消息：加载中骨架 + 淡入 */
+.img-wrap{display:inline-block;position:relative;min-width:150px;min-height:110px;border-radius:14px;overflow:hidden;
+  background:linear-gradient(100deg,rgba(127,127,127,.14) 20%,rgba(127,127,127,.24) 40%,rgba(127,127,127,.14) 60%);
+  background-size:200% 100%;animation:shimmer 1.3s linear infinite}
+.img-wrap.ok{min-width:0;min-height:0;background:none;animation:none}
+@keyframes shimmer{from{background-position:120% 0}to{background-position:-40% 0}}
+.msg-img{opacity:0;transition:opacity .3s ease}
+.msg-img.ok{opacity:1}

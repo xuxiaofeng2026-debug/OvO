@@ -490,6 +490,12 @@ function mediaUrl(m, kind) {
   }
   return '';
 }
+function imgRetry(img) {
+  if (!img || img.dataset.retried) return;
+  img.dataset.retried = '1';
+  const src = img.getAttribute('src') || '';
+  img.src = src + (src.indexOf('?') < 0 ? '?' : '&') + 'r=' + Date.now();
+}
 function msgBubble(m) {
   const me = API.getMe(); const mine = m.from == me.uid || m.from_uid == me.uid;
   let inner;
@@ -497,7 +503,7 @@ function msgBubble(m) {
   else if (m.type === 'image' || m.msg_type === 'image') {
     const u = mediaUrl(m, 'image');
     inner = u
-      ? `<img class="msg-img" src="${esc(viewHref(u))}" alt="图片" loading="lazy" onclick="openFile('${esc(u)}','${esc('图片.' + (extOf(u) || 'jpg'))}')">`
+      ? `<span class="img-wrap"><img class="msg-img" src="${esc(viewHref(u))}" alt="图片" decoding="async" onclick="openFile('${esc(u)}','${esc('图片.' + (extOf(u) || 'jpg'))}')" onload="this.classList.add('ok');var w=this.parentNode;if(w)w.classList.add('ok')" onerror="imgRetry(this)"></span>`
       : `<div class="msg-bubble muted">[图片已失效]</div>`;
     if (u) inner = `<div class="msg-bubble img-bubble">${inner}</div>`;
   }
@@ -1009,7 +1015,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261219Q';
+const BUILD = '20261219R';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
