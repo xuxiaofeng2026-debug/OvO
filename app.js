@@ -241,7 +241,8 @@ function renderConvList() {
     </div>`).join('');
 }
 function renderChatPlaceholder() {
-  $('#chatPane').innerHTML = `<div class="content-pane"><div class="hero-empty" style="margin:auto"><div class="big">💬</div><h2 style="color:var(--ink)">OVO 聊天室</h2><p>选择一个会话开始聊天，或从好友 / 群聊页发起新对话</p></div></div>`;
+  const pane = $('#chatPane'); if (!pane) return;
+  pane.innerHTML = `<div class="content-pane"><div class="hero-empty" style="margin:auto"><div class="big">💬</div><h2 style="color:var(--ink)">OVO 聊天室</h2><p>选择一个会话开始聊天，或从好友 / 群聊页发起新对话</p></div></div>`;
 }
 async function openChat(type, id, keepScroll) {
   S.chatType = type; S.chatId = id;
@@ -398,11 +399,21 @@ async function blockUser(uid) { const r = await API.block(uid); toast(r.msg); }
 function modalSearchUser() {
   modal('添加好友 / 搜索用户', `<div class="field"><label>输入昵称或 UID 搜索</label><input id="suKw" placeholder="输入关键词"></div><div id="suResult" class="mt12"></div>`,
     `<button class="btn" onclick="closeModal()">关闭</button>`);
+  let seq = 0;
   const doSearch = async () => {
-    const r = await API.users($('#suKw').value.trim());
-    $('#suResult').innerHTML = (r.data.list || []).map(u => `<div class="friend-row">${avatar(u, '')}<div class="meta"><h4>${esc(u.nickname)}</h4><p>UID: ${u.uid}</p></div><button class="btn btn-sm" onclick="sendFriendReq(${u.uid})">加好友</button></div>`).join('') || '<p class="muted small">没有匹配的用户</p>';
+    const my = ++seq;
+    const box = $('#suResult'); if (!box) return;
+    const kw = $('#suKw').value.trim();
+    const r = await API.users(kw);
+    if (my !== seq || !$('#suResult')) return;
+    const list = (r.data && r.data.list) || [];
+    if (r.code !== 200 && !list.length) { box.innerHTML = `<p class="muted small">搜索失败：${esc(r.msg || '请稍后重试')}</p>`; return; }
+    if (!list.length) { box.innerHTML = `<p class="muted small">没有匹配的用户</p>`; return; }
+    box.innerHTML = `<div class="section-title">${kw ? '搜索结果' : '全部用户'} · ${list.length}</div>` + list.slice(0, 50).map(u => `<div class="friend-row">${avatar(u, '')}<div class="meta"><h4>${esc(u.nickname)}</h4><p>UID: ${u.uid}</p></div><button class="btn btn-sm" onclick="sendFriendReq(${u.uid})">加好友</button></div>`).join('') + (list.length > 50 ? '<p class="muted small">仅显示前 50 条，继续输入关键词缩小范围</p>' : '');
   };
-  $('#suKw').oninput = doSearch; doSearch();
+  let t = null;
+  $('#suKw').oninput = () => { clearTimeout(t); t = setTimeout(doSearch, 220); };
+  doSearch();
 }
 async function sendFriendReq(uid) { const r = await API.friendReq(uid, '你好，加个好友'); toast(r.msg); loadReqBadge(); }
 
@@ -626,7 +637,13 @@ function modalEditProfile() {
 function modalChangePwd() { modal('修改密码', `<div class="field"><label>原密码</label><input id="cpOld" type="password"></div><div class="field"><label>新密码（至少 6 位）</label><input id="cpNew" type="password"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="cpOk">修改</button>`); $('#cpOk').onclick = async () => { const r = await API.changePassword($('#cpOld').value, $('#cpNew').value); toast(r.msg); if (r.code === 200) { closeModal(); setTimeout(() => { API.setAuth('', null); location.hash = '#login'; boot(); }, 1200); } }; }
 function toggleTheme() { const cur = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = cur; localStorage.setItem('ovo_theme', cur); renderSettingsView(); }
 async function showAnnouncements() { const r = await API.announcement(); modal('系统公告', (r.data.list || []).map(a => `<div class="card mb8"><b>${esc(a.title)}</b><p class="muted small mt8">${esc(a.content)}</p><div class="muted small mt8">${fmtFull(a.time)}</div></div>`).join('') || '<p class="muted">暂无公告</p>'); }
-async function showContributors() { const r = await API.contributors(); modal('贡献者', (r.data.list || []).map(c => `<div class="friend-row">${avatar(c, '')}<div class="meta"><h4>${esc(c.nickname)}</h4><p>${esc(c.role)}</p></div></div>`).join('')); }
+async function showContributors() {
+  const r = await API.contributors();
+  const list = (r.data && r.data.list) || [];
+  if (r.code !== 200) { modal('贡献者', `<p class="muted">加载失败：${esc(r.msg || '请稍后重试')}</p>`); return; }
+  if (!list.length) { modal('贡献者', `<p class="muted" style="text-align:center;padding:18px 0">暂无贡献者</p>`); return; }
+  modal('贡献者', list.map(c => `<div class="friend-row">${avatar(c, '')}<div class="meta"><h4>${esc(c.nickname)}</h4><p>${esc(c.role || '贡献者')}</p></div></div>`).join(''));
+}
 
 /* ============ 轮询新消息 ============ */
 function startPolling() {

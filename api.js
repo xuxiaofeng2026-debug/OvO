@@ -110,13 +110,27 @@ const API = (() => {
     if (r.code === 200 && r.data.user) r.data = normUser(r.data.user);
     return r;
   }
-  async function users(kw) {
-    const r = await get('/users?q=' + encodeURIComponent(kw || ''));
+  // 上游 /users 不支持关键词参数（官方 App 也是拉全量后本地过滤），这里照做
+  let _usersCache = [], _usersAt = 0, _usersErr = null;
+  async function allUsers(force) {
+    if (!force && _usersCache.length && Date.now() - _usersAt < 30000) return _usersCache;
+    const r = await get('/users');
     if (r.code === 200) {
-      const arr = r.data.users || r.data.list || [];
-      r.data = { list: arr.map(normUser) };
-    }
-    return r;
+      _usersCache = (r.data.users || r.data.list || []).map(normUser).filter(Boolean);
+      _usersAt = Date.now(); _usersErr = null;
+    } else _usersErr = r;
+    return _usersCache;
+  }
+  async function users(kw) {
+    const all = await allUsers();
+    if (!all.length && _usersErr) return { code: _usersErr.code, msg: _usersErr.msg, data: { list: [] } };
+    const k = String(kw || '').trim().toLowerCase();
+    const list = !k ? all : all.filter(u =>
+      String(u.uid) === k ||
+      String(u.nickname || '').toLowerCase().includes(k) ||
+      String(u.name || '').toLowerCase().includes(k)
+    );
+    return { code: 200, msg: 'success', data: { list, total: all.length } };
   }
 
   return {
