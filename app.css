@@ -270,3 +270,7 @@ body.rail-collapsed .rail-expand{display:flex}
   .chat-foot{padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
   .composer textarea{font-size:16px}
 }
+
+/* ============ Logo 位换成图片（不动 app.js） ============ */
+.auth-logo{background:#fff url(/ovo-icon.png) center/76% no-repeat!important;font-size:0!important;color:transparent!important;padding:0!important;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.rail-logo{background:#fff url(/ovo-icon.png) center/80% no-repeat!important;font-size:0!important;color:transparent!important;padding:0!important;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.35)}
