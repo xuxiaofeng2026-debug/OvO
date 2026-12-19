@@ -268,6 +268,7 @@ async function openChat(type, id, keepScroll) {
         <button class="mic-btn" title="点一下开始录音，再点一下发送" onclick="toggleVoice(this)">${ICON.mic}</button>
         <button title="群公告" onclick="${type === 'group' ? `openGroupInfo(${id})` : `toast('个人聊天')`}">${ICON.more}</button>
       </div>
+      <div class="quote-bar hidden" id="quoteBar"><div class="qb-body"><b id="qbName"></b><span id="qbText"></span></div><button class="qb-x" onclick="clearQuote()" title="取消引用">×</button></div>
       <div class="composer"><textarea id="msgInput" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea><button class="send-btn" onclick="doSend()">发送</button></div>
       <div class="emoji-pop hidden" id="emojiPop"></div>
     </div>`;
@@ -288,8 +289,74 @@ function insertEmoji(e) { const i = $('#msgInput'); i.value += e; i.focus(); }
 function toggleEmoji() { $('#emojiPop').classList.toggle('hidden'); }
 function doSend() {
   const i = $('#msgInput'), text = i.value.trim(); if (!text) return;
-  i.value = ''; API.sendMsg(S.chatType, S.chatId, 'text', text).then(r => { if (r.code === 200) { appendLocalMsg(r.data); } else toast(r.msg); });
+  const extra = quoteField();
+  i.value = ''; clearQuote();
+  API.sendMsg(S.chatType, S.chatId, 'text', text, extra).then(r => { if (r.code === 200) { appendLocalMsg(r.data); } else toast(r.msg); });
 }
+/* ============ 引用（回复）============ */
+const MSGMAP = {};
+const QUOTE = { cur: null };
+function cacheMsgs(list) { (list || []).forEach(m => { if (m && m.id != null) MSGMAP[String(m.id)] = m; }); }
+function msgLabel(m) {
+  const t = m.type || m.msg_type || 'text';
+  if (t === 'text') return String(m.content || '');
+  if (t === 'image') return '[图片]';
+  if (t === 'audio' || t === 'voice') return '[语音]';
+  if (t === 'video') return '[视频]';
+  if (t === 'file') { const f = fileMeta(m); return '[文件]' + (f.name && f.name !== '文件' ? ' ' + f.name : ''); }
+  if (t === 'card') return `[名片] ${(m.card && (m.card.name || m.card.nickname)) || ''}`.trim();
+  return '[消息]';
+}
+function ellipsis(str, n) { const t = String(str || '').replace(/\s+/g, ' '); return t.length > n ? t.slice(0, n) + '…' : t; }
+function setQuote(id) {
+  const m = MSGMAP[String(id)];
+  if (!m) return;
+  const me = API.getMe() || {};
+  const mine = m.from == me.uid || m.from_uid == me.uid;
+  QUOTE.cur = { id: String(id), name: mine ? (me.nickname || '我') : (m.nickname || '对方'), text: ellipsis(msgLabel(m) || '[消息]', 60) };
+  const bar = $('#quoteBar'); if (bar) {
+    bar.classList.remove('hidden');
+    $('#qbName').textContent = '引用 ' + QUOTE.cur.name + '：';
+    $('#qbText').textContent = QUOTE.cur.text;
+  }
+  const inp = $('#msgInput'); if (inp) inp.focus();
+}
+function clearQuote() {
+  QUOTE.cur = null;
+  const bar = $('#quoteBar'); if (bar) bar.classList.add('hidden');
+}
+function quoteField() { return QUOTE.cur ? { quote: JSON.stringify(QUOTE.cur) } : {}; }
+function quoteOf(m) {
+  let q = m.quote;
+  if (!q) return null;
+  if (typeof q === 'string') { try { q = JSON.parse(q); } catch (e) { return null; } }
+  if (!q || typeof q !== 'object' || (!q.text && !q.name)) return null;
+  return q;
+}
+function quoteHtml(q) {
+  if (!q) return '';
+  return `<div class="msg-quote" onclick="event.stopPropagation();jumpToMsg('${esc(String(q.id || ''))}')"><b>${esc(q.name || '')}</b><span>${esc(q.text || '')}</span></div>`;
+}
+function isRecalled(m) {
+  if (!m) return false;
+  if (m.recalled || m.is_recalled || m.deleted || m.revoked) return true;
+  const c = typeof m.content === 'string' ? m.content.trim() : '';
+  return /^\[?(该)?消息已撤回\]?$/.test(c);
+}
+function recallLabel(m) {
+  const t = m.type || m.msg_type || '';
+  const map = { image: '[图片]', audio: '[语音]', voice: '[语音]', video: '[视频]', file: '[文件]', card: '[名片]' };
+  return (map[t] || '消息') + ' 已撤回';
+}
+function jumpToMsg(id) {
+  if (!id) return;
+  const el = document.querySelector(`[data-mid="${id}"]`);
+  if (!el) { toast('原消息已不在当前列表'); return; }
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('msg-flash');
+  setTimeout(() => el.classList.remove('msg-flash'), 1200);
+}
+
 /* ============ 语音消息：点一下开始，再点一下发送 ============ */
 const REC = { mr: null, chunks: [], t0: 0, timer: null, btn: null, stream: null };
 function recSupported() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
@@ -344,9 +411,10 @@ async function finishVoice() {
   if (up.code !== 200) { toast('语音上传失败：' + (up.msg || '')); return; }
   const url = up.data.url || up.data.path || '';
   if (!url) { toast('语音上传失败：服务器没有返回地址'); return; }
-  const r = await API.sendMsg(S.chatType, S.chatId, 'audio', url, { audio: { url, duration: dur } });
+  const r = await API.sendMsg(S.chatType, S.chatId, 'audio', url, Object.assign({ audio: { url, duration: dur } }, quoteField()));
   if (r.code !== 200) { toast('发送失败：' + (r.msg || '')); return; }
   appendLocalMsg(Object.assign({}, r.data, { type: 'audio', msg_type: 'audio', content: url, duration: dur }));
+  clearQuote();
 }
 function stopVoiceIfAny() { if (REC.mr && REC.mr.state === 'recording') { try { REC.mr.stop(); } catch (e) {} } }
 function playVoice(el) {
@@ -388,7 +456,7 @@ function sendImage(type, id) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
   inp.onchange = async () => { let f = inp.files[0]; if (!f) return; toast('上传中…');
     if (/^image\//.test(f.type) && f.size > 1200 * 1024 && !/gif/i.test(f.type)) { toast('图片较大，正在压缩…'); f = await compressImage(f); }
-    const r = await API.upload(f, f.name); if (r.code === 200) { const s = await API.sendMsg(type, id, 'image', r.data.url); appendLocalMsg(s.data); toast('已发送'); } else toast('上传失败：' + (r.msg || '请重试')); };
+    const r = await API.upload(f, f.name); if (r.code === 200) { const s = await API.sendMsg(type, id, 'image', r.data.url, quoteField()); appendLocalMsg(s.data); clearQuote(); toast('已发送'); } else toast('上传失败：' + (r.msg || '请重试')); };
   inp.click();
 }
 async function loadMessages() {
@@ -396,13 +464,14 @@ async function loadMessages() {
   const body = $('#msgBody'); if (!body) return;
   const list = r.data.list || [];
   if (!list.length) { body.innerHTML = `<div class="empty" style="margin:auto">还没有消息，打个招呼吧</div>`; return; }
+  cacheMsgs(list);
   body.innerHTML = list.map(msgBubble).join('');
   if (S.stickBottom) pinBottom(body, true);
 }
 function msgBubble(m) {
   const me = API.getMe(); const mine = m.from == me.uid || m.from_uid == me.uid;
   let inner;
-  if (m.recalled) inner = `<div class="msg-recall">${esc(m.content || '消息已撤回')}</div>`;
+  if (isRecalled(m)) inner = `<div class="msg-recall">${esc(recallLabel(m))}</div>`;
   else if (m.type === 'image' || m.msg_type === 'image') inner = `<img class="msg-img" src="${esc(viewHref(m.content))}" onclick="window.open('${esc(viewHref(m.content))}')">`;
   else if (m.type === 'audio' || m.msg_type === 'audio') inner = `<div class="msg-audio" data-src="${esc(typeof m.content === 'string' ? m.content : '')}" onclick="playVoice(this)"><span class="play">▶</span><span>${m.duration ? m.duration + '″' : '语音'}</span></div>`;
   else if (m.type === 'file' || m.msg_type === 'file') inner = fileBubble(m);
@@ -411,8 +480,9 @@ function msgBubble(m) {
   return `<div class="msg-row ${mine ? 'me' : ''}" data-mid="${m.id}">
     ${avatar({ avatar: m.avatar }, 'msg-avatar', mine ? null : (m.from ?? m.from_uid))}
     <div class="msg-col">${!mine && m.nickname ? `<span class="msg-sender">${esc(m.nickname)}${m.from == 1 ? '<span class="tag-web">站长</span>' : ''}</span>` : ''}
+      ${isRecalled(m) ? '' : quoteHtml(quoteOf(m))}
       ${inner}
-      <div class="msg-actions">${mine ? `<button onclick="editMsg(${m.id})">修改</button><button onclick="recallMsg(${m.id})">撤回</button>` : ''}<button onclick="toast('已转发')">转发</button></div>
+      <div class="msg-actions"><button onclick="setQuote('${m.id}')">引用</button>${mine ? `<button onclick="editMsg('${m.id}')">修改</button><button onclick="recallMsg('${m.id}')">撤回</button>` : ''}<button onclick="toast('已转发')">转发</button></div>
       <span class="msg-time">${fmtTime(m.time)}</span>
     </div></div>`;
 }
@@ -602,8 +672,8 @@ function sendFile(type, id) {
     const r = await API.upload(f, f.name);
     if (r.code !== 200 || !r.data || !r.data.url) return toast(r.code === 401 ? '登录状态已失效，请退出后重新登录再发' : ('上传失败：' + (r.msg || '请重试')));
     const info = { url: r.data.url, name: f.name, size: f.size, mime: f.type || 'application/octet-stream' };
-    const s = await API.sendMsg(type, id, 'file', '[文件] ' + f.name, { file: info });
-    if (s.code === 200) { appendLocalMsg(Object.assign({}, s.data, { type: 'file', msg_type: 'file', content: '[文件] ' + f.name, file: info })); toast('已发送'); }
+    const s = await API.sendMsg(type, id, 'file', '[文件] ' + f.name, Object.assign({ file: info }, quoteField()));
+    if (s.code === 200) { appendLocalMsg(Object.assign({}, s.data, { type: 'file', msg_type: 'file', content: '[文件] ' + f.name, file: info })); clearQuote(); toast('已发送'); }
     else toast(s.msg || '发送失败');
   };
   inp.click();
@@ -617,11 +687,12 @@ function renderText(t) {
 function appendLocalMsg(m) {
   const body = $('#msgBody'); if (!body) return;
   const empty = body.querySelector('.empty'); if (empty) empty.remove();
+  cacheMsgs([m]);
   body.insertAdjacentHTML('beforeend', msgBubble({ ...m, from: m.from, nickname: API.getMe().nickname, avatar: API.getMe().avatar }));
   pinBottom(body, true);
   S.cursor = Math.max(S.cursor, m.id || 0);
 }
-function recallMsg(id) { confirmBox('确定撤回这条消息？', async () => { const r = await API.recall(id); if (r.code === 200) { const el = $(`[data-mid="${id}"] .msg-col`); if (el) el.innerHTML = '<div class="msg-recall">消息已撤回</div>'; } else toast(r.msg); }); }
+function recallMsg(id) { confirmBox('确定撤回这条消息？', async () => { const r = await API.recall(id); if (r.code === 200) { const el = $(`[data-mid="${id}"] .msg-col`); if (el) { const mm = MSGMAP[String(id)] || {}; el.innerHTML = `<div class="msg-recall">${esc(recallLabel(mm))}</div>`; } } else toast(r.msg); }); }
 function editMsg(id) {
   modal('修改消息', `<div class="field"><label>新内容</label><input id="editTxt" value=""></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="editOk">保存</button>`);
   $('#editOk').onclick = async () => { const r = await API.editMsg(id, $('#editTxt').value); if (r.code === 200) { closeModal(); loadMessages(); } else toast(r.msg); };
@@ -903,7 +974,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261219L';
+const BUILD = '20261219M';
 async function runUploadDiag() {
   modal('上传自检', '<p class="muted small" id="dgBody">正在用 1KB 测试文件走一遍上传通道…</p>', '<button class="btn" onclick="closeModal()">关闭</button>');
   try {

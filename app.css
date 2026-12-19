@@ -324,3 +324,17 @@ body.rail-collapsed .rail-expand{display:flex}
 /* 登录页/侧栏 logo：直接用图片文件，避免缓存看到旧图 */
 .auth-logo img{width:100%;height:100%;object-fit:contain;display:block;border-radius:inherit}
 .rail-logo img{width:100%;height:100%;object-fit:contain;display:block}
+
+/* ===== 引用（回复）===== */
+.quote-bar{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:8px}
+.quote-bar.hidden{display:none}
+.quote-bar .qb-body{flex:1;min-width:0;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quote-bar .qb-body b{color:var(--brand);font-weight:600;margin-right:2px}
+.quote-bar .qb-x{border:none;background:transparent;color:var(--muted2);font-size:18px;line-height:1;padding:2px 6px;cursor:pointer}
+.quote-bar .qb-x:hover{color:var(--ink)}
+.msg-quote{max-width:100%;margin:0 0 6px;padding:6px 10px;font-size:12px;line-height:1.5;color:var(--muted);background:rgba(127,127,127,.12);border-left:3px solid var(--brand);border-radius:6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.msg-row.me .msg-quote{background:rgba(255,255,255,.18);color:#fff;border-left-color:#fff}
+.msg-quote b{color:var(--brand);margin-right:2px}
+.msg-row.me .msg-quote b{color:#fff}
+@keyframes msgFlash{0%{background:rgba(91,141,239,.28)}100%{background:transparent}}
+.msg-flash{animation:msgFlash 1.2s ease}
