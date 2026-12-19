@@ -350,7 +350,7 @@ async function finishVoice() {
 }
 function stopVoiceIfAny() { if (REC.mr && REC.mr.state === 'recording') { try { REC.mr.stop(); } catch (e) {} } }
 function playVoice(el) {
-  const src = el.getAttribute('data-src'); if (!src) { toast('语音地址缺失'); return; }
+  const src = viewHref(el.getAttribute('data-src')); if (!src) { toast('语音地址缺失'); return; }
   const old = document.getElementById('voicePlayer');
   if (old) { try { old.pause(); } catch (e) {} old.remove(); }
   const a = new Audio(src); a.id = 'voicePlayer';
@@ -376,7 +376,7 @@ function msgBubble(m) {
   const me = API.getMe(); const mine = m.from == me.uid || m.from_uid == me.uid;
   let inner;
   if (m.recalled) inner = `<div class="msg-recall">${esc(m.content || '消息已撤回')}</div>`;
-  else if (m.type === 'image' || m.msg_type === 'image') inner = `<img class="msg-img" src="${esc(m.content)}" onclick="window.open('${esc(m.content)}')">`;
+  else if (m.type === 'image' || m.msg_type === 'image') inner = `<img class="msg-img" src="${esc(viewHref(m.content))}" onclick="window.open('${esc(viewHref(m.content))}')">`;
   else if (m.type === 'audio' || m.msg_type === 'audio') inner = `<div class="msg-audio" data-src="${esc(typeof m.content === 'string' ? m.content : '')}" onclick="playVoice(this)"><span class="play">▶</span><span>${m.duration ? m.duration + '″' : '语音'}</span></div>`;
   else if (m.type === 'file' || m.msg_type === 'file') inner = fileBubble(m);
   else if (m.type === 'card' || m.msg_type === 'card') inner = cardBubble(m);
@@ -447,6 +447,13 @@ function dlHref(url, name) {
   if (m) return '/api/__img?p=' + encodeURIComponent(m[1]) + '&' + q;
   return url + (url.includes('?') ? '&' : '?') + q;
 }
+// 媒体预览：把 /data/uploads/x 转成 /api/__img?p=x（带正确 MIME，音频/视频才放得出来）
+function viewHref(url) {
+  const s = String(url || '');
+  const m = s.match(/^\/data\/uploads\/([^?#]+)/);
+  if (m) return '/api/__img?p=' + encodeURIComponent(m[1]);
+  return s;
+}
 function saveBlob(blob, name) {
   const o = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -472,7 +479,7 @@ async function downloadFile(url, name) {
 // 预览用：优先拿直链 blob（不经过函数转发，大图也不超时）
 async function blobPreview(url, tag, name) {
   const direct = (typeof API.directUrl === 'function') ? API.directUrl(url) : '';
-  const tryList = direct ? [direct, url] : [url];
+  const tryList = direct ? [direct, viewHref(url)] : [viewHref(url)];
   for (const src of tryList) {
     try {
       const r = await fetch(src, { mode: 'cors' });
@@ -489,10 +496,11 @@ function openFile(url, name) {
   const dlBtn = `<button class="btn btn-primary" onclick="downloadFile('${esc(url)}','${esc(name)}')">下载到本地</button>`;
   const failHint = '加载失败或文件已失效，已自动为你下载';
   let html = '';
-  if (kind === 'image') html = body(`<img id="imgPrev" src="${esc(url)}" alt="" onerror="downloadFile('${esc(url)}','${esc(name)}')">`);
-  else if (kind === 'video') html = body(`<video src="${esc(url)}" controls playsinline preload="metadata" onerror="downloadFile('${esc(url)}','${esc(name)}')"></video>`);
-  else if (kind === 'audio') html = body(`<audio src="${esc(url)}" controls preload="metadata" style="width:100%" onerror="downloadFile('${esc(url)}','${esc(name)}')"></audio>`);
-  else if (kind === 'pdf') html = body(`<iframe class="pdf-frame" src="${esc(url)}" title="${esc(name)}"></iframe>`);
+  const vurl = viewHref(url);
+  if (kind === 'image') html = body(`<img id="imgPrev" src="${esc(vurl)}" alt="" onerror="downloadFile('${esc(url)}','${esc(name)}')">`);
+  else if (kind === 'video') html = body(`<video src="${esc(vurl)}" controls playsinline preload="metadata" onerror="downloadFile('${esc(url)}','${esc(name)}')"></video>`);
+  else if (kind === 'audio') html = body(`<audio src="${esc(vurl)}" controls preload="metadata" style="width:100%" onerror="downloadFile('${esc(url)}','${esc(name)}')"></audio>`);
+  else if (kind === 'pdf') html = body(`<iframe class="pdf-frame" src="${esc(vurl)}" title="${esc(name)}"></iframe>`);
   else if (kind === 'text') html = body(`<pre class="txt-prev" id="txtPrev">加载中…</pre>`);
   else html = body(`<div class="pf-none"><div style="font-size:44px">${fileIcon(name)}</div><p class="muted">这类文件（${esc(extOf(name) || '未知格式')}）浏览器无法直接预览，已开始下载，请在本地打开。</p></div>`);
   modal(name || '文件', html, `${dlBtn}<button class="btn" onclick="closeModal()">关闭</button>`);
