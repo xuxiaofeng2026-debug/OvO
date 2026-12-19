@@ -168,6 +168,7 @@ function renderShell() {
       <div class="rail-spacer"></div>
       <img class="rail-me" src="${esc(me.avatar)}" title="${esc(me.nickname)}" onclick="go('settings')">
     </div>
+    <nav class="mnav" id="mnav">${navs.map(n => `<button class="mnav-item ${S.view === n.key ? 'on' : ''}" data-nav="${n.key}">${ICON[n.icon]}<span>${n.label}</span>${n.key === 'friends' ? '<i class="badge hidden" id="reqBadgeM"></i>' : ''}</button>`).join('')}</nav>
     <div class="main-col"><div id="stage"></div></div>
   </div>`;
   $$('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav));
@@ -179,11 +180,11 @@ function toggleRail() {
   localStorage.setItem('ovo_rail', collapsed ? 'hidden' : 'shown');
 }
 function loadReqBadge() {
-  API.friendReqs().then(r => { const b = $('#reqBadge'); if (b) { if (r.data.list?.length) { b.textContent = r.data.list.length; b.classList.remove('hidden'); } else b.classList.add('hidden'); } });
+  API.friendReqs().then(r => { const n = r.data.list?.length || 0; ['#reqBadge', '#reqBadgeM'].forEach(sel => { const b = $(sel); if (b) { if (n) { b.textContent = n; b.classList.remove('hidden'); } else b.classList.add('hidden'); } }); });
 }
 function go(view) {
   S.view = view;
-  $$('.rail-item').forEach(b => b.classList.toggle('on', b.dataset.nav === view));
+  $$('.rail-item, .mnav-item').forEach(b => b.classList.toggle('on', b.dataset.nav === view));
   renderView();
 }
 function renderView() {
@@ -248,15 +249,21 @@ async function openChat(type, id, keepScroll) {
   stopVoiceIfAny();
   S.chatType = type; S.chatId = id;
   $$('.conv').forEach(c => c.classList.remove('on'));
-  let title, sub, av;
-  if (type === 'user') { const r = await API.users(''); const u = (r.data.list || []).find(x => x.uid == id) || (await API.profile().data); title = u.nickname || ('用户 ' + id); av = u.avatar; sub = u.signature || ''; }
-  else { const g = (await API.groupInfo(id)).data; title = g.group_name; av = g.avatar; sub = `${g.member_count} 位成员` + (g.notice ? ' · ' + g.notice : ''); }
-  const info = { title, sub, av, web: type === 'user' && id == 1 };
+  let title, sub, av, gRole = '';
+  if (type === 'group') { const g = (await API.groupInfo(id)).data; title = g.group_name; av = g.avatar; sub = `${g.member_count} 位成员` + (g.notice ? ' · ' + g.notice : ''); gRole = g.my_role || 'member'; }
+  else {
+    let u = null;
+    try { const r = await API.users(''); u = (r.data.list || []).find(x => x.uid == id); } catch (e) {}
+    if (!u) { try { u = (await API.friendCard(id)).data; } catch (e) {} }
+    u = u || {};
+    title = u.nickname || ('用户 ' + id); av = u.avatar; sub = u.signature || '';
+  }
+  const info = { title, sub, av, role: gRole, web: type === 'user' && id == 1 };
   const pane = $('#chatPane');
   pane.innerHTML = `<div class="chat-head">
       <button class="icon-btn" onclick="backToList()" title="返回会话列表">${ICON.back}</button>
       ${avatar({ avatar: info.av }, 'sm', type === 'user' ? id : null)}
-      <div class="info"><h3>${esc(info.title)}${info.web ? '<span class="tag-web">站长</span>' : ''}</h3><p>${esc(info.sub)}</p></div>
+      <div class="info"><h3>${esc(info.title)}${info.web ? '<span class="tag-web">站长</span>' : ''}${info.role === 'owner' ? '<span class="chip gold">群主</span>' : info.role === 'admin' ? '<span class="chip brand">管理员</span>' : ''}</h3><p>${esc(info.sub)}</p></div>
       ${type === 'group' ? `<button class="icon-btn" onclick="openGroupInfo(${id})">${ICON.more}</button>` : `<button class="icon-btn" onclick="openFriendCard(${id})">${ICON.more}</button>`}
     </div>
     <div class="chat-body" id="msgBody"></div>
@@ -269,7 +276,7 @@ async function openChat(type, id, keepScroll) {
         <button title="群公告" onclick="${type === 'group' ? `openGroupInfo(${id})` : `toast('个人聊天')`}">${ICON.more}</button>
       </div>
       <div class="quote-bar hidden" id="quoteBar"><div class="qb-body"><b id="qbName"></b><span id="qbText"></span></div><button class="qb-x" onclick="clearQuote()" title="取消引用">×</button></div>
-      <div class="composer"><textarea id="msgInput" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea><button class="send-btn" onclick="doSend()">发送</button></div>
+      <div class="composer"><textarea id="msgInput" placeholder="发消息…"></textarea><button class="send-btn" onclick="doSend()">发送</button></div>
       <div class="emoji-pop hidden" id="emojiPop"></div>
     </div>`;
   // 移动端：打开会话后隐藏左侧会话列表，避免遮挡聊天界面
@@ -1002,7 +1009,36 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261219N';
+const BUILD = '20261219P';
+
+/* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
+let IDENT = null;
+async function detectIdentity(force) {
+  if (IDENT && !force) return IDENT;
+  const me = API.getMe() || {};
+  let label = '普通成员', kind = 'member', note = '正常账号，仅基础聊天权限', canAdmin = false;
+  if (String(me.uid) === '1') {
+    label = '站长'; kind = 'owner'; note = '站长账号，拥有全部管理权限'; canAdmin = true;
+  } else {
+    let adminOk = false;
+    try { const ar = await API.adminList(); adminOk = ar.code === 200; } catch (e) {}
+    if (adminOk || me.is_admin) {
+      label = '管理员'; kind = 'admin'; note = '拥有后台管理权限（可管理用户与帖子）'; canAdmin = true;
+    } else if (me.is_reviewer) {
+      label = '审核员'; kind = 'reviewer'; note = '拥有内容审核权限';
+    } else {
+      let roles = [];
+      try { const gl = await API.groups(); roles = (gl.data.list || []).map(g => g.my_role || g.role || ''); } catch (e) {}
+      if (roles.includes('owner')) { label = '群主'; kind = 'gowner'; note = '你创建了群，在群内拥有管理权限'; }
+      else if (roles.includes('admin')) { label = '群管理员'; kind = 'gadmin'; note = '在群内拥有管理权限'; }
+      else if (roles.includes('member')) { label = '普通成员'; kind = 'member'; note = '正常账号，仅基础聊天权限'; }
+    }
+  }
+  const m2 = API.getMe();
+  if (m2 && canAdmin) m2.is_admin = true;
+  IDENT = { label, kind, note, canAdmin, uid: me.uid, isReviewer: !!me.is_reviewer };
+  return IDENT;
+}
 async function runUploadDiag() {
   modal('上传自检', '<p class="muted small" id="dgBody">正在用 1KB 测试文件走一遍上传通道…</p>', '<button class="btn" onclick="closeModal()">关闭</button>');
   try {
@@ -1031,8 +1067,8 @@ async function renderSettingsView() {
       <div class="card"><div class="row">${avatar(me, 'lg')}<div><h2 style="font-size:20px">${esc(me.nickname)}${me.uid === 1 ? '<span class="tag-web">站长</span>' : ''}</h2><p class="muted small">UID: ${me.uid}</p><p class="mt8" style="color:var(--ink2)">${esc(me.signature || '这个人很懒，什么都没写')}</p></div></div>
         <button class="btn mt16" style="width:100%" onclick="modalEditProfile()">编辑资料</button></div>
       <div class="grid-cards mt16">
-        <div class="card" style="text-align:center"><div style="font-size:28px;color:var(--gold);font-weight:800">🪙 ${me.coins}</div><div class="muted small">我的硬币</div></div>
-        <div class="card" style="text-align:center"><div style="font-size:28px;color:var(--brand);font-weight:800">${me.is_admin ? '管理员' : '普通用户'}</div><div class="muted small">身份</div></div>
+        <div class="card stat-card" style="text-align:center"><div class="stat-num" id="myCoinNum" style="color:var(--gold)">—</div><div class="muted small">我的硬币</div><div class="tiny muted2" id="myCoinSub"></div></div>
+        <div class="card stat-card" style="text-align:center"><div class="ident-badge member" id="myIdent">检测中…</div><div class="muted small">我的身份</div><div class="tiny muted2" id="myIdentTip">正在校验权限…</div></div>
       </div>
       <div class="setting-group mt16">
         <div class="setting-row" onclick="toggleTheme()"><span class="label">深色 / 浅色模式</span><span class="val" id="themeVal">${document.documentElement.dataset.theme === 'light' ? '浅色' : '深色'}</span><span class="arrow">›</span></div>
@@ -1044,6 +1080,24 @@ async function renderSettingsView() {
       </div>
       <button class="btn danger" style="width:100%" onclick="confirmBox('确定退出登录？',()=>{API.setAuth('',null);location.hash='#login';boot()})">退出登录</button>
     </div></div></div>`;
+  // 硬币：/coin_my 才是权威数据（登录返回里没有硬币字段）
+  let coins = null, today = false, infinite = false;
+  try {
+    const c = await API.coinMy();
+    if (c.code === 200) { coins = c.data.coins; today = c.data.today; infinite = c.data.infinite; }
+  } catch (e) {}
+  if (coins == null) { // 兜底：签到接口也带硬币
+    try { const c2 = await API.checkinMy(); if (c2.code === 200) { coins = c2.data.coins; today = !!c2.data.checked; } } catch (e) {}
+  }
+  const num = $('#myCoinNum'); if (num) num.textContent = infinite ? '∞' : (coins == null ? '—' : coins);
+  const sub = $('#myCoinSub'); if (sub) sub.textContent = infinite ? '无限硬币' : (today ? '今天已签到 · 每日签到 +1' : '每天签到可领 1 枚');
+  // 身份
+  try {
+    const idt = await detectIdentity(true);
+    const b = $('#myIdent');
+    if (b) { b.className = 'ident-badge ' + idt.kind; b.textContent = idt.label; }
+    const t = $('#myIdentTip'); if (t) t.textContent = idt.note;
+  } catch (e) {}
 }
 function modalEditProfile() {
   const me = API.getMe();
@@ -1087,6 +1141,8 @@ async function boot() {
     const r = await API.profile();
     if (r.code === 401) { renderAuth(); return; }
     if (r.code === 200) { API.setAuth(API.token, { ...(API.getMe() || {}), ...r.data }); }
+    // 探测是否有管理后台权限：接口返回 200 才是管理员
+    try { const ar = await API.adminList(); const m = API.getMe(); if (ar.code === 200 && m) m.is_admin = true; } catch (e) {}
     const hash = location.hash.replace('#', '');
     S.view = ['chat','friends','groups','forum','checkin','admin','settings'].includes(hash) ? hash : 'chat';
     renderShell();

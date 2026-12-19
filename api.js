@@ -109,7 +109,8 @@ const API = (() => {
     const r = await post('/login', { name, password });
     if (r.code === 200) {
       const user = normUser(r.data.user || r.data);
-      r.data = { token: r.data.token, ...user, is_reviewer: r.data.is_reviewer, official_gid: r.data.official_gid };
+      if (r.data.is_reviewer) user.is_admin = true;
+      r.data = { token: r.data.token, ...user, is_reviewer: !!r.data.is_reviewer, official_gid: r.data.official_gid };
     }
     return r;
   }
@@ -228,7 +229,8 @@ const API = (() => {
           gid: g.gid ?? g.id, group_name: g.name ?? g.group_name, avatar: fixAvatar(g.avatar),
           member_count: g.members?.length ?? g.member_count ?? 0,
           notice: g.notice || '', owner: g.owner, admins: g.admins || [],
-          my_role: g.my_role || g.role || 'member', all_muted: !!(g.all_muted || g.mute_all),
+          my_role: g.my_role || g.role || ((me && me.uid) ? ((g.members || []).find(m => (m.id ?? m.uid) == me.uid) || {}).role : '') || 'member',
+          all_muted: !!(g.all_muted || g.mute_all),
           i_am_kicked: !!g.i_am_kicked, i_am_muted: !!g.i_am_muted,
           members: (g.members || []).map(m => typeof m === 'object'
             ? { ...normUser(m), role: m.role || 'member', muted: !!m.muted }
@@ -486,7 +488,16 @@ const API = (() => {
       }
       return r;
     },
-    coinMy: () => get('/coin_my'),
+    coinMy: async () => {
+      const r = await get('/coin_my');
+      if (r.code === 200) r.data = {
+        coins: Number(r.data.coins ?? 0),
+        today: !!(r.data.today_checkin || r.data.today),
+        dailyGain: Number(r.data.daily_gain || 0),
+        infinite: !!r.data.infinite,
+      };
+      return r;
+    },
     newyear: () => get('/newyear'),
     countdown: () => get('/newyear'),
     newyearMessages: () => get('/newyear_messages'),
