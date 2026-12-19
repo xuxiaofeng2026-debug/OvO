@@ -31,6 +31,39 @@ const ICON = {
 
 const S = { view: 'chat', chatType: null, chatId: null, search: '', listTab: 'all', unread: {}, pollTimer: null, cursor: 0 };
 
+/* ============ 聊天滚动：进入会话直接停在最新一条 ============ */
+S.stickBottom = true;
+function nearBottom(el, tol = 120) { return el.scrollHeight - el.scrollTop - el.clientHeight <= tol; }
+function pinBottom(el, force) {
+  if (!el) return;
+  if (!force && !S.stickBottom) return;
+  el.scrollTop = el.scrollHeight;
+}
+/* 图片、字体等异步撑高后，只要用户原本就在底部，就继续贴底 */
+function watchChatScroll(el) {
+  if (!el || el.__watch) return;
+  el.__watch = true;
+  el.addEventListener('scroll', () => { S.stickBottom = nearBottom(el); }, { passive: true });
+  el.addEventListener('load', e => { if (e.target && e.target.tagName === 'IMG' && S.stickBottom) pinBottom(el, true); }, true);
+  el.addEventListener('error', e => { if (e.target && e.target.tagName === 'IMG' && S.stickBottom) pinBottom(el, true); }, true);
+  window.addEventListener('resize', () => { if (S.stickBottom && document.getElementById('msgBody') === el) pinBottom(el, true); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => pinBottom(el, true));
+}
+/* 打开会话 / 刷新 / 切回来：连打几拍贴底，避免图片加载后又被顶上去 */
+function settleToLatest(el) {
+  if (!el) return;
+  S.stickBottom = true;
+  watchChatScroll(el);
+  pinBottom(el, true);
+  [0, 30, 80, 160, 320, 600, 1000].forEach(ms => setTimeout(() => {
+    if (document.getElementById('msgBody') === el) pinBottom(el, true);
+  }, ms));
+  if (window.requestAnimationFrame) {
+    requestAnimationFrame(() => pinBottom(el, true));
+    requestAnimationFrame(() => requestAnimationFrame(() => pinBottom(el, true)));
+  }
+}
+
 function toast(msg, ms = 2200) {
   $$('.toast').forEach(t => t.remove());
   const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
@@ -240,7 +273,8 @@ async function openChat(type, id, keepScroll) {
   $('#msgInput').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } };
   buildEmoji();
   await loadMessages();
-  if (!keepScroll) $('#msgBody').scrollTop = $('#msgBody').scrollHeight;
+  const mb = $('#msgBody');
+  if (keepScroll) watchChatScroll(mb); else settleToLatest(mb);
 }
 function backToList() { S.chatId = null; renderChatView(); const cp = $('#convPane'); if (cp) cp.classList.remove('hide'); }
 function buildEmoji() {
@@ -264,6 +298,7 @@ async function loadMessages() {
   const list = r.data.list || [];
   if (!list.length) { body.innerHTML = `<div class="empty" style="margin:auto">还没有消息，打个招呼吧</div>`; return; }
   body.innerHTML = list.map(msgBubble).join('');
+  if (S.stickBottom) pinBottom(body, true);
 }
 function msgBubble(m) {
   const me = API.getMe(); const mine = m.from == me.uid || m.from_uid == me.uid;
@@ -290,7 +325,7 @@ function appendLocalMsg(m) {
   const body = $('#msgBody'); if (!body) return;
   const empty = body.querySelector('.empty'); if (empty) empty.remove();
   body.insertAdjacentHTML('beforeend', msgBubble({ ...m, from: m.from, nickname: API.getMe().nickname, avatar: API.getMe().avatar }));
-  body.scrollTop = body.scrollHeight;
+  pinBottom(body, true);
   S.cursor = Math.max(S.cursor, m.id || 0);
 }
 function recallMsg(id) { confirmBox('确定撤回这条消息？', async () => { const r = await API.recall(id); if (r.code === 200) { const el = $(`[data-mid="${id}"] .msg-col`); if (el) el.innerHTML = '<div class="msg-recall">消息已撤回</div>'; } else toast(r.msg); }); }
