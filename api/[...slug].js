@@ -17,7 +17,8 @@ const CLIENT_KEY = 'OVO-CLIENT-9f3a7c1e5b284d06a7c3e1f0b95d4821';
 
 // Serverless 单次请求有时限：超时压到 4.5s，重试 2 次
 const RETRY = 2;
-const TIMEOUT = 4500;
+const TIMEOUT = 4500;          // JSON 接口：单次 4.5s，失败重试
+const TIMEOUT_BIN = 30000;     // 文件流：单次 30s（下载大文件用）
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const GET_APIS = new Set([
@@ -32,12 +33,12 @@ const GET_APIS = new Set([
   '/api/history', '/api/stream', '/api/bin', '/api/contributors', '/api/forum_replies',
 ]);
 
-function once(targetUrl, method, headers, bodyBuf, useIp) {
+function once(targetUrl, method, headers, bodyBuf, useIp, timeout) {
   return new Promise((resolve, reject) => {
     const u = new URL(targetUrl);
     const options = {
       hostname: useIp || u.hostname, port: 443, path: u.pathname + u.search,
-      method, headers, timeout: TIMEOUT, servername: HOST,
+      method, headers, timeout: timeout || TIMEOUT, servername: HOST,
     };
     const r = https.request(options, upstreamRes => {
       const chunks = [];
@@ -65,6 +66,8 @@ function readBody(req) {
 }
 
 async function forward(targetUrl, req, res, opts) {
+  const BIN_TIMEOUT = opts.binary ? TIMEOUT_BIN : TIMEOUT;
+  const retryCount = opts.binary ? 1 : RETRY;
   let bodyBuf = null;
   if (opts.json || opts.rawBody) bodyBuf = await readBody(req);
 
@@ -114,10 +117,10 @@ async function forward(targetUrl, req, res, opts) {
   if (bodyBuf && req.headers['content-type']) headers['Content-Type'] = req.headers['content-type'];
 
   let lastErr = null, result = null;
-  for (let i = 0; i < RETRY; i++) {
+  for (let i = 0; i < retryCount; i++) {
     const useIp = i === 0 ? null : BACKUP_IPS[(i - 1) % BACKUP_IPS.length];
     try {
-      result = await once(targetUrl, forwardMethod, headers, bodyBuf, useIp);
+      result = await once(targetUrl, forwardMethod, headers, bodyBuf, useIp, BIN_TIMEOUT);
       const txt = result.buf.toString('utf8');
       if (result.status >= 500 || /"error"\s*:\s*"[^"]*(超时|频繁|稍后|限流|繁忙)/.test(txt)) {
         throw new Error('上游返回异常: ' + result.status);
@@ -126,7 +129,7 @@ async function forward(targetUrl, req, res, opts) {
       break;
     } catch (e) {
       lastErr = e; result = null;
-      if (i < RETRY - 1) await sleep(200);
+      if (i < retryCount - 1) await sleep(200);
     }
   }
 

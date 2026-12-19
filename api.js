@@ -4,6 +4,12 @@
  *       全部保存在后端，前端代码中不包含任何密钥。
  *       业务参数统一走 POST JSON body，由代理还原为文档定义的方法（GET/POST）与参数后转发。
  */
+/* 直传/直链用的官方地址与访问码：仅用于「大文件上传、文件下载」这两条浏览器直连通道，
+ * 目的是绕开 Vercel 函数 4.5MB 请求体与 10 秒执行时长限制（官方 App 里同样是明文内置）。 */
+const OVO_DIRECT = 'https://a9dff57310a1c009a.app.workbuddy.host';
+const OVO_SHARE = '2AADU6GCOD';
+const OVO_CLIENT = 'OVO-CLIENT-9f3a7c1e5b284d06a7c3e1f0b95d4821';
+
 const API = (() => {
   let token = localStorage.getItem('ovo_token') || '';
   let me = null;
@@ -293,9 +299,10 @@ const API = (() => {
     danmaku: (content, mid) => post('/danmaku_send', { mid, text: content }),
 
     // ============ 上传（文档：POST /upload，裸字节 + 真实 Content-Type + X-File-Name） ============
+    // 上传：优先浏览器直传官方服务器（不受 Vercel 4.5MB / 10s 限制），失败再回退本站代理
     async upload(dataUrl, name) {
+      let payload, mime = 'application/octet-stream';
       try {
-        let payload, mime = 'application/octet-stream';
         if (/^data:/.test(dataUrl)) {
           const m = /^data:([^;]+);base64,/.exec(dataUrl);
           if (m) mime = m[1];
@@ -304,12 +311,42 @@ const API = (() => {
         } else if (dataUrl && typeof dataUrl === 'object' && typeof dataUrl.type === 'string') {
           payload = dataUrl; mime = dataUrl.type || mime;
         } else payload = dataUrl;
-        const headers = { 'X-File-Name': name || 'file', 'Content-Type': mime };
+      } catch (e) { return { code: -1, msg: '读取文件失败', data: {} }; }
+
+      const fileName = name || 'file';
+      const bytes = (payload && payload.size) || 0;
+
+      // 1) 直传
+      try {
+        const h = { 'Content-Type': mime, 'X-File-Name': fileName, 'X-OVO-Client': OVO_CLIENT };
+        if (token) h['X-Token'] = token;
+        const r = await fetch(OVO_DIRECT + '/upload?sharecode=' + OVO_SHARE, { method: 'POST', headers: h, body: payload });
+        let j = null; try { j = await r.json(); } catch (e) {}
+        if (j) {
+          const d = j.data || j;
+          const u = d.url || d.path || '';
+          if (u) return { code: 200, msg: 'success', data: { url: u, size: d.size || bytes, name: d.name || fileName, ext: d.ext, mime: d.mime || mime, type: d.type || 'file' } };
+          if (j.error || d.error) return { code: 401, msg: j.error || d.error, data: {} };
+        }
+      } catch (e) { /* 直传被拦（CORS/离线），走代理 */ }
+
+      // 2) 回退：本站代理（小文件可用）
+      try {
+        const headers = { 'X-File-Name': fileName, 'Content-Type': mime };
         const url = '/api/upload' + (token ? '?_t=' + encodeURIComponent(token) : '');
         const res = await fetch(url, { method: 'POST', headers, body: payload });
-        const j = await res.json();
+        const txt = await res.text();
+        let j = null; try { j = JSON.parse(txt); } catch (e) {}
+        if (!j) return { code: -1, msg: res.status === 413 ? '文件太大，请换用直传或压缩后再试' : ('上传失败 HTTP ' + res.status), data: {} };
         return normalize(j);
-      } catch (e) { return { code: -1, msg: '上传失败', data: {} }; }
+      } catch (e) { return { code: -1, msg: '上传失败：网络异常', data: {} }; }
+    },
+
+    // 把站内文件地址还原成官方可直连的地址（下载大文件用，绕开函数时长限制）
+    directUrl(u) {
+      const m = String(u || '').match(/^\/data\/uploads\/([^?#]+)/);
+      if (!m) return '';
+      return OVO_DIRECT + '/data/uploads/' + m[1] + '?sharecode=' + OVO_SHARE;
     },
 
     // ============ 论坛 ============

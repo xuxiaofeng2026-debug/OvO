@@ -447,13 +447,41 @@ function dlHref(url, name) {
   if (m) return '/api/__img?p=' + encodeURIComponent(m[1]) + '&' + q;
   return url + (url.includes('?') ? '&' : '?') + q;
 }
-function downloadFile(url, name) {
-  const u = dlHref(url, name);
+function saveBlob(blob, name) {
+  const o = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = u; a.download = name || ''; a.rel = 'noopener';
+  a.href = o; a.download = name || 'file'; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(o); }, 5000);
+}
+async function downloadFile(url, name) {
+  const fname = name || '文件';
+  toast('开始下载：' + fname);
+  const direct = (typeof API.directUrl === 'function') ? API.directUrl(url) : '';
+  if (direct) {
+    try {
+      const r = await fetch(direct, { mode: 'cors' });
+      if (r.ok) { saveBlob(await r.blob(), fname); return; }
+    } catch (e) { /* 直链失败，退回本站代理 */ }
+  }
+  const a = document.createElement('a');
+  a.href = dlHref(url, fname); a.download = fname; a.rel = 'noopener';
   document.body.appendChild(a); a.click();
   setTimeout(() => a.remove(), 1500);
-  toast('开始下载：' + (name || '文件'));
+}
+// 预览用：优先拿直链 blob（不经过函数转发，大图也不超时）
+async function blobPreview(url, tag, name) {
+  const direct = (typeof API.directUrl === 'function') ? API.directUrl(url) : '';
+  const tryList = direct ? [direct, url] : [url];
+  for (const src of tryList) {
+    try {
+      const r = await fetch(src, { mode: 'cors' });
+      if (!r.ok) continue;
+      const b = await r.blob();
+      return URL.createObjectURL(b);
+    } catch (e) { /* next */ }
+  }
+  return url;
 }
 function openFile(url, name) {
   const kind = fileKind(name, '');
@@ -461,7 +489,7 @@ function openFile(url, name) {
   const dlBtn = `<button class="btn btn-primary" onclick="downloadFile('${esc(url)}','${esc(name)}')">下载到本地</button>`;
   const failHint = '加载失败或文件已失效，已自动为你下载';
   let html = '';
-  if (kind === 'image') html = body(`<img src="${esc(url)}" alt="" onerror="downloadFile('${esc(url)}','${esc(name)}')">`);
+  if (kind === 'image') html = body(`<img id="imgPrev" src="${esc(url)}" alt="" onerror="downloadFile('${esc(url)}','${esc(name)}')">`);
   else if (kind === 'video') html = body(`<video src="${esc(url)}" controls playsinline preload="metadata" onerror="downloadFile('${esc(url)}','${esc(name)}')"></video>`);
   else if (kind === 'audio') html = body(`<audio src="${esc(url)}" controls preload="metadata" style="width:100%" onerror="downloadFile('${esc(url)}','${esc(name)}')"></audio>`);
   else if (kind === 'pdf') html = body(`<iframe class="pdf-frame" src="${esc(url)}" title="${esc(name)}"></iframe>`);
@@ -469,8 +497,10 @@ function openFile(url, name) {
   else html = body(`<div class="pf-none"><div style="font-size:44px">${fileIcon(name)}</div><p class="muted">这类文件（${esc(extOf(name) || '未知格式')}）浏览器无法直接预览，已开始下载，请在本地打开。</p></div>`);
   modal(name || '文件', html, `${dlBtn}<button class="btn" onclick="closeModal()">关闭</button>`);
   if (kind === 'other') downloadFile(url, name);
+  if (kind === 'image') blobPreview(url, '#imgPrev', name).then(src => { const el = $('#imgPrev'); if (el && src) el.src = src; }).catch(() => {});
   if (kind === 'text') {
-    fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    const tsrc = (typeof API.directUrl === 'function' && API.directUrl(url)) || url;
+    fetch(tsrc, { mode: 'cors' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(t => { const el = $('#txtPrev'); if (el) el.textContent = t.length > 200000 ? t.slice(0, 200000) + '\n\n…（内容过长，已截断，完整内容请下载）' : t; })
       .catch(() => {
         const el = $('#txtPrev'); if (el) el.innerHTML = '<span class="muted">' + failHint + '</span>';
@@ -520,7 +550,7 @@ function sendFile(type, id) {
     const rd = new FileReader();
     rd.onload = async () => {
       const r = await API.upload(rd.result, f.name);
-      if (r.code !== 200 || !r.data || !r.data.url) return toast('上传失败：' + (r.msg || '请重试'));
+      if (r.code !== 200 || !r.data || !r.data.url) return toast(r.code === 401 ? '登录状态已失效，请退出后重新登录再发' : ('上传失败：' + (r.msg || '请重试')));
       const info = { url: r.data.url, name: f.name, size: f.size, mime: f.type || 'application/octet-stream' };
       const s = await API.sendMsg(type, id, 'file', '[文件] ' + f.name, { file: info });
       if (s.code === 200) appendLocalMsg(Object.assign({}, s.data, { type: 'file', msg_type: 'file', content: '[文件] ' + f.name, file: info }));
