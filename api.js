@@ -529,6 +529,8 @@ const API = (() => {
       time: (m.ts || m.time || 0) * (String(m.ts || m.time || '').length <= 10 ? 1000 : 1),
       duration: m.duration,
       audio: m.audio, file: m.file, card: m.card,
+      // 手机端发图/视频时 content 是 "[图片]"/"[视频]"，真实地址在 image/video 字段
+      image: m.image || m.img || m.image_url || '', video: m.video || m.video_url || '',
       from_role: m.from_role,
       read: !!(m.read || m.acked || (m.read_by && m.read_by.length)),
       recalled: !!(m.recalled || m.recall), edited: !!m.edited,

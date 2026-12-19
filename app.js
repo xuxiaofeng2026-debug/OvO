@@ -224,7 +224,7 @@ async function loadConversations() {
   const sr = await API.stream(S.cursor);
   (sr.data.list || []).forEach(m => {
     const c = list.find(x => x.type === m.target_type && String(x.id) === String(m.target_type === 'group' ? m.target_id : (m.from == API.getMe().uid ? m.target_id : m.from)));
-    if (c) { c.sub = (m.recalled ? '[消息已撤回]' : (m.type === 'text' ? m.content : '[' + m.type + ']')); c.time = m.time; c.raw = m; }
+    if (c) { c.sub = (m.recalled ? '[消息已撤回]' : (m.type === 'text' ? m.content : ({ image: '[图片]', video: '[视频]', audio: '[语音]', voice: '[语音]', file: '[文件]', card: '[名片]' }[m.type] || '[消息]'))); c.time = m.time; c.raw = m; }
   });
   convData = list.sort((a, b) => b.time - a.time);
   renderConvList();
@@ -456,7 +456,7 @@ function sendImage(type, id) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
   inp.onchange = async () => { let f = inp.files[0]; if (!f) return; toast('上传中…');
     if (/^image\//.test(f.type) && f.size > 1200 * 1024 && !/gif/i.test(f.type)) { toast('图片较大，正在压缩…'); f = await compressImage(f); }
-    const r = await API.upload(f, f.name); if (r.code === 200) { const s = await API.sendMsg(type, id, 'image', r.data.url, quoteField()); appendLocalMsg(s.data); clearQuote(); toast('已发送'); } else toast('上传失败：' + (r.msg || '请重试')); };
+    const r = await API.upload(f, f.name); if (r.code === 200) { const s = await API.sendMsg(type, id, 'image', '[图片]', Object.assign({ image: r.data.url }, quoteField())); appendLocalMsg(Object.assign({}, s.data, { image: r.data.url })); clearQuote(); toast('已发送'); } else toast('上传失败：' + (r.msg || '请重试')); };
   inp.click();
 }
 async function loadMessages() {
@@ -468,11 +468,39 @@ async function loadMessages() {
   body.innerHTML = list.map(msgBubble).join('');
   if (S.stickBottom) pinBottom(body, true);
 }
+const isAddr = v => typeof v === 'string' && /^(\/data\/uploads\/|https?:\/\/)/.test(v.trim());
+// 手机端发来的图片：content 是 "[图片]"，地址在 image 字段；老版本则直接把地址放 content
+function mediaUrl(m, kind) {
+  const cands = kind === 'video'
+    ? [m.video, m.video_url, m.content]
+    : [m.image, m.img, m.image_url, m.content];
+  for (const c of cands) {
+    if (isAddr(c)) return c.trim();
+    if (c && typeof c === 'object') {
+      const u = c.url || c.path || c.src;
+      if (isAddr(u)) return u.trim();
+    }
+  }
+  return '';
+}
 function msgBubble(m) {
   const me = API.getMe(); const mine = m.from == me.uid || m.from_uid == me.uid;
   let inner;
   if (isRecalled(m)) inner = `<div class="msg-recall">${esc(recallLabel(m))}</div>`;
-  else if (m.type === 'image' || m.msg_type === 'image') inner = `<img class="msg-img" src="${esc(viewHref(m.content))}" onclick="window.open('${esc(viewHref(m.content))}')">`;
+  else if (m.type === 'image' || m.msg_type === 'image') {
+    const u = mediaUrl(m, 'image');
+    inner = u
+      ? `<img class="msg-img" src="${esc(viewHref(u))}" alt="图片" loading="lazy" onclick="openFile('${esc(u)}','${esc('图片.' + (extOf(u) || 'jpg'))}')">`
+      : `<div class="msg-bubble muted">[图片已失效]</div>`;
+    if (u) inner = `<div class="msg-bubble img-bubble">${inner}</div>`;
+  }
+  else if (m.type === 'video' || m.msg_type === 'video') {
+    const u = mediaUrl(m, 'video');
+    inner = u
+      ? `<video class="msg-video" src="${esc(viewHref(u))}" controls playsinline preload="metadata"></video>`
+      : `<div class="msg-bubble muted">[视频已失效]</div>`;
+    if (u) inner = `<div class="msg-bubble img-bubble">${inner}</div>`;
+  }
   else if (m.type === 'audio' || m.msg_type === 'audio') inner = `<div class="msg-audio" data-src="${esc(typeof m.content === 'string' ? m.content : '')}" onclick="playVoice(this)"><span class="play">▶</span><span>${m.duration ? m.duration + '″' : '语音'}</span></div>`;
   else if (m.type === 'file' || m.msg_type === 'file') inner = fileBubble(m);
   else if (m.type === 'card' || m.msg_type === 'card') inner = cardBubble(m);
@@ -974,7 +1002,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261219M';
+const BUILD = '20261219N';
 async function runUploadDiag() {
   modal('上传自检', '<p class="muted small" id="dgBody">正在用 1KB 测试文件走一遍上传通道…</p>', '<button class="btn" onclick="closeModal()">关闭</button>');
   try {
