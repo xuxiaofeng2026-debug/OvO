@@ -181,7 +181,7 @@ const API = (() => {
     },
     block: (uid) => post('/block', { uid }),
     unblock: (uid) => post('/unblock', { uid }),
-    friendCard: (uid) => get('/profile?id=' + uid),
+    friendCard: async (uid) => { const r = await get('/profile?id=' + uid); if (r.code === 200) { const d = r.data || {}; r.data = normUser(d.user || d.profile || d); } return r; },
 
     // ============ 群聊 ============
     async groups() {
@@ -254,21 +254,21 @@ const API = (() => {
       }
       return r;
     },
-    sendMsg: async (type, id, msgType, content) => {
-      const body = type === 'group'
-        ? { gid: Number(id), type: msgType, content }
-        : { to: Number(id), type: msgType, content };
+    // extra：附加字段（file/audio/card 等），按官方 App 的做法与 type/content 同级提交
+    sendMsg: async (type, id, msgType, content, extra) => {
+      const base = type === 'group' ? { gid: Number(id) } : { to: Number(id) };
+      const body = Object.assign({}, base, { type: msgType, content }, extra || {});
       const r = await post('/send', body);
       if (r.code === 200 && r.data.message) r.data = normMsg(r.data.message);
       else if (r.code === 200 && r.data.id != null) {
         const m = getMe() || {};
-        r.data = {
+        r.data = Object.assign({
           id: r.data.id, msg_id: r.data.id,
           from: m.uid, from_uid: m.uid, nickname: m.nickname, avatar: m.avatar,
           type: msgType, msg_type: msgType, content,
           time: Date.now(), read: false, recalled: false,
           target_type: type, target_id: Number(id),
-        };
+        }, extra || {});
       }
       return r;
     },
@@ -430,6 +430,8 @@ const API = (() => {
       content: m.content ?? m.text ?? '',
       time: (m.ts || m.time || 0) * (String(m.ts || m.time || '').length <= 10 ? 1000 : 1),
       duration: m.duration,
+      audio: m.audio, file: m.file, card: m.card,
+      from_role: m.from_role,
       read: !!(m.read || m.acked || (m.read_by && m.read_by.length)),
       recalled: !!(m.recalled || m.recall), edited: !!m.edited,
       quote: m.quote, mentions: m.mentions,

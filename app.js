@@ -3,8 +3,8 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DEFAULT_AV = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" rx="16" fill="#5B8DEF"/><text x="40" y="54" font-size="40" fill="#fff" text-anchor="middle" font-family="sans-serif">O</text></svg>');
-const avatar = (u, size = '') => `<img class="avatar ${size}" src="${esc(u.avatar || DEFAULT_AV)}" alt="" onerror="this.onerror=null;this.src='${DEFAULT_AV}'">`;
-const fmtTime = t => { const d = new Date(t), n = new Date(); if (d.toDateString() === n.toDateString()) return d.toTimeString().slice(0, 5); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const avatar = (u, size = '', uid = null) => `<img class="avatar ${size}${uid ? ' clickable' : ''}" src="${esc(u.avatar || DEFAULT_AV)}" alt="" ${uid ? `data-uid="${uid}" onclick="openUserCard(event,${uid})" title="查看名片"` : ''} onerror="this.onerror=null;this.src='${DEFAULT_AV}'">`;
+const fmtTime = t => { const d = new Date(Number(t) || 0), n = new Date(); if (!t || isNaN(d.getTime())) return ''; if (d.toDateString() === n.toDateString()) return d.toTimeString().slice(0, 5); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const fmtFull = t => new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const ICON = {
   chat: '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8A8.5 8.5 0 0 1 12 20a8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.4 8.4 0 0 1 16.3 4.4 8.5 8.5 0 0 1 21 11.5z"/></svg>',
@@ -88,7 +88,7 @@ function renderAuth() {
   const mode = location.hash === '#register' ? 'register' : 'login';
   $('#app').innerHTML = `<div class="auth">
     <div class="auth-card">
-      <div class="auth-logo">O</div>
+      <div class="auth-logo"><img src="/ovo-icon.png?v=20261219f" alt="OVO"></div>
       <h1>OVO 聊天室</h1>
       <p class="sub">聊天 · 视频 · 论坛 · Web 版</p>
       <div class="tabs-auth">
@@ -104,11 +104,11 @@ function renderAuth() {
 function renderAuthForm(mode) {
   const box = $('#authForm'); if (!box) return;
   if (mode === 'login') {
-    box.innerHTML = `<div class="field"><label>账号 ID / 邮箱</label><input id="aUid" placeholder="输入官方账号 ID 或邮箱" value="1007"></div>
-      <div class="field"><label>密码</label><input id="aPwd" type="password" placeholder="输入密码" value="123456"></div>
+    box.innerHTML = `<div class="field"><label>账号 ID / 邮箱</label><input id="aUid" placeholder="输入官方账号 ID 或邮箱" value=""></div>
+      <div class="field"><label>密码</label><input id="aPwd" type="password" placeholder="输入密码" value=""></div>
       <div class="auth-err" id="authErr"></div>
       <button class="btn btn-primary btn-block" id="authSubmit">登 录</button>
-      <div class="demo-tip">使用你的 <b>OVO 官方账号</b> 登录（与安卓 App 同一账号体系）。<br>体验账号：<b>1007</b> / 密码 <b>123456</b></div>`;
+      <div class="demo-tip">使用你的 <b>OVO 官方账号</b> 登录（与安卓 App 同一账号体系）</div>`;
     $('#authSubmit').onclick = async () => {
       const btn = $('#authSubmit'); btn.disabled = true; btn.textContent = '登录中…';
       const r = await API.login($('#aUid').value.trim(), $('#aPwd').value);
@@ -255,7 +255,7 @@ async function openChat(type, id, keepScroll) {
   const pane = $('#chatPane');
   pane.innerHTML = `<div class="chat-head">
       <button class="icon-btn" onclick="backToList()" title="返回会话列表">${ICON.back}</button>
-      ${avatar({ avatar: info.av }, 'sm')}
+      ${avatar({ avatar: info.av }, 'sm', type === 'user' ? id : null)}
       <div class="info"><h3>${esc(info.title)}${info.web ? '<span class="tag-web">站长</span>' : ''}</h3><p>${esc(info.sub)}</p></div>
       ${type === 'group' ? `<button class="icon-btn" onclick="openGroupInfo(${id})">${ICON.more}</button>` : `<button class="icon-btn" onclick="openFriendCard(${id})">${ICON.more}</button>`}
     </div>
@@ -264,6 +264,7 @@ async function openChat(type, id, keepScroll) {
       <div class="toolbar">
         <button title="表情" onclick="toggleEmoji()">${ICON.emoji}</button>
         <button title="图片" onclick="sendImage('${type}','${id}')">${ICON.image}</button>
+        <button title="发送文件（文档、压缩包、视频等）" onclick="sendFile('${type}','${id}')">📎</button>
         <button class="mic-btn" title="点一下开始录音，再点一下发送" onclick="toggleVoice(this)">${ICON.mic}</button>
         <button title="群公告" onclick="${type === 'group' ? `openGroupInfo(${id})` : `toast('个人聊天')`}">${ICON.more}</button>
       </div>
@@ -343,7 +344,7 @@ async function finishVoice() {
   if (up.code !== 200) { toast('语音上传失败：' + (up.msg || '')); return; }
   const url = up.data.url || up.data.path || '';
   if (!url) { toast('语音上传失败：服务器没有返回地址'); return; }
-  const r = await API.sendMsg(S.chatType, S.chatId, 'audio', url);
+  const r = await API.sendMsg(S.chatType, S.chatId, 'audio', url, { audio: { url, duration: dur } });
   if (r.code !== 200) { toast('发送失败：' + (r.msg || '')); return; }
   appendLocalMsg(Object.assign({}, r.data, { type: 'audio', msg_type: 'audio', content: url, duration: dur }));
 }
@@ -377,17 +378,160 @@ function msgBubble(m) {
   if (m.recalled) inner = `<div class="msg-recall">${esc(m.content || '消息已撤回')}</div>`;
   else if (m.type === 'image' || m.msg_type === 'image') inner = `<img class="msg-img" src="${esc(m.content)}" onclick="window.open('${esc(m.content)}')">`;
   else if (m.type === 'audio' || m.msg_type === 'audio') inner = `<div class="msg-audio" data-src="${esc(typeof m.content === 'string' ? m.content : '')}" onclick="playVoice(this)"><span class="play">▶</span><span>${m.duration ? m.duration + '″' : '语音'}</span></div>`;
-  else if (m.type === 'file' || m.msg_type === 'file') inner = `<div class="msg-file">📎 文件</div>`;
-  else if (m.type === 'card') inner = `<div class="msg-card"><b>👤 个人名片</b><div class="small muted mt8">点击查看资料</div></div>`;
+  else if (m.type === 'file' || m.msg_type === 'file') inner = fileBubble(m);
+  else if (m.type === 'card' || m.msg_type === 'card') inner = cardBubble(m);
   else inner = `<div class="msg-bubble">${renderText(m.content)}</div>`;
   return `<div class="msg-row ${mine ? 'me' : ''}" data-mid="${m.id}">
-    ${avatar({ avatar: m.avatar }, 'msg-avatar')}
+    ${avatar({ avatar: m.avatar }, 'msg-avatar', mine ? null : (m.from ?? m.from_uid))}
     <div class="msg-col">${!mine && m.nickname ? `<span class="msg-sender">${esc(m.nickname)}${m.from == 1 ? '<span class="tag-web">站长</span>' : ''}</span>` : ''}
       ${inner}
       <div class="msg-actions">${mine ? `<button onclick="editMsg(${m.id})">修改</button><button onclick="recallMsg(${m.id})">撤回</button>` : ''}<button onclick="toast('已转发')">转发</button></div>
       <span class="msg-time">${fmtTime(m.time)}</span>
     </div></div>`;
 }
+/* ============ 文件消息：在线查看 + 下载 ============ */
+function fileMeta(m) {
+  let f = m.file || m.file_info || m.fileInfo || null;
+  if (typeof f === 'string') { try { f = JSON.parse(f); } catch (e) { f = null; } }
+  f = f || {};
+  const c = typeof m.content === 'string' ? m.content : '';
+  const isUrl = v => /^(\/data\/uploads\/|https?:\/\/)/.test(v);
+  let url = f.url || f.path || '';
+  if (!url && isUrl(c)) url = c;
+  let name = f.name || f.filename || '';
+  if (!name) { const t = c.replace(/^\[文件\]\s*/, ''); if (t && !isUrl(t)) name = t; }
+  if (!name && url) name = decodeURIComponent(url.split('?')[0].split('/').pop() || '文件');
+  return { url, name: name || '文件', size: Number(f.size || f.bytes || 0), mime: f.mime || f.type || '' };
+}
+const fmtSize = b => !b ? '' : b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(1) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+const extOf = n => (String(n || '').split('?')[0].split('.').pop() || '').toLowerCase();
+function fileIcon(n) {
+  const e = extOf(n);
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'avif', 'heic'].includes(e)) return '🖼️';
+  if (['mp4', 'mov', 'mkv', 'webm', 'avi', '3gp', 'm4v'].includes(e)) return '🎬';
+  if (['mp3', 'm4a', 'wav', 'aac', 'ogg', 'flac', 'opus'].includes(e)) return '🎵';
+  if (e === 'pdf') return '📕';
+  if (['doc', 'docx'].includes(e)) return '📄';
+  if (['xls', 'xlsx', 'csv'].includes(e)) return '📊';
+  if (['ppt', 'pptx'].includes(e)) return '📽️';
+  if (['zip', 'rar', '7z', 'gz', 'tar'].includes(e)) return '🗜️';
+  if (e === 'apk') return '🤖';
+  return '📎';
+}
+function fileKind(n, mime) {
+  const e = extOf(n), mt = String(mime || '');
+  if (/^image\//.test(mt) || ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'avif'].includes(e)) return 'image';
+  if (/^video\//.test(mt) || ['mp4', 'mov', 'mkv', 'webm', 'm4v', '3gp'].includes(e)) return 'video';
+  if (/^audio\//.test(mt) || ['mp3', 'm4a', 'wav', 'aac', 'ogg', 'flac', 'opus'].includes(e)) return 'audio';
+  if (/^text\//.test(mt) || ['txt', 'log', 'md', 'json', 'csv', 'xml', 'html', 'htm', 'js', 'css', 'ini', 'conf', 'yml', 'yaml', 'java', 'py', 'c', 'cpp', 'h', 'sql', 'sh'].includes(e)) return 'text';
+  if (e === 'pdf' || mt === 'application/pdf') return 'pdf';
+  return 'other';
+}
+function fileBubble(m) {
+  const f = fileMeta(m);
+  if (!f.url) return `<div class="msg-file dead" onclick="toast('这条文件消息没有文件地址')"><span class="fi">📎</span><div class="fmeta"><b>${esc(f.name)}</b><small>文件地址缺失</small></div></div>`;
+  return `<div class="msg-file" onclick="openFile('${esc(f.url)}','${esc(f.name)}')">
+    <span class="fi">${fileIcon(f.name)}</span>
+    <div class="fmeta"><b>${esc(f.name)}</b><small>${fmtSize(f.size) ? fmtSize(f.size) + ' · ' : ''}点击查看</small></div>
+    <button class="fdl" onclick="event.stopPropagation();downloadFile('${esc(f.url)}','${esc(f.name)}')">下载</button>
+  </div>`;
+}
+function cardBubble(m) {
+  let c = m.card; if (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { c = null; } } c = c || {};
+  const uid = c.uid ?? c.id;
+  return `<div class="msg-card" ${uid != null ? `onclick="openUserCard(event,${uid})"` : ''}><b>👤 ${esc(c.name || (typeof m.content === 'string' ? m.content.replace(/^\[名片\]\s*/, '') : '个人名片'))}</b><div class="small muted mt8">${uid != null ? '点击查看资料 · 可加好友' : '点击查看资料'}</div></div>`;
+}
+function dlHref(url, name) {
+  const q = 'dl=1&n=' + encodeURIComponent(name || 'file');
+  const m = String(url).match(/^\/data\/uploads\/([^?#]+)/);
+  if (m) return '/api/__img?p=' + encodeURIComponent(m[1]) + '&' + q;
+  return url + (url.includes('?') ? '&' : '?') + q;
+}
+function downloadFile(url, name) {
+  const u = dlHref(url, name);
+  const a = document.createElement('a');
+  a.href = u; a.download = name || ''; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => a.remove(), 1500);
+  toast('开始下载：' + (name || '文件'));
+}
+function openFile(url, name) {
+  const kind = fileKind(name, '');
+  const body = (html) => `<div class="file-prev">${html}</div>`;
+  const dlBtn = `<button class="btn btn-primary" onclick="downloadFile('${esc(url)}','${esc(name)}')">下载到本地</button>`;
+  const failHint = '加载失败或文件已失效，已自动为你下载';
+  let html = '';
+  if (kind === 'image') html = body(`<img src="${esc(url)}" alt="" onerror="downloadFile('${esc(url)}','${esc(name)}')">`);
+  else if (kind === 'video') html = body(`<video src="${esc(url)}" controls playsinline preload="metadata" onerror="downloadFile('${esc(url)}','${esc(name)}')"></video>`);
+  else if (kind === 'audio') html = body(`<audio src="${esc(url)}" controls preload="metadata" style="width:100%" onerror="downloadFile('${esc(url)}','${esc(name)}')"></audio>`);
+  else if (kind === 'pdf') html = body(`<iframe class="pdf-frame" src="${esc(url)}" title="${esc(name)}"></iframe>`);
+  else if (kind === 'text') html = body(`<pre class="txt-prev" id="txtPrev">加载中…</pre>`);
+  else html = body(`<div class="pf-none"><div style="font-size:44px">${fileIcon(name)}</div><p class="muted">这类文件（${esc(extOf(name) || '未知格式')}）浏览器无法直接预览，已开始下载，请在本地打开。</p></div>`);
+  modal(name || '文件', html, `${dlBtn}<button class="btn" onclick="closeModal()">关闭</button>`);
+  if (kind === 'other') downloadFile(url, name);
+  if (kind === 'text') {
+    fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(t => { const el = $('#txtPrev'); if (el) el.textContent = t.length > 200000 ? t.slice(0, 200000) + '\n\n…（内容过长，已截断，完整内容请下载）' : t; })
+      .catch(() => {
+        const el = $('#txtPrev'); if (el) el.innerHTML = '<span class="muted">' + failHint + '</span>';
+        downloadFile(url, name);
+      });
+  }
+}
+async function openUserCard(ev, uid) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  if (uid === undefined || uid === null) return;
+  modal('个人名片', `<div id="ucBody"><p class="muted small">加载中…</p></div>`, `<button class="btn" onclick="closeModal()">关闭</button>`);
+  let u = null;
+  try { const r = await API.friendCard(uid); if (r && r.code === 200) u = r.data; } catch (e) {}
+  if (!u) { try { const all = await API.users(''); u = (all.data.list || []).find(x => x.uid == uid); } catch (e) {} }
+  u = u || { uid, nickname: '用户 ' + uid, avatar: '', signature: '' };
+  const me = API.getMe() || {};
+  const isMe = String(u.uid ?? uid) === String(me.uid);
+  let isFriend = false;
+  try { const fr = await API.friends(); isFriend = (fr.data.list || []).some(x => String(x.uid) === String(uid)); } catch (e) {}
+  const box = $('#ucBody'); if (!box) return;
+  box.innerHTML = `<div class="pf-card">
+      <div class="pf-top">${avatar(u, 'lg')}
+        <div class="pf-name"><h3>${esc(u.nickname)}${u.uid == 1 ? '<span class="tag-web">站长</span>' : ''}</h3>
+          <p class="muted small">UID ${esc(u.uid ?? uid)} ${u.online ? '<span class="pf-on">· 在线</span>' : '· 离线'}</p></div>
+      </div>
+      <p class="pf-sign">${esc(u.signature || '这个人很懒，什么都没写')}</p>
+      <div class="pf-actions">
+        ${isMe ? '<span class="muted small">这是你自己的名片</span>' : `<button class="btn btn-primary" onclick="startChatWith(${u.uid ?? uid},'${esc(u.nickname)}','${esc(u.avatar)}');closeModal()">发消息</button>`}
+        ${isMe ? '' : (isFriend ? '<button class="btn" disabled>已是好友</button>' : '<button class="btn" id="pfAdd">加好友</button>')}
+        ${isMe ? '' : `<button class="btn danger" onclick="blockUser(${u.uid ?? uid});closeModal()">拉黑</button>`}
+      </div>
+    </div>`;
+  const addBtn = $('#pfAdd');
+  if (addBtn) addBtn.onclick = async () => {
+    addBtn.disabled = true; addBtn.textContent = '发送中…';
+    const r = await API.friendReq(uid, '你好，我是 ' + (me.nickname || ''));
+    if (r.code === 200) { addBtn.textContent = '已发送请求'; toast('好友请求已发送'); loadReqBadge(); }
+    else { addBtn.disabled = false; addBtn.textContent = '加好友'; toast(r.msg || '发送失败'); }
+  };
+}
+function sendFile(type, id) {
+  const inp = document.createElement('input'); inp.type = 'file';
+  inp.onchange = () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > 100 * 1024 * 1024) return toast('文件不能超过 100MB');
+    toast('上传中…');
+    const rd = new FileReader();
+    rd.onload = async () => {
+      const r = await API.upload(rd.result, f.name);
+      if (r.code !== 200 || !r.data || !r.data.url) return toast('上传失败：' + (r.msg || '请重试'));
+      const info = { url: r.data.url, name: f.name, size: f.size, mime: f.type || 'application/octet-stream' };
+      const s = await API.sendMsg(type, id, 'file', '[文件] ' + f.name, { file: info });
+      if (s.code === 200) appendLocalMsg(Object.assign({}, s.data, { type: 'file', msg_type: 'file', content: '[文件] ' + f.name, file: info }));
+      else toast(s.msg || '发送失败');
+    };
+    rd.readAsDataURL(f);
+  };
+  inp.click();
+}
+
+
 function renderText(t) {
   let s = esc(t); if (s.length > 300) s = s.slice(0, 300) + `<span class="msg-fold" onclick="this.parentElement.innerHTML='${esc(t).replace(/'/g, "\\'")}'">… 全文</span>`;
   return s;
@@ -530,7 +674,7 @@ async function openGroupInfo(gid) {
     </div>
     <div class="section-title">群成员 · ${members.length}</div>
     <div class="card">
-      ${members.map(m => `<div class="member-row">${avatar(m, '')}<div class="meta"><h4>${esc(m.nickname)}${m.uid === 1 ? '<span class="tag-web">站长</span>' : ''} ${m.role === 'owner' ? '<span class="chip gold">群主</span>' : m.role === 'admin' ? '<span class="chip brand">管理员</span>' : ''} ${m.muted ? '<span class="chip red">禁言中</span>' : ''}</h4><p>UID: ${m.uid}</p></div>
+      ${members.map(m => `<div class="member-row">${avatar(m, '', m.uid)}<div class="meta"><h4>${esc(m.nickname)}${m.uid === 1 ? '<span class="tag-web">站长</span>' : ''} ${m.role === 'owner' ? '<span class="chip gold">群主</span>' : m.role === 'admin' ? '<span class="chip brand">管理员</span>' : ''} ${m.muted ? '<span class="chip red">禁言中</span>' : ''}</h4><p>UID: ${m.uid}</p></div>
         ${canManage && m.role !== 'owner' && m.uid != API.getMe().uid ? `<div class="modal-actions">
           ${m.role === 'admin' ? `<button onclick="setAdmin(${g.gid},${m.uid},false)">取消管理</button>` : `<button onclick="setAdmin(${g.gid},${m.uid},true)">设管理员</button>`}
           <button onclick="muteMember(${g.gid},${m.uid})">禁言</button>

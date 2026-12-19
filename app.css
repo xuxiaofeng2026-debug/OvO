@@ -285,3 +285,42 @@ body.rail-collapsed .rail-expand{display:flex}
 .msg-row.me .msg-audio{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border-color:transparent}
 .msg-audio .play{font-size:12px;line-height:1}
 .msg-audio.playing .play{animation:recblink .9s infinite}
+
+/* ============ 头像可点击（查看个人名片） ============ */
+.avatar.clickable{cursor:pointer}
+.avatar.clickable:hover{filter:brightness(1.08);box-shadow:0 0 0 2px var(--brand)}
+
+/* ============ 文件消息卡片 ============ */
+.msg-file{display:flex;align-items:center;gap:10px;min-width:210px;max-width:100%;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:pointer;transition:.15s}
+.msg-file:hover{background:var(--panel3)}
+.msg-row.me .msg-file{background:rgba(255,255,255,.14);border-color:transparent;color:#fff}
+.msg-file.dead{opacity:.75;cursor:default}
+.msg-file .fi{font-size:22px;flex:none}
+.msg-file .fmeta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.msg-file .fmeta b{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
+.msg-file .fmeta small{font-size:11.5px;opacity:.72}
+.msg-file .fdl{flex:none;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:inherit;cursor:pointer}
+.msg-row.me .msg-file .fdl{border-color:rgba(255,255,255,.5)}
+.msg-file .fdl:hover{background:rgba(127,127,127,.16)}
+
+/* ============ 文件在线预览弹窗 ============ */
+.file-prev{max-height:62vh;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:10px}
+.file-prev img{max-width:100%;max-height:60vh;border-radius:10px;object-fit:contain}
+.file-prev video{max-width:100%;max-height:60vh;border-radius:10px;background:#000}
+.file-prev .pdf-frame{width:100%;height:62vh;border:0;border-radius:10px;background:#fff}
+.file-prev .txt-prev{width:100%;max-height:60vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12.5px;line-height:1.6;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;font-family:ui-monospace,Menlo,Consolas,monospace}
+.file-prev .pf-none{text-align:center;padding:26px 12px}
+
+/* ============ 个人名片弹窗 ============ */
+.pf-card{padding:6px 2px 2px}
+.pf-top{display:flex;align-items:center;gap:14px}
+.pf-name h3{margin:0 0 4px;font-size:18px;display:flex;align-items:center;gap:6px}
+.pf-name p{margin:0}
+.pf-on{color:#22c55e}
+.pf-sign{margin:16px 0 4px;line-height:1.7;color:var(--ink2);font-size:13.5px;word-break:break-word}
+.pf-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.pf-actions .btn:disabled{opacity:.6;cursor:default}
+
+/* 登录页/侧栏 logo：直接用图片文件，避免缓存看到旧图 */
+.auth-logo img{width:100%;height:100%;object-fit:contain;display:block;border-radius:inherit}
+.rail-logo img{width:100%;height:100%;object-fit:contain;display:block}
