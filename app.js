@@ -1009,36 +1009,80 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261219P';
+const BUILD = '20261219Q';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
 async function detectIdentity(force) {
   if (IDENT && !force) return IDENT;
   const me = API.getMe() || {};
-  let label = '普通成员', kind = 'member', note = '正常账号，仅基础聊天权限', canAdmin = false;
-  if (String(me.uid) === '1') {
-    label = '站长'; kind = 'owner'; note = '站长账号，拥有全部管理权限'; canAdmin = true;
-  } else {
-    let adminOk = false;
-    try { const ar = await API.adminList(); adminOk = ar.code === 200; } catch (e) {}
-    if (adminOk || me.is_admin) {
-      label = '管理员'; kind = 'admin'; note = '拥有后台管理权限（可管理用户与帖子）'; canAdmin = true;
-    } else if (me.is_reviewer) {
-      label = '审核员'; kind = 'reviewer'; note = '拥有内容审核权限';
-    } else {
-      let roles = [];
-      try { const gl = await API.groups(); roles = (gl.data.list || []).map(g => g.my_role || g.role || ''); } catch (e) {}
-      if (roles.includes('owner')) { label = '群主'; kind = 'gowner'; note = '你创建了群，在群内拥有管理权限'; }
-      else if (roles.includes('admin')) { label = '群管理员'; kind = 'gadmin'; note = '在群内拥有管理权限'; }
-      else if (roles.includes('member')) { label = '普通成员'; kind = 'member'; note = '正常账号，仅基础聊天权限'; }
-    }
-  }
+  const c = { root: false, adminPerm: false, adminChecked: false, adminFlag: false, reviewer: false, ownerGroups: 0, adminGroups: 0, member: true };
+
+  // 1) 站长
+  c.root = String(me.uid) === '1';
+
+  // 2) 后台管理员权限：/admin_list 能返回 200 就说明有后台权限
+  try {
+    const ar = await API.adminList();
+    if (ar && ar.code === 200) c.adminPerm = true;
+    c.adminChecked = true;
+  } catch (e) { c.adminChecked = false; }
+
+  // 3) 群身份
+  try {
+    const gl = await API.groups();
+    const gs = (gl && gl.data && gl.data.list) || [];
+    c.ownerGroups = gs.filter(g => g.my_role === 'owner').length;
+    c.adminGroups = gs.filter(g => g.my_role === 'admin').length;
+  } catch (e) {}
+
+  c.adminFlag = !!(me.is_admin || c.adminPerm);
+  c.reviewer = !!me.is_reviewer;
+
+  let label, kind, note;
+  if (c.root) { label = '站长'; kind = 'owner'; note = '站长账号 · 拥有全部管理权限'; }
+  else if (c.adminPerm || c.adminFlag) { label = '管理员'; kind = 'admin'; note = '拥有后台管理权限（可管理用户与帖子）'; }
+  else if (c.reviewer) { label = '审核员'; kind = 'reviewer'; note = '拥有内容审核权限'; }
+  else if (c.ownerGroups) { label = '群主'; kind = 'gowner'; note = '你创建的群 · ' + c.ownerGroups + ' 个，群内拥有管理权限'; }
+  else if (c.adminGroups) { label = '群管理员'; kind = 'gadmin'; note = '管理的群 · ' + c.adminGroups + ' 个，群内拥有管理权限'; }
+  else { label = '普通成员'; kind = 'member'; note = '正常账号 · 仅基础聊天权限'; }
+  if (!c.adminChecked) note += '（权限检测未完成，可点“重新检测”）';
+
   const m2 = API.getMe();
-  if (m2 && canAdmin) m2.is_admin = true;
-  IDENT = { label, kind, note, canAdmin, uid: me.uid, isReviewer: !!me.is_reviewer };
+  if (m2) { m2.is_admin = c.adminFlag; m2.is_reviewer = c.reviewer; m2.identity = label; }
+  IDENT = { label, kind, note, checks: c, canAdmin: c.adminPerm || c.root, uid: me.uid };
   return IDENT;
 }
+function identChecksHtml(c) {
+  const row = (k, v, good) => `<div class="ic-row"><span class="ic-k">${esc(k)}</span><span class="ic-v${good ? ' good' : ''}">${esc(v)}</span></div>`;
+  const grp = c.ownerGroups || c.adminGroups
+    ? [c.ownerGroups ? c.ownerGroups + ' 个群主' : '', c.adminGroups ? c.adminGroups + ' 个群管理' : ''].filter(Boolean).join(' · ')
+    : '无';
+  return `<div class="ident-checks">
+    ${row('后台管理员权限', c.adminPerm ? '有' : (c.adminChecked ? '无' : '未检测到'), c.adminPerm)}
+    ${row('管理员身份', c.adminFlag ? '是' : '否', c.adminFlag)}
+    ${row('审核员', c.reviewer ? '是' : '否', c.reviewer)}
+    ${row('群主 / 群管理员', grp, !!(c.ownerGroups || c.adminGroups))}
+    ${row('正常账号（普通成员）', '是', true)}
+  </div>`;
+}
+async function refreshIdentity() {
+  IDENT = null;
+  const b = $('#myIdent'), t = $('#myIdentTip'), box = $('#identChecks');
+  if (b) { b.className = 'ident-badge member'; b.textContent = '检测中…'; }
+  if (t) t.textContent = '正在校验权限…';
+  try {
+    const idt = await detectIdentity(true);
+    if (b) { b.className = 'ident-badge ' + idt.kind; b.textContent = idt.label; }
+    if (t) t.textContent = idt.note;
+    if (box) box.innerHTML = identChecksHtml(idt.checks);
+  } catch (e) {
+    if (b) { b.className = 'ident-badge member'; b.textContent = '普通成员'; }
+    if (t) t.textContent = '检测失败：' + (e.message || '网络异常') + '，可点“重新检测”';
+    if (box) box.innerHTML = identChecksHtml({ adminPerm: false, adminChecked: false, adminFlag: false, reviewer: false, ownerGroups: 0, adminGroups: 0 });
+  }
+}
+
 async function runUploadDiag() {
   modal('上传自检', '<p class="muted small" id="dgBody">正在用 1KB 测试文件走一遍上传通道…</p>', '<button class="btn" onclick="closeModal()">关闭</button>');
   try {
@@ -1066,9 +1110,20 @@ async function renderSettingsView() {
     <div class="content-scroll"><div class="detail-wrap">
       <div class="card"><div class="row">${avatar(me, 'lg')}<div><h2 style="font-size:20px">${esc(me.nickname)}${me.uid === 1 ? '<span class="tag-web">站长</span>' : ''}</h2><p class="muted small">UID: ${me.uid}</p><p class="mt8" style="color:var(--ink2)">${esc(me.signature || '这个人很懒，什么都没写')}</p></div></div>
         <button class="btn mt16" style="width:100%" onclick="modalEditProfile()">编辑资料</button></div>
-      <div class="grid-cards mt16">
-        <div class="card stat-card" style="text-align:center"><div class="stat-num" id="myCoinNum" style="color:var(--gold)">—</div><div class="muted small">我的硬币</div><div class="tiny muted2" id="myCoinSub"></div></div>
-        <div class="card stat-card" style="text-align:center"><div class="ident-badge member" id="myIdent">检测中…</div><div class="muted small">我的身份</div><div class="tiny muted2" id="myIdentTip">正在校验权限…</div></div>
+      <div class="grid-cards mt16 me-cards">
+        <div class="card stat-card coin-card" style="text-align:center">
+          <div class="stat-num" id="myCoinNum" style="color:var(--gold)">…</div>
+          <div class="muted small">我的硬币</div>
+          <div class="tiny muted2" id="myCoinSub">读取中…</div>
+          <button class="mini-btn" onclick="loadMyCoins(true)">刷新硬币</button>
+        </div>
+        <div class="card stat-card ident-card">
+          <div class="ident-badge member" id="myIdent">普通成员</div>
+          <div class="muted small" style="margin-top:6px">我的身份</div>
+          <div class="tiny muted2" id="myIdentTip">正在校验权限…</div>
+          <div id="identChecks"></div>
+          <button class="mini-btn" onclick="refreshIdentity()">重新检测</button>
+        </div>
       </div>
       <div class="setting-group mt16">
         <div class="setting-row" onclick="toggleTheme()"><span class="label">深色 / 浅色模式</span><span class="val" id="themeVal">${document.documentElement.dataset.theme === 'light' ? '浅色' : '深色'}</span><span class="arrow">›</span></div>
@@ -1076,28 +1131,47 @@ async function renderSettingsView() {
         <div class="setting-row" onclick="showAnnouncements()"><span class="label">系统公告</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showContributors()"><span class="label">贡献者</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="runUploadDiag()"><span class="label">上传自检（发文件失败时点这里）</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="forceUpdate()"><span class="label">检查更新 / 清缓存</span><span class="val">${BUILD}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="toast('当前版本 3.0.23-web · ${BUILD}')"><span class="label">关于</span><span class="val">v3.0.23-web · ${BUILD}</span><span class="arrow">›</span></div>
       </div>
       <button class="btn danger" style="width:100%" onclick="confirmBox('确定退出登录？',()=>{API.setAuth('',null);location.hash='#login';boot()})">退出登录</button>
     </div></div></div>`;
-  // 硬币：/coin_my 才是权威数据（登录返回里没有硬币字段）
-  let coins = null, today = false, infinite = false;
+  loadMyCoins();
+  refreshIdentity();
+}
+async function forceUpdate() {
+  toast('正在检查新版本…');
+  let build = BUILD;
+  try { const r = await fetch('/build.json?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); build = j.build || BUILD; } } catch (e) {}
+  try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) {}
+  try { if (navigator.serviceWorker) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); } } catch (e) {}
+  const u = new URL(location.href);
+  u.searchParams.set('v', String(build));
+  if (build !== BUILD) toast('发现新版本 ' + build + '，正在更新…'); else toast('已是最新 ' + BUILD);
+  setTimeout(() => location.replace(u.toString()), 600);
+}
+/* 硬币：/coin_my 是权威数据；失败再退回签到接口，两个都失败给出可点重试的提示 */
+async function loadMyCoins(manual) {
+  const num = $('#myCoinNum'), sub = $('#myCoinSub');
+  if (num) num.textContent = '…';
+  if (sub) sub.textContent = manual ? '正在重新读取…' : '读取中…';
+  let coins = null, today = false, infinite = false, err = '';
   try {
     const c = await API.coinMy();
-    if (c.code === 200) { coins = c.data.coins; today = c.data.today; infinite = c.data.infinite; }
-  } catch (e) {}
-  if (coins == null) { // 兜底：签到接口也带硬币
-    try { const c2 = await API.checkinMy(); if (c2.code === 200) { coins = c2.data.coins; today = !!c2.data.checked; } } catch (e) {}
+    if (c && c.code === 200 && c.data && c.data.coins != null) { coins = Number(c.data.coins); today = !!c.data.today; infinite = !!c.data.infinite; }
+    else err = (c && c.msg) || '硬币接口异常';
+  } catch (e) { err = e.message || '网络异常'; }
+  if (coins == null) {
+    try {
+      const c2 = await API.checkinMy();
+      if (c2 && c2.code === 200 && c2.data && c2.data.coins != null) { coins = Number(c2.data.coins); today = !!c2.data.checked; }
+    } catch (e) { if (!err) err = e.message || '网络异常'; }
   }
-  const num = $('#myCoinNum'); if (num) num.textContent = infinite ? '∞' : (coins == null ? '—' : coins);
-  const sub = $('#myCoinSub'); if (sub) sub.textContent = infinite ? '无限硬币' : (today ? '今天已签到 · 每日签到 +1' : '每天签到可领 1 枚');
-  // 身份
-  try {
-    const idt = await detectIdentity(true);
-    const b = $('#myIdent');
-    if (b) { b.className = 'ident-badge ' + idt.kind; b.textContent = idt.label; }
-    const t = $('#myIdentTip'); if (t) t.textContent = idt.note;
-  } catch (e) {}
+  const n2 = $('#myCoinNum'), s2 = $('#myCoinSub');
+  if (n2) n2.textContent = coins == null ? '读取失败' : (infinite ? '∞' : coins);
+  if (s2) s2.textContent = coins == null
+    ? ((err || '接口无响应') + ' · 点“刷新硬币”重试')
+    : (infinite ? '无限硬币' : (today ? '今天已签到 · 每日签到 +1' : '每天签到可领 1 枚'));
 }
 function modalEditProfile() {
   const me = API.getMe();
@@ -1157,4 +1231,32 @@ window.addEventListener('hashchange', () => {
   if (['chat','friends','groups','forum','checkin','admin','settings'].includes(h)) go(h);
 });
 document.documentElement.dataset.theme = localStorage.getItem('ovo_theme') || 'dark';
+
+/* 手机识别：UA 命中 或 窄屏+触摸。桌面版网页模式（980px 虚拟宽）也能正确识别 */
+const IS_MOBILE = (() => {
+  const ua = navigator.userAgent || '';
+  const uaHit = /Android|iPhone|iPod|iPad|Mobile|HarmonyOS|MiuiBrowser|UCBrowser|MicroMessenger|QQBrowser/i.test(ua);
+  const coarse = (window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const small = Math.min(screen.width || 0, screen.height || 0) <= 900;
+  return uaHit || (coarse && small);
+})();
+if (IS_MOBILE) document.documentElement.classList.add('is-mobile');
+
+/* 版本自检：发现线上有新构建就自动换一次缓存（只换一次，避免死循环） */
+async function checkBuild() {
+  try {
+    const r = await fetch('/build.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    const b = j && j.build;
+    if (!b || b === BUILD) return;
+    const key = 'ovo_build_reload';
+    if (sessionStorage.getItem(key) === b) return;
+    sessionStorage.setItem(key, b);
+    const u = new URL(location.href);
+    u.searchParams.set('v', b);
+    location.replace(u.toString());
+  } catch (e) {}
+}
+if (API.token) checkBuild();
 boot();

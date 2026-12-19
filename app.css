@@ -522,3 +522,75 @@ body.rail-collapsed .rail-expand{display:flex}
   .grid-cards{gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
   .stat-num{font-size:26px}
 }
+
+/* ==================== 20261219Q 我的页：硬币 / 身份检测 ==================== */
+.me-cards{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
+.stat-card{padding:20px 16px}
+.coin-card .stat-num{font-size:34px;line-height:1.2}
+.ident-card{text-align:center}
+.ident-card .ident-badge{font-size:18px;padding:6px 18px;margin-bottom:2px}
+.ident-checks{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);text-align:left}
+.ic-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;font-size:12.5px}
+.ic-k{color:var(--muted)}
+.ic-v{font-weight:700;color:var(--muted2);white-space:nowrap}
+.ic-v.good{color:var(--green)}
+.mini-btn{display:inline-block;margin-top:12px;padding:6px 14px;border-radius:999px;font-size:12px;font-weight:700;
+  color:var(--brand);background:rgba(91,141,239,.12);border:1px solid rgba(91,141,239,.25)}
+.mini-btn:active{transform:scale(.97)}
+
+/* ==================== 20261219Q 手机端布局（含"请求桌面版"情形） ==================== */
+html.is-mobile .rail{display:none !important}
+html.is-mobile .shell{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+html.is-mobile .mnav{
+  display:flex;position:fixed;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:60;
+  gap:2px;padding:6px;border-radius:22px;border:1px solid var(--line2);
+  background:color-mix(in srgb,var(--panel) 84%,transparent);
+  backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);
+  box-shadow:0 12px 32px rgba(0,0,0,.35);
+}
+html.is-mobile .mnav-item{
+  flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:7px 0;border-radius:16px;color:var(--muted);font-size:10px;font-weight:600;position:relative;transition:.18s;
+}
+html.is-mobile .mnav-item svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+html.is-mobile .mnav-item.on{
+  color:#fff;background:linear-gradient(135deg,var(--brand3),var(--brand) 60%,var(--brand2));
+  box-shadow:0 8px 18px rgba(60,111,224,.35);
+}
+html.is-mobile .mnav-item.on svg{transform:translateY(-1px)}
+html.is-mobile .mnav-item:active{transform:scale(.95)}
+html.is-mobile .mnav-item .badge{top:2px;right:calc(50% - 18px);border-width:1.5px}
+
+html.is-mobile .list-pane{position:absolute;left:0;top:0;right:0;bottom:0;width:100%;z-index:7;box-shadow:none;border-right:none}
+html.is-mobile .list-pane.hide{display:none !important}
+html.is-mobile .list-head{padding:16px 16px 10px}
+html.is-mobile .list-head h2{font-size:22px}
+html.is-mobile .conv{margin:2px 10px;padding:11px 10px;border-radius:14px}
+html.is-mobile .chat-head{height:56px;padding:0 10px;gap:8px}
+html.is-mobile .chat-head .icon-btn{width:36px;height:36px}
+html.is-mobile .chat-head .info h3{font-size:15px}
+html.is-mobile .chat-head .info p{font-size:11px}
+html.is-mobile .chat-body{padding:12px 10px 16px}
+html.is-mobile .msg-col{max-width:82%}
+html.is-mobile .msg-avatar{width:34px;height:34px;border-radius:11px}
+html.is-mobile .msg-bubble{font-size:15px;padding:10px 13px}
+html.is-mobile .msg-img{max-width:min(240px,66vw)}
+html.is-mobile .msg-actions{opacity:1}
+html.is-mobile .chat-foot{padding:6px 10px calc(10px + env(safe-area-inset-bottom,0px));border-top:none;
+  background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(14px)}
+html.is-mobile .toolbar{margin-bottom:6px}
+html.is-mobile .composer{border-radius:20px}
+html.is-mobile .composer textarea{font-size:16px;min-height:42px}
+html.is-mobile .send-btn{height:42px;padding:0 16px;border-radius:16px}
+html.is-mobile .content-head{height:54px;padding:0 14px;position:sticky;top:0;z-index:9}
+html.is-mobile .content-head h2{font-size:19px}
+html.is-mobile .content-scroll{padding:12px 12px 20px}
+html.is-mobile .detail-wrap{max-width:none}
+html.is-mobile .grid-cards{gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+html.is-mobile .me-cards{grid-template-columns:1fr}
+html.is-mobile .stat-card{padding:16px 14px}
+html.is-mobile .coin-card .stat-num{font-size:30px}
+html.is-mobile .modal{width:94vw;max-width:94vw;border-radius:18px;padding:20px}
+html.is-mobile .emoji-pop{left:10px;right:10px;width:auto;grid-template-columns:repeat(8,1fr);bottom:96px}
+html.is-mobile .friend-row,html.is-mobile .setting-row{padding:13px 12px;border-radius:12px}
+html.is-mobile .setting-row .label{font-size:14px}
