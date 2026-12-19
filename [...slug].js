@@ -139,7 +139,16 @@ async function forward(targetUrl, req, res, opts) {
 
   let { buf, ct, status } = result;
   if (opts.binary) {
-    if (buf.length > 3 && buf[0] === 0x89 && buf[1] === 0x50) ct = 'image/png';
+    // 先按扩展名定类型：语音、图片都要能被 <audio>/<img> 正确解码
+    const ext = (new URL(targetUrl).pathname.split('.').pop() || '').toLowerCase();
+    const BY_EXT = {
+      png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+      m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac',
+      webm: 'audio/webm', weba: 'audio/webm', ogg: 'audio/ogg', oga: 'audio/ogg', mp3: 'audio/mpeg',
+    };
+    if (BY_EXT[ext]) ct = BY_EXT[ext];
+    else if (buf.length > 11 && buf.toString('ascii', 4, 8) === 'ftyp') ct = 'audio/mp4';
+    else if (buf.length > 3 && buf[0] === 0x89 && buf[1] === 0x50) ct = 'image/png';
     else if (buf.length > 3 && buf[0] === 0xFF && buf[1] === 0xD8) ct = 'image/jpeg';
     else if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) ct = 'image/gif';
     else if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') ct = 'image/webp';

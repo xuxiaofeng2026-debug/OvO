@@ -274,3 +274,14 @@ body.rail-collapsed .rail-expand{display:flex}
 /* ============ Logo 位换成图片（不动 app.js） ============ */
 .auth-logo{background:#fff url(/ovo-icon.png) center/76% no-repeat!important;font-size:0!important;color:transparent!important;padding:0!important;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .rail-logo{background:#fff url(/ovo-icon.png) center/80% no-repeat!important;font-size:0!important;color:transparent!important;padding:0!important;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+
+/* ============ 语音消息 ============ */
+.chat-foot .toolbar button.rec{background:var(--red);color:#fff;animation:recblink 1.2s infinite}
+@keyframes recblink{50%{opacity:.5}}
+.rec-chip{white-space:nowrap;position:fixed;left:50%;transform:translateX(-50%);bottom:132px;z-index:999;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.84);color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;box-shadow:0 8px 26px rgba(0,0,0,.4);backdrop-filter:blur(6px)}
+.rec-chip i{width:9px;height:9px;border-radius:50%;background:#ff5252;animation:recblink 1s infinite}
+.msg-audio{display:inline-flex;align-items:center;gap:9px;min-width:104px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 14px;cursor:pointer;user-select:none;transition:.15s}
+.msg-audio:hover{background:var(--panel3)}
+.msg-row.me .msg-audio{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border-color:transparent}
+.msg-audio .play{font-size:12px;line-height:1}
+.msg-audio.playing .play{animation:recblink .9s infinite}

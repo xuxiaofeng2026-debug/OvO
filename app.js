@@ -245,6 +245,7 @@ function renderChatPlaceholder() {
   pane.innerHTML = `<div class="content-pane"><div class="hero-empty" style="margin:auto"><div class="big">💬</div><h2 style="color:var(--ink)">OVO 聊天室</h2><p>选择一个会话开始聊天，或从好友 / 群聊页发起新对话</p></div></div>`;
 }
 async function openChat(type, id, keepScroll) {
+  stopVoiceIfAny();
   S.chatType = type; S.chatId = id;
   $$('.conv').forEach(c => c.classList.remove('on'));
   let title, sub, av;
@@ -263,7 +264,7 @@ async function openChat(type, id, keepScroll) {
       <div class="toolbar">
         <button title="表情" onclick="toggleEmoji()">${ICON.emoji}</button>
         <button title="图片" onclick="sendImage('${type}','${id}')">${ICON.image}</button>
-        <button title="语音消息" onclick="toast('当前客户端仅支持发送文字消息')">${ICON.mic}</button>
+        <button class="mic-btn" title="点一下开始录音，再点一下发送" onclick="toggleVoice(this)">${ICON.mic}</button>
         <button title="群公告" onclick="${type === 'group' ? `openGroupInfo(${id})` : `toast('个人聊天')`}">${ICON.more}</button>
       </div>
       <div class="composer"><textarea id="msgInput" placeholder="输入消息，Enter 发送，Shift+Enter 换行"></textarea><button class="send-btn" onclick="doSend()">发送</button></div>
@@ -277,7 +278,7 @@ async function openChat(type, id, keepScroll) {
   const mb = $('#msgBody');
   if (keepScroll) watchChatScroll(mb); else settleToLatest(mb);
 }
-function backToList() { S.chatId = null; renderChatView(); const cp = $('#convPane'); if (cp) cp.classList.remove('hide'); }
+function backToList() { stopVoiceIfAny(); S.chatId = null; renderChatView(); const cp = $('#convPane'); if (cp) cp.classList.remove('hide'); }
 function buildEmoji() {
   const set = ['😀','😂','🥰','😍','😎','🤔','😭','😡','👍','👎','👏','🙏','💪','🎉','❤️','🔥','✨','🌈','☀️','🌙','🍔','☕','🎮','💯'];
   $('#emojiPop').innerHTML = set.map(e => `<button onclick="insertEmoji('${e}')">${e}</button>`).join('');
@@ -287,6 +288,75 @@ function toggleEmoji() { $('#emojiPop').classList.toggle('hidden'); }
 function doSend() {
   const i = $('#msgInput'), text = i.value.trim(); if (!text) return;
   i.value = ''; API.sendMsg(S.chatType, S.chatId, 'text', text).then(r => { if (r.code === 200) { appendLocalMsg(r.data); } else toast(r.msg); });
+}
+/* ============ 语音消息：点一下开始，再点一下发送 ============ */
+const REC = { mr: null, chunks: [], t0: 0, timer: null, btn: null, stream: null };
+function recSupported() { return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+function pickMime() {
+  const cands = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'];
+  for (const c of cands) { try { if (MediaRecorder.isTypeSupported(c)) return c; } catch (e) {} }
+  return '';
+}
+function recUI(on) {
+  const btn = REC.btn; if (btn) { btn.classList.toggle('rec', on); btn.title = on ? '录音中，点一下结束并发送' : '点一下开始录音，再点一下发送'; }
+  let chip = document.getElementById('recChip');
+  if (on) {
+    if (!chip) { chip = document.createElement('div'); chip.id = 'recChip'; chip.className = 'rec-chip'; chip.innerHTML = '<i></i><span>0″</span>　点麦克风发送'; document.body.appendChild(chip); }
+  } else if (chip) chip.remove();
+}
+async function toggleVoice(btn) {
+  if (REC.mr && REC.mr.state === 'recording') { try { REC.mr.stop(); } catch (e) {} return; }
+  if (!S.chatId) { toast('请先选择一个会话'); return; }
+  if (!recSupported()) { toast('当前浏览器不支持录音，请用 Chrome / Safari 最新版并确保是 HTTPS'); return; }
+  REC.btn = btn;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const mime = pickMime();
+    const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+    REC.stream = stream; REC.chunks = []; REC.t0 = Date.now(); REC.mr = mr;
+    mr.ondataavailable = e => { if (e.data && e.data.size) REC.chunks.push(e.data); };
+    mr.onstop = () => finishVoice();
+    mr.start(200); recUI(true);
+    REC.timer = setInterval(() => {
+      const s = Math.floor((Date.now() - REC.t0) / 1000);
+      const t = document.querySelector('#recChip span'); if (t) t.textContent = s + '″';
+      if (s >= 60) { try { mr.stop(); } catch (e) {} }
+    }, 200);
+  } catch (e) {
+    recUI(false);
+    toast(e && e.name === 'NotAllowedError' ? '麦克风权限被拒绝，请在浏览器设置里允许后再试' : ('无法录音：' + (e.message || '未知错误')));
+  }
+}
+async function finishVoice() {
+  clearInterval(REC.timer);
+  const { mr, chunks, t0, stream } = REC;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  recUI(false);
+  const dur = Math.max(1, Math.round((Date.now() - t0) / 1000));
+  const mime = (mr && mr.mimeType) || 'audio/webm';
+  const blob = new Blob(chunks, { type: mime });
+  REC.mr = null; REC.chunks = [];
+  if (!blob.size || dur < 1) { toast('录音太短了，说句话再点一次麦克风'); return; }
+  toast('正在发送语音…');
+  const ext = /mp4|m4a|aac/.test(mime) ? 'm4a' : 'weba';
+  const up = await API.upload(blob, 'voice-' + Date.now() + '.' + ext);
+  if (up.code !== 200) { toast('语音上传失败：' + (up.msg || '')); return; }
+  const url = up.data.url || up.data.path || '';
+  if (!url) { toast('语音上传失败：服务器没有返回地址'); return; }
+  const r = await API.sendMsg(S.chatType, S.chatId, 'audio', url);
+  if (r.code !== 200) { toast('发送失败：' + (r.msg || '')); return; }
+  appendLocalMsg(Object.assign({}, r.data, { type: 'audio', msg_type: 'audio', content: url, duration: dur }));
+}
+function stopVoiceIfAny() { if (REC.mr && REC.mr.state === 'recording') { try { REC.mr.stop(); } catch (e) {} } }
+function playVoice(el) {
+  const src = el.getAttribute('data-src'); if (!src) { toast('语音地址缺失'); return; }
+  const old = document.getElementById('voicePlayer');
+  if (old) { try { old.pause(); } catch (e) {} old.remove(); }
+  const a = new Audio(src); a.id = 'voicePlayer';
+  a.onended = () => el.classList.remove('playing');
+  a.onerror = () => { el.classList.remove('playing'); toast('这段语音无法播放（格式不被当前浏览器支持）'); };
+  el.classList.add('playing');
+  a.play().catch(() => { el.classList.remove('playing'); toast('播放失败，请检查网络或格式'); });
 }
 function sendImage(type, id) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
@@ -306,7 +376,7 @@ function msgBubble(m) {
   let inner;
   if (m.recalled) inner = `<div class="msg-recall">${esc(m.content || '消息已撤回')}</div>`;
   else if (m.type === 'image' || m.msg_type === 'image') inner = `<img class="msg-img" src="${esc(m.content)}" onclick="window.open('${esc(m.content)}')">`;
-  else if (m.type === 'audio' || m.msg_type === 'audio') inner = `<div class="msg-audio"><span class="play">▶</span><span>${m.duration ? m.duration + '″' : '语音'}</span></div>`;
+  else if (m.type === 'audio' || m.msg_type === 'audio') inner = `<div class="msg-audio" data-src="${esc(typeof m.content === 'string' ? m.content : '')}" onclick="playVoice(this)"><span class="play">▶</span><span>${m.duration ? m.duration + '″' : '语音'}</span></div>`;
   else if (m.type === 'file' || m.msg_type === 'file') inner = `<div class="msg-file">📎 文件</div>`;
   else if (m.type === 'card') inner = `<div class="msg-card"><b>👤 个人名片</b><div class="small muted mt8">点击查看资料</div></div>`;
   else inner = `<div class="msg-bubble">${renderText(m.content)}</div>`;
