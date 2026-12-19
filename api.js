@@ -393,23 +393,41 @@ const API = (() => {
     },
 
     // ============ 论坛 ============
-    async forumPosts(page) {
-      // 文档：POST /forum_posts {q}
-      const r = await post('/forum_posts', { q: '' });
+    async forumPosts(page = 1, size = 9) {
+      // 官方接口：POST /forum_posts {q, page, size}（服务端把 size 卡在 9，必须翻页才能取全）
+      const r = await post('/forum_posts', { q: '', page, size });
       if (r.code === 200) {
         const arr = r.data.posts || r.data.list || [];
-        r.data = { list: arr.map(p => normPost(p)), has_more: r.data.has_more || arr.length >= 10 };
         arr.forEach(p => { POST_CACHE[p.id] = normPost(p); });
+        r.data = {
+          list: arr.map(p => normPost(p)),
+          has_more: typeof r.data.hasMore === 'boolean' ? r.data.hasMore : (!!r.data.has_more || arr.length >= size),
+          total: Number(r.data.total || 0),
+          page,
+        };
       }
       return r;
+    },
+    // 一直翻页直到取完（上限 20 页 ≈ 180 条，防止接口异常时死循环）
+    async forumAllPosts() {
+      const out = []; const seen = {};
+      let page = 1, hasMore = true, total = 0;
+      while (hasMore && page <= 20) {
+        const r = await this.forumPosts(page, 9);
+        if (r.code !== 200) break;
+        total = r.data.total || total;
+        const list = r.data.list || [];
+        for (const p of list) { if (!seen[p.id]) { seen[p.id] = 1; out.push(p); } }
+        hasMore = !!r.data.has_more && list.length > 0;
+        page++;
+      }
+      return { code: 200, msg: 'success', data: { list: out, total: total || out.length } };
     },
     async forumDetail(id) {
       // 3.0.30 文档没有 forum_detail：从列表缓存取
       let p = POST_CACHE[id];
       if (!p) {
-        const r = await post('/forum_posts', { q: '' });
-        const arr = r.data.posts || r.data.list || [];
-        arr.forEach(x => { POST_CACHE[x.id] = normPost(x); });
+        await this.forumAllPosts();
         p = POST_CACHE[id];
       }
       if (p) return { code: 200, msg: 'success', data: p };

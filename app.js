@@ -481,8 +481,25 @@ function viewHref(url) {
   if (m) return '/api/__img?p=' + encodeURIComponent(m[1]);
   return s;
 }
+const MIME_BY_EXT = {
+  txt: 'text/plain', log: 'text/plain', md: 'text/markdown', json: 'application/json',
+  csv: 'text/csv', xml: 'text/xml', html: 'text/html', htm: 'text/html', js: 'text/javascript', css: 'text/css',
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp',
+  bmp: 'image/bmp', svg: 'image/svg+xml', avif: 'image/avif', heic: 'image/heic',
+  mp4: 'video/mp4', mov: 'video/quicktime', mkv: 'video/x-matroska', webm: 'video/webm', m4v: 'video/mp4', '3gp': 'video/3gpp',
+  mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', aac: 'audio/aac', ogg: 'audio/ogg', flac: 'audio/flac', opus: 'audio/opus',
+  pdf: 'application/pdf', zip: 'application/zip', rar: 'application/vnd.rar', '7z': 'application/x-7z-compressed',
+  apk: 'application/vnd.android.package-archive',
+  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+};
+const mimeForName = n => MIME_BY_EXT[extOf(n)] || '';
 function saveBlob(blob, name) {
-  const o = URL.createObjectURL(blob);
+  const want = mimeForName(name);
+  // 官方文件直链的 Content-Type 恒为 application/json，安卓下载器会据此把文件改名成 .json
+  const fixed = want && blob.type !== want ? new Blob([blob], { type: want }) : blob;
+  const o = URL.createObjectURL(fixed);
   const a = document.createElement('a');
   a.href = o; a.download = name || 'file'; a.rel = 'noopener';
   document.body.appendChild(a); a.click();
@@ -789,11 +806,13 @@ async function renderForumView() {
       <button class="btn btn-primary btn-sm" onclick="modalCompose()">${ICON.plus} 发帖</button></div>
     <div class="content-scroll"><div class="detail-wrap">
       <div class="seg" style="padding:0 0 14px"><button class="on">最新</button><button onclick="toast('热门：按互动排序')">热门</button><button onclick="renderMyFavs()">我的收藏</button></div>
+      <div class="muted small" id="postCount" style="padding:0 2px 8px"></div>
       <div id="postList"></div>
     </div></div></div>`;
-  const r = await API.forumPosts(forumPage);
+  const r = await API.forumAllPosts();
   const el = $('#postList'); if (!el) return;
   const list = r.data.list || [];
+  const cnt = $('#postCount'); if (cnt) cnt.textContent = list.length ? `共 ${r.data.total || list.length} 条` : '';
   el.innerHTML = list.length ? list.map(p => `<div class="post" onclick="openForumDetail(${p.id})">
       <div class="row">${avatar(p.user, 'sm')}<div><b style="font-size:13px">${esc(p.user?.nickname || '用户')}</b>${p.uid === 1 ? '<span class="tag-web">站长</span>' : ''}<div class="muted small">${fmtFull(p.time)}</div></div></div>
       <h3>${p.pinned ? '<span class="pin">📌 置顶</span> ' : ''}${esc(p.title)}</h3>
@@ -884,7 +903,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261219k';
+const BUILD = '20261219L';
 async function runUploadDiag() {
   modal('上传自检', '<p class="muted small" id="dgBody">正在用 1KB 测试文件走一遍上传通道…</p>', '<button class="btn" onclick="closeModal()">关闭</button>');
   try {

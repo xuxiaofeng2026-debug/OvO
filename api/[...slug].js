@@ -186,13 +186,13 @@ async function forward(targetUrl, req, res, opts) {
   // ?dl=1 强制下载（无法在线预览的文件点一下就落到本地），可带 ?n=文件名
   const rq = req.query || {};
   const wantDl = String(Array.isArray(rq.dl) ? rq.dl[0] : rq.dl || '') === '1';
-  if (wantDl) {
-    const rawName = String(Array.isArray(rq.n) ? rq.n[0] : rq.n || '') || decodeURIComponent((new URL(targetUrl).pathname.split('/').pop() || 'file'));
-    const safe = rawName.replace(/[\r\n"\\]/g, '_');
-    res.setHeader('Content-Disposition', 'attachment; filename="' + safe + '"; filename*=UTF-8\'\'' + encodeURIComponent(safe));
-  } else {
-    res.setHeader('Content-Disposition', 'inline');
-  }
+  // 无论在线预览还是下载，都带上真实文件名：否则安卓浏览器会按 Content-Type 给文件补成 .json
+  const rawName = String(Array.isArray(rq.n) ? rq.n[0] : rq.n || '') || decodeURIComponent((new URL(targetUrl).pathname.split('/').pop() || 'file'));
+  const safe = rawName.replace(/[\r\n"\\]/g, '_') || 'file';
+  // filename= 只能是 ASCII（中文会让 Node 抛 ERR_INVALID_CHAR → 500），中文名走 filename*
+  const ascii = safe.replace(/[^\x20-\x7E]/g, '_') || 'file';
+  const disp = wantDl ? 'attachment' : 'inline';
+  res.setHeader('Content-Disposition', disp + '; filename="' + ascii + '"; filename*=UTF-8\'\'' + encodeURIComponent(safe));
   res.end(buf);
 }
 
