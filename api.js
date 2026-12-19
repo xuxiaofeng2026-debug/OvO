@@ -300,10 +300,11 @@ const API = (() => {
 
     // ============ 上传（文档：POST /upload，裸字节 + 真实 Content-Type + X-File-Name） ============
     // 上传：优先浏览器直传官方服务器（不受 Vercel 4.5MB / 10s 限制），失败再回退本站代理
+    // 失败时把「直传 / 代理」各自的状态写进 msg，方便一眼看出卡在哪一步
     async upload(dataUrl, name) {
       let payload, mime = 'application/octet-stream';
       try {
-        if (/^data:/.test(dataUrl)) {
+        if (typeof dataUrl === 'string' && /^data:/.test(dataUrl)) {
           const m = /^data:([^;]+);base64,/.exec(dataUrl);
           if (m) mime = m[1];
           payload = await (await fetch(dataUrl)).blob();
@@ -315,31 +316,55 @@ const API = (() => {
 
       const fileName = name || 'file';
       const bytes = (payload && payload.size) || 0;
+      // 浏览器只允许 ISO-8859-1 头部值：中文/emoji 文件名会让 fetch 直接抛错，这里做安全化
+      const safeName = fileName.replace(/[^\x20-\x7E]/g, '_').replace(/"/g, '') || 'file';
+      const diag = {};
+      API.lastDiag = diag;
 
-      // 1) 直传
-      try {
-        const h = { 'Content-Type': mime, 'X-File-Name': fileName, 'X-OVO-Client': OVO_CLIENT };
-        if (token) h['X-Token'] = token;
-        const r = await fetch(OVO_DIRECT + '/upload?sharecode=' + OVO_SHARE, { method: 'POST', headers: h, body: payload });
-        let j = null; try { j = await r.json(); } catch (e) {}
-        if (j) {
-          const d = j.data || j;
-          const u = d.url || d.path || '';
-          if (u) return { code: 200, msg: 'success', data: { url: u, size: d.size || bytes, name: d.name || fileName, ext: d.ext, mime: d.mime || mime, type: d.type || 'file' } };
-          if (j.error || d.error) return { code: 401, msg: j.error || d.error, data: {} };
+      // 1) 直传官方（最多试 2 次）
+      for (let i = 1; i <= 2; i++) {
+        try {
+          const h = { 'Content-Type': mime, 'X-File-Name': safeName, 'X-OVO-Client': OVO_CLIENT };
+          if (token) h['X-Token'] = token;
+          const r = await fetch(OVO_DIRECT + '/upload?sharecode=' + OVO_SHARE + '&filename=' + encodeURIComponent(fileName), { method: 'POST', headers: h, body: payload });
+          let j = null; let raw = '';
+          try { raw = await r.text(); j = JSON.parse(raw); } catch (e) {}
+          if (j && (j.url || (j.data && j.data.url))) {
+            const d = j.data || j;
+            diag.direct = 'ok ' + r.status;
+            return { code: 200, msg: 'success', data: { url: d.url, size: d.size || bytes, name: d.name || fileName, ext: d.ext, mime: d.mime || mime, type: d.type || 'file' } };
+          }
+          diag['direct' + i] = r.status + ' ' + (j ? (j.error || j.msg || 'no-url') : ('HTML/' + raw.slice(0, 40).replace(/\s+/g, ' ')));
+          if (r.status === 401 || (j && /登录/.test(j.error || ''))) break; // 登录失效，直传重试无意义
+        } catch (e) {
+          diag['direct' + i] = 'ERR ' + (e && e.name === 'TypeError' ? '网络被拦截/CORS' : (e && e.message) || 'unknown');
         }
-      } catch (e) { /* 直传被拦（CORS/离线），走代理 */ }
+        await new Promise(r => setTimeout(r, 600));
+      }
 
-      // 2) 回退：本站代理（小文件可用）
+      // 2) 回退：本站代理（≤4MB 小文件可用）
       try {
-        const headers = { 'X-File-Name': fileName, 'Content-Type': mime };
-        const url = '/api/upload' + (token ? '?_t=' + encodeURIComponent(token) : '');
-        const res = await fetch(url, { method: 'POST', headers, body: payload });
+        const headers = { 'X-File-Name': safeName, 'Content-Type': mime };
+        if (token) headers['X-Token'] = token;   // 令牌走头部，别放 URL（放 URL 容易被网关判成可疑请求 403）
+        const res = await fetch('/api/upload', { method: 'POST', headers, body: payload });
         const txt = await res.text();
         let j = null; try { j = JSON.parse(txt); } catch (e) {}
-        if (!j) return { code: -1, msg: res.status === 413 ? '文件太大，请换用直传或压缩后再试' : ('上传失败 HTTP ' + res.status), data: {} };
-        return normalize(j);
-      } catch (e) { return { code: -1, msg: '上传失败：网络异常', data: {} }; }
+        if (j && (j.url || (j.data && j.data.url))) { diag.proxy = 'ok ' + res.status; return normalize(j); }
+        diag.proxy = res.status + ' ' + (j ? (j.error || 'no-url') : ('HTML/' + txt.slice(0, 40).replace(/\s+/g, ' ')));
+        const summary = `直传 ${diag.direct1 || '?'} ｜ 代理 ${diag.proxy}`;
+        if (res.status === 413) return { code: -1, msg: '文件超过 4.5MB 且直传被拦，换 WiFi 或压缩后再试（' + summary + '）', data: {} };
+        return { code: token ? -1 : 401, msg: token ? summary : '登录状态已失效，请退出后重新登录', data: {} };
+      } catch (e) {
+        diag.proxy = 'ERR ' + ((e && e.message) || 'unknown');
+        return { code: token ? -1 : 401, msg: (token ? '直传 ' + (diag.direct1 || '?') + ' ｜ 代理网络异常' : '登录状态已失效，请退出后重新登录'), data: {} };
+      }
+    },
+
+    // 上传自检：花 1KB 走一遍真实通道，把每一步结果原样返回（给「设置 → 上传自检」用）
+    async uploadDiag() {
+      const f = new Blob([new Uint8Array(1024)], { type: 'application/octet-stream' });
+      const r = await API.upload(f, 'ovo-selftest.bin');
+      return { ok: r.code === 200, msg: r.msg, diag: API.lastDiag || {}, url: (r.data && r.data.url) || '' };
     },
 
     // 把站内文件地址还原成官方可直连的地址（下载大文件用，绕开函数时长限制）

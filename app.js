@@ -361,7 +361,7 @@ function playVoice(el) {
 }
 function sendImage(type, id) {
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-  inp.onchange = () => { const f = inp.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = async () => { const r = await API.upload(rd.result, f.name); if (r.code === 200) { const s = await API.sendMsg(type, id, 'image', r.data.url); appendLocalMsg(s.data); } else toast('上传失败'); }; rd.readAsDataURL(f); };
+  inp.onchange = async () => { const f = inp.files[0]; if (!f) return; toast('上传中…'); const r = await API.upload(f, f.name); if (r.code === 200) { const s = await API.sendMsg(type, id, 'image', r.data.url); appendLocalMsg(s.data); toast('已发送'); } else toast('上传失败：' + (r.msg || '请重试')); };
   inp.click();
 }
 async function loadMessages() {
@@ -551,20 +551,16 @@ async function openUserCard(ev, uid) {
 }
 function sendFile(type, id) {
   const inp = document.createElement('input'); inp.type = 'file';
-  inp.onchange = () => {
+  inp.onchange = async () => {
     const f = inp.files[0]; if (!f) return;
     if (f.size > 100 * 1024 * 1024) return toast('文件不能超过 100MB');
     toast('上传中…');
-    const rd = new FileReader();
-    rd.onload = async () => {
-      const r = await API.upload(rd.result, f.name);
-      if (r.code !== 200 || !r.data || !r.data.url) return toast(r.code === 401 ? '登录状态已失效，请退出后重新登录再发' : ('上传失败：' + (r.msg || '请重试')));
-      const info = { url: r.data.url, name: f.name, size: f.size, mime: f.type || 'application/octet-stream' };
-      const s = await API.sendMsg(type, id, 'file', '[文件] ' + f.name, { file: info });
-      if (s.code === 200) appendLocalMsg(Object.assign({}, s.data, { type: 'file', msg_type: 'file', content: '[文件] ' + f.name, file: info }));
-      else toast(s.msg || '发送失败');
-    };
-    rd.readAsDataURL(f);
+    const r = await API.upload(f, f.name);
+    if (r.code !== 200 || !r.data || !r.data.url) return toast(r.code === 401 ? '登录状态已失效，请退出后重新登录再发' : ('上传失败：' + (r.msg || '请重试')));
+    const info = { url: r.data.url, name: f.name, size: f.size, mime: f.type || 'application/octet-stream' };
+    const s = await API.sendMsg(type, id, 'file', '[文件] ' + f.name, { file: info });
+    if (s.code === 200) { appendLocalMsg(Object.assign({}, s.data, { type: 'file', msg_type: 'file', content: '[文件] ' + f.name, file: info })); toast('已发送'); }
+    else toast(s.msg || '发送失败');
   };
   inp.click();
 }
@@ -861,6 +857,28 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
+const BUILD = '20261219i';
+async function runUploadDiag() {
+  modal('上传自检', '<p class="muted small" id="dgBody">正在用 1KB 测试文件走一遍上传通道…</p>', '<button class="btn" onclick="closeModal()">关闭</button>');
+  try {
+    const r = await API.uploadDiag();
+    const d = r.diag || {};
+    const fmt = k => esc(String(d[k] || '未执行'));
+    const box = document.getElementById('dgBody');
+    if (!box) return;
+    box.innerHTML = `<div class="card" style="text-align:left">
+      <p><b>结果：</b>${r.ok ? '<span style="color:var(--ok,#2bb673)">通道正常 ✓</span>' : '<span style="color:#e5484d">被拦截 ✗</span>'}</p>
+      <p class="small"><b>直传官方：</b>${fmt('direct1')}</p>
+      <p class="small"><b>直传重试：</b>${fmt('direct2')}</p>
+      <p class="small"><b>本站代理：</b>${fmt('proxy')}</p>
+      ${r.url ? `<p class="small muted">测试文件：${esc(r.url)}</p>` : ''}
+      <p class="small muted">把这块截图发我，就能定位到底是哪一步被拦。</p>
+    </div>`;
+  } catch (e) {
+    const box = document.getElementById('dgBody');
+    if (box) box.textContent = '自检失败：' + e.message;
+  }
+}
 async function renderSettingsView() {
   const stage = $('#stage'); const me = API.getMe();
   stage.innerHTML = `<div class="content-pane"><div class="content-head"><h2>我的</h2></div>
@@ -876,7 +894,8 @@ async function renderSettingsView() {
         <div class="setting-row" onclick="modalChangePwd()"><span class="label">修改密码</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showAnnouncements()"><span class="label">系统公告</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showContributors()"><span class="label">贡献者</span><span class="arrow">›</span></div>
-        <div class="setting-row" onclick="toast('当前版本 3.0.23 Web 版')"><span class="label">关于</span><span class="val">v3.0.23-web</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="runUploadDiag()"><span class="label">上传自检（发文件失败时点这里）</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="toast('当前版本 3.0.23-web · ${BUILD}')"><span class="label">关于</span><span class="val">v3.0.23-web · ${BUILD}</span><span class="arrow">›</span></div>
       </div>
       <button class="btn danger" style="width:100%" onclick="confirmBox('确定退出登录？',()=>{API.setAuth('',null);location.hash='#login';boot()})">退出登录</button>
     </div></div></div>`;

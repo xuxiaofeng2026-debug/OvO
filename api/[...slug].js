@@ -66,8 +66,9 @@ function readBody(req) {
 }
 
 async function forward(targetUrl, req, res, opts) {
-  const BIN_TIMEOUT = opts.binary ? TIMEOUT_BIN : TIMEOUT;
-  const retryCount = opts.binary ? 1 : RETRY;
+  const UPLOAD_TIMEOUT = 45000;   // 上传：上游慢，给足 45s 且不重试
+  const BIN_TIMEOUT = opts.slow ? UPLOAD_TIMEOUT : (opts.binary ? TIMEOUT_BIN : TIMEOUT);
+  const retryCount = opts.slow ? 0 : (opts.binary ? 1 : RETRY);
   let bodyBuf = null;
   if (opts.json || opts.rawBody) bodyBuf = await readBody(req);
 
@@ -117,7 +118,8 @@ async function forward(targetUrl, req, res, opts) {
   if (bodyBuf && req.headers['content-type']) headers['Content-Type'] = req.headers['content-type'];
 
   let lastErr = null, result = null;
-  for (let i = 0; i < retryCount; i++) {
+  const attempts = Math.max(1, retryCount);
+  for (let i = 0; i < attempts; i++) {
     const useIp = i === 0 ? null : BACKUP_IPS[(i - 1) % BACKUP_IPS.length];
     try {
       result = await once(targetUrl, forwardMethod, headers, bodyBuf, useIp, BIN_TIMEOUT);
@@ -129,7 +131,7 @@ async function forward(targetUrl, req, res, opts) {
       break;
     } catch (e) {
       lastErr = e; result = null;
-      if (i < retryCount - 1) await sleep(200);
+      if (i < attempts - 1) await sleep(200);
     }
   }
 
@@ -238,7 +240,7 @@ module.exports = async function handler(req, res) {
   const target = UPSTREAM + pathname + (qs ? '?' + qs + '&sharecode=' + SHARE_CODE : '?sharecode=' + SHARE_CODE);
 
   try {
-    await forward(target, req, res, { json: !binary, binary, rawBody: binary, token: first(q._t) });
+    await forward(target, req, res, { json: !binary, binary, rawBody: binary, token: first(q._t), slow: pathname === '/api/upload' });
   } catch (e) {
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
