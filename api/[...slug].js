@@ -29,7 +29,7 @@ const GET_APIS = new Set([
   '/api/checkin_my', '/api/checkin_rank', '/api/coin_my',
   '/api/newyear', '/api/newyear_messages', '/api/e2e_keys',
   '/api/sticker_list', '/api/sticker_mine', '/api/sticker_pack_list', '/api/font_list',
-  '/api/history', '/api/stream', '/api/bin',
+  '/api/history', '/api/stream', '/api/bin', '/api/contributors', '/api/forum_replies',
 ]);
 
 function once(targetUrl, method, headers, bodyBuf, useIp) {
@@ -139,10 +139,37 @@ async function forward(targetUrl, req, res, opts) {
 
   let { buf, ct, status } = result;
   if (opts.binary) {
-    if (buf.length > 3 && buf[0] === 0x89 && buf[1] === 0x50) ct = 'image/png';
+    // 先按扩展名定类型：图片、语音、视频、文档都要能被浏览器正确识别
+    const urlPath = decodeURIComponent(new URL(targetUrl).pathname);
+    const ext = (urlPath.split('.').pop() || '').toLowerCase();
+    const BY_EXT = {
+      png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp',
+      bmp: 'image/bmp', svg: 'image/svg+xml', ico: 'image/x-icon', avif: 'image/avif',
+      m4a: 'audio/mp4', aac: 'audio/aac', mp3: 'audio/mpeg', wav: 'audio/wav',
+      weba: 'audio/webm', webm: 'video/webm', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg',
+      mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', '3gp': 'video/3gpp', mkv: 'video/x-matroska',
+      pdf: 'application/pdf',
+      txt: 'text/plain; charset=utf-8', log: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8',
+      json: 'application/json; charset=utf-8', csv: 'text/csv; charset=utf-8', xml: 'text/xml; charset=utf-8',
+      html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8',
+      doc: 'application/msword',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      xls: 'application/vnd.ms-excel',
+      xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ppt: 'application/vnd.ms-powerpoint',
+      pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      zip: 'application/zip', rar: 'application/vnd.rar', '7z': 'application/x-7z-compressed',
+      gz: 'application/gzip', tar: 'application/x-tar',
+      apk: 'application/vnd.android.package-archive', exe: 'application/octet-stream',
+      epub: 'application/epub+zip', torrent: 'application/x-bittorrent',
+    };
+    if (BY_EXT[ext]) ct = BY_EXT[ext];
+    else if (buf.length > 11 && buf.toString('ascii', 4, 8) === 'ftyp') ct = 'audio/mp4';
+    else if (buf.length > 3 && buf[0] === 0x89 && buf[1] === 0x50) ct = 'image/png';
     else if (buf.length > 3 && buf[0] === 0xFF && buf[1] === 0xD8) ct = 'image/jpeg';
     else if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) ct = 'image/gif';
     else if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') ct = 'image/webp';
+    else if (buf.length > 4 && buf.toString('ascii', 0, 4) === '%PDF') ct = 'application/pdf';
     else ct = 'application/octet-stream';
   }
   if (!ct) ct = 'application/json; charset=utf-8';
@@ -151,6 +178,16 @@ async function forward(targetUrl, req, res, opts) {
   res.setHeader('Content-Type', ct);
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-cache');
+  // ?dl=1 强制下载（无法在线预览的文件点一下就落到本地），可带 ?n=文件名
+  const rq = req.query || {};
+  const wantDl = String(Array.isArray(rq.dl) ? rq.dl[0] : rq.dl || '') === '1';
+  if (wantDl) {
+    const rawName = String(Array.isArray(rq.n) ? rq.n[0] : rq.n || '') || decodeURIComponent((new URL(targetUrl).pathname.split('/').pop() || 'file'));
+    const safe = rawName.replace(/[\r\n"\\]/g, '_');
+    res.setHeader('Content-Disposition', 'attachment; filename="' + safe + '"; filename*=UTF-8\'\'' + encodeURIComponent(safe));
+  } else {
+    res.setHeader('Content-Disposition', 'inline');
+  }
   res.end(buf);
 }
 
