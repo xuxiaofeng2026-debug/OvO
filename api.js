@@ -519,3 +519,6 @@ const API = (() => {
 function onUnauthorized() {
   if (location.hash !== '#login' && location.hash !== '#register') { location.hash = '#login'; }
 }
+
+// 方便在控制台/自动化里自检（客户端代码，不含任何密钥）
+if (typeof window !== "undefined") { window.API = API; }
