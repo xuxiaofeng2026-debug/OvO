@@ -1,1 +1,207 @@
+/**
+ * OVO Web —— Vercel Serverless 反向代理
+ *
+ * 本文件是 Vercel 的捕获路由：/api/* 全部进入这里。
+ * vercel.json 另把 /data/uploads/* 重写成 /api/__img?p=*，也由这里代理。
+ *
+ * 代理请求官方服务器，注入 sharecode 与 X-OVO-Client，透传 X-Token。
+ * 零依赖，仅用 Node 内置模块。
+ */
+const https = require('https');
 
+const HOST = 'a9dff57310a1c009a.app.workbuddy.host';
+const UPSTREAM = 'https://' + HOST;
+const BACKUP_IPS = ['120.53.95.193', '120.53.70.50'];
+const SHARE_CODE = '2AADU6GCOD';
+const CLIENT_KEY = 'OVO-CLIENT-9f3a7c1e5b284d06a7c3e1f0b95d4821';
+
+// Serverless 单次请求有时限：超时压到 4.5s，重试 2 次
+const RETRY = 2;
+const TIMEOUT = 4500;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+const GET_APIS = new Set([
+  '/api/health', '/api/email_my', '/api/users', '/api/notifications',
+  '/api/friends', '/api/friend_reqs', '/api/blocks',
+  '/api/group_list', '/api/group_info', '/api/group_qr_join',
+  '/api/vfeed', '/api/vfav_list', '/api/videos_of',
+  '/api/announcement', '/api/admin_list', '/api/admin_banned',
+  '/api/checkin_my', '/api/checkin_rank', '/api/coin_my',
+  '/api/newyear', '/api/newyear_messages', '/api/e2e_keys',
+  '/api/sticker_list', '/api/sticker_mine', '/api/sticker_pack_list', '/api/font_list',
+  '/api/history', '/api/stream', '/api/bin',
+]);
+
+function once(targetUrl, method, headers, bodyBuf, useIp) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(targetUrl);
+    const options = {
+      hostname: useIp || u.hostname, port: 443, path: u.pathname + u.search,
+      method, headers, timeout: TIMEOUT, servername: HOST,
+    };
+    const r = https.request(options, upstreamRes => {
+      const chunks = [];
+      upstreamRes.on('data', c => chunks.push(c));
+      upstreamRes.on('end', () => resolve({
+        buf: Buffer.concat(chunks),
+        ct: upstreamRes.headers['content-type'] || '',
+        status: upstreamRes.statusCode || 200
+      }));
+    });
+    r.on('error', reject);
+    r.on('timeout', () => r.destroy(new Error('官方服务器响应超时')));
+    if (bodyBuf && (method === 'POST' || method === 'PUT' || method === 'PATCH')) r.end(bodyBuf);
+    else r.end();
+  });
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on('data', c => chunks.push(c));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+async function forward(targetUrl, req, res, opts) {
+  let bodyBuf = null;
+  if (opts.json || opts.rawBody) bodyBuf = await readBody(req);
+
+  let forwardMethod = req.method;
+
+  // 前端统一 POST JSON；GET 接口在这里还原成 GET + query
+  if (opts.json && bodyBuf && bodyBuf.length) {
+    try {
+      const params = JSON.parse(bodyBuf.toString('utf8'));
+      const wantGet = params.__method === 'GET' || GET_APIS.has(new URL(targetUrl).pathname);
+      delete params.__method;
+      if (wantGet) {
+        forwardMethod = 'GET';
+        const tu = new URL(targetUrl);
+        for (const k of Object.keys(params)) {
+          if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+            tu.searchParams.set(k, typeof params[k] === 'object' ? JSON.stringify(params[k]) : params[k]);
+          }
+        }
+        targetUrl = tu.toString();
+        bodyBuf = null;
+      } else {
+        bodyBuf = Buffer.from(JSON.stringify(params));
+      }
+    } catch (e) { /* 非 JSON，保持原样 */ }
+  } else if (opts.json && GET_APIS.has(new URL(targetUrl).pathname)) {
+    forwardMethod = 'GET';
+  }
+
+  const headers = {
+    'Accept': 'application/json',
+    'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36',
+    'Referer': UPSTREAM + '/',
+    'X-OVO-Client': CLIENT_KEY,
+    'Host': HOST,
+  };
+
+  let bearer = '';
+  if (opts.token) bearer = opts.token;
+  else if (req.headers['x-token']) bearer = req.headers['x-token'];
+  else if (req.headers['authorization']) bearer = req.headers['authorization'].replace(/^Bearer\s+/i, '');
+  if (bearer) {
+    headers['X-Token'] = bearer;
+    headers['Authorization'] = 'Bearer ' + bearer;
+  }
+  if (req.headers['x-file-name']) headers['X-File-Name'] = req.headers['x-file-name'];
+  if (bodyBuf && req.headers['content-type']) headers['Content-Type'] = req.headers['content-type'];
+
+  let lastErr = null, result = null;
+  for (let i = 0; i < RETRY; i++) {
+    const useIp = i === 0 ? null : BACKUP_IPS[(i - 1) % BACKUP_IPS.length];
+    try {
+      result = await once(targetUrl, forwardMethod, headers, bodyBuf, useIp);
+      const txt = result.buf.toString('utf8');
+      if (result.status >= 500 || /"error"\s*:\s*"[^"]*(超时|频繁|稍后|限流|繁忙)/.test(txt)) {
+        throw new Error('上游返回异常: ' + result.status);
+      }
+      lastErr = null;
+      break;
+    } catch (e) {
+      lastErr = e; result = null;
+      if (i < RETRY - 1) await sleep(200);
+    }
+  }
+
+  if (!result) {
+    res.statusCode = 502;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    return res.end(JSON.stringify({ ok: false, code: 502, error: '官方服务器暂时无法连接：' + (lastErr && lastErr.message ? lastErr.message : '未知原因') + '，请稍后重试' }));
+  }
+
+  let { buf, ct, status } = result;
+  if (opts.binary) {
+    if (buf.length > 3 && buf[0] === 0x89 && buf[1] === 0x50) ct = 'image/png';
+    else if (buf.length > 3 && buf[0] === 0xFF && buf[1] === 0xD8) ct = 'image/jpeg';
+    else if (buf[0] === 0x47 && buf[1] === 0x49 && buf[2] === 0x46) ct = 'image/gif';
+    else if (buf.length > 12 && buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP') ct = 'image/webp';
+    else ct = 'application/octet-stream';
+  }
+  if (!ct) ct = 'application/json; charset=utf-8';
+
+  res.statusCode = status;
+  res.setHeader('Content-Type', ct);
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.end(buf);
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', '*');
+    res.setHeader('Access-Control-Allow-Methods', '*');
+    return res.end();
+  }
+
+  const q = req.query || {};
+  const first = v => Array.isArray(v) ? v[0] : v;
+
+  // /api/[...slug].js：req.query.slug 是路径段数组
+  let seg = q.slug;
+  if (seg === undefined) {
+    const raw = (req.url || '').split('?')[0];
+    seg = raw.replace(/^\/api\/?/, '').split('/').filter(Boolean);
+  }
+  const parts = Array.isArray(seg) ? seg.map(String) : String(seg).split('/').filter(Boolean);
+
+  let pathname = '';
+  let binary = false;
+
+  if (parts[0] === '__img') {
+    // vercel.json 把 /data/uploads/* 重写到 /api/__img?p=*
+    const p0 = first(q.p) || parts.slice(1).join('/');
+    pathname = '/data/uploads/' + p0;
+    binary = true;
+  } else {
+    pathname = '/api/' + parts.join('/');
+  }
+
+  const params = new URLSearchParams();
+  for (const k of Object.keys(q)) {
+    if (k === 'slug' || k === 'p' || k.startsWith('__')) continue;
+    const v = q[k];
+    for (const item of (Array.isArray(v) ? v : [v])) {
+      if (item !== undefined && item !== null && item !== '') params.set(k, String(item));
+    }
+  }
+  const qs = params.toString();
+  const target = UPSTREAM + pathname + (qs ? '?' + qs + '&sharecode=' + SHARE_CODE : '?sharecode=' + SHARE_CODE);
+
+  try {
+    await forward(target, req, res, { json: !binary, binary, rawBody: binary, token: first(q._t) });
+  } catch (e) {
+    res.statusCode = 500;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end(JSON.stringify({ ok: false, error: '代理异常：' + e.message }));
+  }
+};
