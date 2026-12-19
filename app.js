@@ -7,6 +7,8 @@ const avatar = (u, size = '', uid = null) => `<img class="avatar ${size}${uid ? 
 const fmtTime = t => { const d = new Date(Number(t) || 0), n = new Date(); if (!t || isNaN(d.getTime())) return ''; if (d.toDateString() === n.toDateString()) return d.toTimeString().slice(0, 5); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const fmtFull = t => new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const ICON = {
+  menu: '<svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
+  card: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2"/><path d="M15 10h4M15 14h3"/></svg>',
   chat: '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8A8.5 8.5 0 0 1 12 20a8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.4 8.4 0 0 1 16.3 4.4 8.5 8.5 0 0 1 21 11.5z"/></svg>',
   friends: '<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>',
   group: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5.1a3 3 0 0 1 0 5.8M22 20a6 6 0 0 0-3-5.2"/></svg>',
@@ -169,11 +171,29 @@ function renderShell() {
       <img class="rail-me" src="${esc(me.avatar)}" title="${esc(me.nickname)}" onclick="go('settings')">
     </div>
     <nav class="mnav" id="mnav">${navs.map(n => `<button class="mnav-item ${S.view === n.key ? 'on' : ''}" data-nav="${n.key}">${ICON[n.icon]}<span>${n.label}</span>${n.key === 'friends' ? '<i class="badge hidden" id="reqBadgeM"></i>' : ''}</button>`).join('')}</nav>
-    <div class="main-col"><div id="stage"></div></div>
+    <div class="main-col"><button class="list-restore" onclick="toggleListPane(false)" title="显示侧边栏">${ICON.menu}</button><div id="stage"></div></div>
   </div>`;
   $$('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav));
   if (localStorage.getItem('ovo_rail') === 'hidden') document.body.classList.add('rail-collapsed');
+  document.body.classList.toggle('list-hidden', localStorage.getItem('ovo_list_hidden') === '1');
   loadReqBadge();
+}
+function toggleListPane(hide) {
+  const hid = hide === undefined ? !document.body.classList.contains('list-hidden') : !!hide;
+  document.body.classList.toggle('list-hidden', hid);
+  localStorage.setItem('ovo_list_hidden', hid ? '1' : '0');
+  document.querySelectorAll('.side-hide').forEach(b => { b.title = hid ? '显示侧边栏' : '隐藏侧边栏'; });
+}
+function ensureSideControls() {
+  document.querySelectorAll('.list-head').forEach(h => {
+    if (h.querySelector('.side-hide')) return;
+    const b = document.createElement('button');
+    b.className = 'icon-btn side-hide';
+    b.title = document.body.classList.contains('list-hidden') ? '显示侧边栏' : '隐藏侧边栏';
+    b.innerHTML = ICON.menu;
+    b.onclick = (e) => { e.stopPropagation(); toggleListPane(); };
+    h.appendChild(b);
+  });
 }
 function toggleRail() {
   const collapsed = document.body.classList.toggle('rail-collapsed');
@@ -184,6 +204,7 @@ function loadReqBadge() {
 }
 function go(view) {
   S.view = view;
+  if (view !== 'chat') document.body.classList.remove('in-chat');
   $$('.rail-item, .mnav-item').forEach(b => b.classList.toggle('on', b.dataset.nav === view));
   renderView();
 }
@@ -196,6 +217,7 @@ function renderView() {
   else if (S.view === 'checkin') renderCheckinView();
   else if (S.view === 'admin') renderAdminView();
   else if (S.view === 'settings') renderSettingsView();
+  setTimeout(ensureSideControls, 60);
 }
 
 /* ============ 消息：会话 + 聊天 ============ */
@@ -247,6 +269,7 @@ function renderChatPlaceholder() {
 }
 async function openChat(type, id, keepScroll) {
   stopVoiceIfAny();
+  document.body.classList.add('in-chat');
   S.chatType = type; S.chatId = id;
   $$('.conv').forEach(c => c.classList.remove('on'));
   let title, sub, av, gRole = '';
@@ -261,7 +284,8 @@ async function openChat(type, id, keepScroll) {
   const info = { title, sub, av, role: gRole, web: type === 'user' && id == 1 };
   const pane = $('#chatPane');
   pane.innerHTML = `<div class="chat-head">
-      <button class="icon-btn" onclick="backToList()" title="返回会话列表">${ICON.back}</button>
+      <button class="icon-btn side-hide-desk" onclick="toggleListPane(true)" title="隐藏侧边栏">${ICON.menu}</button>
+      <button class="icon-btn back-btn" onclick="backToList()" title="返回会话列表">${ICON.back}</button>
       ${avatar({ avatar: info.av }, 'sm', type === 'user' ? id : null)}
       <div class="info"><h3>${esc(info.title)}${info.web ? '<span class="tag-web">站长</span>' : ''}${info.role === 'owner' ? '<span class="chip gold">群主</span>' : info.role === 'admin' ? '<span class="chip brand">管理员</span>' : ''}</h3><p>${esc(info.sub)}</p></div>
       ${type === 'group' ? `<button class="icon-btn" onclick="openGroupInfo(${id})">${ICON.more}</button>` : `<button class="icon-btn" onclick="openFriendCard(${id})">${ICON.more}</button>`}
@@ -271,6 +295,7 @@ async function openChat(type, id, keepScroll) {
       <div class="toolbar">
         <button title="表情" onclick="toggleEmoji()">${ICON.emoji}</button>
         <button title="图片" onclick="sendImage('${type}','${id}')">${ICON.image}</button>
+        <button title="发送好友名片" onclick="openCardPicker('${type}','${id}')">${ICON.card}</button>
         <button title="发送文件（文档、压缩包、视频等）" onclick="sendFile('${type}','${id}')">📎</button>
         <button class="mic-btn" title="点一下开始录音，再点一下发送" onclick="toggleVoice(this)">${ICON.mic}</button>
         <button title="群公告" onclick="${type === 'group' ? `openGroupInfo(${id})` : `toast('个人聊天')`}">${ICON.more}</button>
@@ -287,7 +312,7 @@ async function openChat(type, id, keepScroll) {
   const mb = $('#msgBody');
   if (keepScroll) watchChatScroll(mb); else settleToLatest(mb);
 }
-function backToList() { stopVoiceIfAny(); S.chatId = null; renderChatView(); const cp = $('#convPane'); if (cp) cp.classList.remove('hide'); }
+function backToList() { stopVoiceIfAny(); S.chatId = null; document.body.classList.remove('in-chat'); renderChatView(); const cp = $('#convPane'); if (cp) cp.classList.remove('hide'); }
 function buildEmoji() {
   const set = ['😀','😂','🥰','😍','😎','🤔','😭','😡','👍','👎','👏','🙏','💪','🎉','❤️','🔥','✨','🌈','☀️','🌙','🍔','☕','🎮','💯'];
   $('#emojiPop').innerHTML = set.map(e => `<button onclick="insertEmoji('${e}')">${e}</button>`).join('');
@@ -576,8 +601,16 @@ function fileBubble(m) {
 }
 function cardBubble(m) {
   let c = m.card; if (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { c = null; } } c = c || {};
-  const uid = c.uid ?? c.id;
-  return `<div class="msg-card" ${uid != null ? `onclick="openUserCard(event,${uid})"` : ''}><b>👤 ${esc(c.name || (typeof m.content === 'string' ? m.content.replace(/^\[名片\]\s*/, '') : '个人名片'))}</b><div class="small muted mt8">${uid != null ? '点击查看资料 · 可加好友' : '点击查看资料'}</div></div>`;
+  const isGroup = c.kind === 'group';
+  const cid = c.uid ?? c.id;
+  const name = c.name || (typeof m.content === 'string' ? m.content.replace(/^\[名片\]\s*/, '') : (isGroup ? '群名片' : '个人名片'));
+  const desc = c.desc || '';
+  const act = cid == null ? '' : (isGroup ? `onclick="openChat('group',${cid})"` : `onclick="openUserCard(event,${cid})"`);
+  return `<div class="msg-card" ${act}>
+      <div class="mc-top">${avatar({ avatar: c.avatar || '' }, 'sm')}
+        <div class="mc-meta"><b>${esc(name)}</b><span class="small muted">${isGroup ? '群聊 · 点击进入' : '个人名片 · 点击查看资料'}</span></div></div>
+      ${desc ? `<div class="small muted mc-desc">${esc(desc)}</div>` : ''}
+    </div>`;
 }
 function dlHref(url, name) {
   const q = 'dl=1&n=' + encodeURIComponent(name || 'file');
@@ -704,6 +737,34 @@ async function openUserCard(ev, uid) {
     else { addBtn.disabled = false; addBtn.textContent = '加好友'; toast(r.msg || '发送失败'); }
   };
 }
+async function openCardPicker(type, id) {
+  modal('发送好友名片', `<div class="field"><input id="cpKw" placeholder="搜索好友昵称"></div><div id="cpList" class="mt12"><p class="muted small">加载中…</p></div>`, `<button class="btn" onclick="closeModal()">取消</button>`);
+  let list = [];
+  try { const r = await API.friends(); list = r.data.list || []; } catch (e) {}
+  const box = $('#cpList'); if (!box) return;
+  const draw = (kw) => {
+    const arr = list.filter(u => !kw || String(u.nickname || '').includes(kw) || String(u.uid).includes(kw));
+    box.innerHTML = arr.length
+      ? arr.slice(0, 60).map(u => `<div class="friend-row">${avatar(u, 'sm')}<div class="meta"><h4>${esc(u.nickname)}</h4><p>UID ${esc(u.uid)}</p></div>
+          <button class="btn btn-sm btn-primary" onclick="sendCardTo('${type}','${id}',${u.uid})">发送</button></div>`).join('')
+      : `<p class="muted small">${list.length ? '没有匹配的好友' : '还没有好友，先去通讯录添加'}</p>`;
+  };
+  draw('');
+  const kw = $('#cpKw'); if (kw) kw.oninput = () => draw(kw.value.trim());
+}
+async function sendCardTo(type, id, uid) {
+  let u = null;
+  try { const r = await API.friendCard(uid); if (r && r.code === 200) u = r.data; } catch (e) {}
+  if (!u) { try { const a = await API.users(''); u = (a.data.list || []).find(x => String(x.uid) === String(uid)); } catch (e) {} }
+  u = u || { uid, nickname: '用户 ' + uid, avatar: '', signature: '' };
+  const card = { kind: 'user', id: u.uid ?? uid, uid: u.uid ?? uid, name: u.nickname || ('用户 ' + uid), avatar: u.avatar || '', desc: u.signature || '' };
+  const content = '[名片] ' + card.name;
+  const s = await API.sendMsg(type, id, 'card', content, Object.assign({ card }, quoteField()));
+  if (s.code === 200) {
+    appendLocalMsg(Object.assign({}, s.data, { type: 'card', msg_type: 'card', content, card }));
+    clearQuote(); toast('名片已发送'); closeModal();
+  } else toast(s.msg || '发送失败');
+}
 function sendFile(type, id) {
   const inp = document.createElement('input'); inp.type = 'file';
   inp.onchange = async () => {
@@ -760,9 +821,10 @@ async function renderFriendsView() {
   const el = $('#friendList');
   if (friendTab === 'friends') {
     const r = await API.friends(); const list = r.data.list || [];
-    el.innerHTML = list.length ? `<div class="section-title">我的好友 · ${list.length}</div>` + list.map(u => `<div class="friend-row" onclick="openFriendCard(${u.uid})">
+    el.innerHTML = list.length ? `<div class="section-title">我的好友 · ${list.length}</div>` + list.map(u => `<div class="friend-row" onclick="startChatWith(${u.uid},'${esc(u.nickname)}','${esc(u.avatar || '')}')">
         ${avatar(u, '')}<div class="meta"><h4>${esc(u.nickname)}${u.uid === 1 ? '<span class="tag-web">站长</span>' : ''}</h4><p>${esc(u.signature || '这个人很安静')}</p></div>
-        ${u.online ? '<i class="online-dot"></i>' : ''}</div>`).join('') : `<div class="empty">还没有好友，点右上角添加</div>`;
+        ${u.online ? '<i class="online-dot"></i>' : ''}
+        <button class="icon-btn" title="查看资料" onclick="event.stopPropagation();openFriendCard(${u.uid})">${ICON.more}</button></div>`).join('') : `<div class="empty">还没有好友，点右上角添加</div>`;
   } else if (friendTab === 'reqs') {
     const r = await API.friendReqs(); const list = r.data.list || [];
     el.innerHTML = list.length ? list.map(q => `<div class="friend-row">
@@ -796,8 +858,12 @@ function openFriendCard(uid) {
   });
 }
 function startChatWith(uid, name, av) {
-  if (!convData.find(c => c.type === 'user' && c.id == uid)) convData.unshift({ type: 'user', id: uid, name, avatar: av, sub: '[消息]', time: Date.now() });
-  go('chat'); setTimeout(() => openChat('user', uid), 50);
+  uid = Number(uid);
+  if (!convData.find(c => c.type === 'user' && String(c.id) === String(uid))) {
+    convData.unshift({ type: 'user', id: uid, name: name || ('用户 ' + uid), avatar: av || '', sub: '[消息]', time: Date.now() });
+  }
+  S.chatType = 'user'; S.chatId = uid;
+  if (S.view === 'chat') { renderChatView(); } else { go('chat'); }
 }
 async function blockUser(uid) { const r = await API.block(uid); toast(r.msg); }
 function modalSearchUser() {
@@ -1015,7 +1081,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261219R';
+const BUILD = '20261219S';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;

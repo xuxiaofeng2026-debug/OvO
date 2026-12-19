@@ -603,3 +603,44 @@ html.is-mobile .setting-row .label{font-size:14px}
 @keyframes shimmer{from{background-position:120% 0}to{background-position:-40% 0}}
 .msg-img{opacity:0;transition:opacity .3s ease}
 .msg-img.ok{opacity:1}
+
+/* ==================== 20261219S 侧栏隐藏 / 手机私聊 / 名片 ==================== */
+.main-col{position:relative}
+/* 桌面：隐藏会话列表 */
+.list-restore{display:none;position:absolute;left:10px;top:14px;z-index:40;width:36px;height:36px;border-radius:11px;
+  align-items:center;justify-content:center;color:var(--ink2);background:var(--panel2);border:1px solid var(--line2);box-shadow:var(--soft)}
+.list-restore svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+body.list-hidden .list-restore{display:flex}
+body.list-hidden .list-pane{display:none !important}
+body.list-hidden .chat-head{padding-left:56px}
+.side-hide{flex:none;opacity:.55}
+.side-hide:hover{opacity:1}
+.side-hide-desk{display:none}
+@media (min-width:681px){
+  html:not(.is-mobile) .side-hide-desk{display:grid}
+}
+/* 手机上不需要这些桌面控件 */
+html.is-mobile .list-restore,html.is-mobile .side-hide,html.is-mobile .side-hide-desk{display:none !important}
+
+/* 手机：进入聊天后隐藏底部导航，退出再出现 */
+html.is-mobile body.in-chat .mnav{display:none !important}
+html.is-mobile body.in-chat .shell{padding-bottom:0 !important}
+@media (max-width:680px){
+  body.in-chat .mnav{display:none !important}
+  body.in-chat .shell{padding-bottom:0 !important}
+}
+
+/* 好友行右侧按钮 */
+.friend-row .icon-btn{flex:none;width:30px;height:30px}
+
+/* 名片消息 */
+.msg-card{min-width:200px;max-width:280px;padding:11px 12px;border-radius:12px;cursor:pointer;
+  background:rgba(127,127,127,.10);border:1px solid var(--line2);transition:.16s}
+.msg-card:hover{background:rgba(127,127,127,.16)}
+.mc-top{display:flex;align-items:center;gap:10px}
+.mc-meta{display:flex;flex-direction:column;min-width:0}
+.mc-meta b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mc-desc{margin-top:9px;padding-top:8px;border-top:1px dashed var(--line2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg-row.me .msg-card{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3);color:#fff}
+.msg-row.me .msg-card .small{color:rgba(255,255,255,.8)}
+.msg-row.me .msg-card .mc-desc{border-top-color:rgba(255,255,255,.28)}
