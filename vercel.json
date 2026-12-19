@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/data/uploads/(.*)", "destination": "/api/__img?p=$1" },
+    { "source": "/uploads/(.*)", "destination": "/api/__img?p=$1" }
+  ],
+  "functions": {
+    "api/[...slug].js": { "maxDuration": 10 }
+  }
+}
