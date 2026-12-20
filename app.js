@@ -8,6 +8,7 @@ const fmtTime = t => { const d = new Date(Number(t) || 0), n = new Date(); if (!
 const fmtFull = t => new Date(t).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 const ICON = {
   menu: '<svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
+  fs: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
   card: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2"/><path d="M15 10h4M15 14h3"/></svg>',
   chat: '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8A8.5 8.5 0 0 1 12 20a8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.2A8.4 8.4 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.4 8.4 0 0 1 16.3 4.4 8.5 8.5 0 0 1 21 11.5z"/></svg>',
   friends: '<svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>',
@@ -132,19 +133,44 @@ async function toggleFullscreen() {
   } catch (e) { ok = false; }
   if (!ok) {
     applyFsImmersive(true);
+    // iOS Safari：往下滑一点能让地址栏自动收起，尽量多占屏幕
+    try { setTimeout(() => window.scrollTo(0, 1), 60); } catch (e) {}
     const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-    toast(ios ? '已进入沉浸模式。iPhone 浏览器无法隐藏地址栏，Safari 里点「分享 → 添加到主屏幕」，从桌面打开才是真全屏' : '已进入沉浸模式（当前浏览器不支持原生全屏）');
+    if (ios) { iosFullscreenHelp(); }
+    else toast('已进入沉浸模式（当前浏览器不支持原生全屏）');
   } else {
     toast('已进入全屏，按 Esc 或再点一次退出');
   }
   setTimeout(() => { try { renderSettingsView(); } catch (e) {} }, 200);
 }
-document.addEventListener('fullscreenchange', () => {
-  if (!fsNative()) { try { renderSettingsView(); } catch (e) {} }
-});
-document.addEventListener('webkitfullscreenchange', () => {
-  if (!fsNative()) { try { renderSettingsView(); } catch (e) {} }
-});
+function syncFsClass() {
+  const on = fsNative();
+  document.documentElement.classList.toggle('fs-native', on);
+  if (on) document.documentElement.classList.remove('fs-mode');
+}
+document.addEventListener('fullscreenchange', () => { syncFsClass(); try { renderSettingsView(); } catch (e) {} });
+document.addEventListener('webkitfullscreenchange', () => { syncFsClass(); try { renderSettingsView(); } catch (e) {} });
+
+/* iPhone 上 Safari 不允许网页隐藏地址栏：引导用户添加到主屏幕，从桌面图标打开就是真全屏 */
+function iosFullscreenHelp() {
+  modal('开启 iPhone 真全屏',
+    `<div class="fs-help">
+      <p class="muted small" style="line-height:1.8">iPhone 的 Safari 不允许网页自己隐藏地址栏和状态栏，所以先进入了「沉浸模式」。想要真正全屏，用 20 秒添加一次即可：</p>
+      <ol class="fs-steps">
+        <li>点 Safari 底部（或顶部）的 <b>分享</b> 图标 <span class="kbd">⬆︎</span></li>
+        <li>在列表里选 <b>「添加到主屏幕」</b></li>
+        <li>回到桌面，点 <b>OVO</b> 图标打开</li>
+      </ol>
+      <p class="muted small">从桌面图标打开后没有地址栏、没有浏览器状态框，和 App 一样；安卓手机用 Chrome 则可以直接全屏。</p>
+    </div>`,
+    `<button class="btn" onclick="closeModal()">知道了</button><button class="btn btn-primary" onclick="copySiteUrl(this)">复制网址</button>`);
+}
+function copySiteUrl(btn) {
+  const url = location.origin + '/';
+  const done = () => { if (btn) { btn.textContent = '已复制'; } toast('网址已复制，粘贴到 Safari 打开后添加到主屏幕'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done).catch(() => { prompt('复制这个网址', url); });
+  else prompt('复制这个网址', url);
+}
 
 function modalBgColor() {
   const cur = localStorage.getItem('ovo_bg') || '';
@@ -417,19 +443,91 @@ async function loadConversations() {
     const c = list.find(x => x.type === m.target_type && String(x.id) === String(m.target_type === 'group' ? m.target_id : (m.from == API.getMe().uid ? m.target_id : m.from)));
     if (c) { c.sub = (m.recalled ? '[消息已撤回]' : (m.type === 'text' ? m.content : ({ image: '[图片]', video: '[视频]', audio: '[语音]', voice: '[语音]', file: '[文件]', card: '[名片]' }[m.type] || '[消息]'))); c.time = m.time; c.raw = m; }
   });
-  convData = list.sort((a, b) => b.time - a.time);
+  const P = pinsLoad();
+  convData = list.sort((a, b) => {
+    const ia = P.indexOf(pinKey(a.type, a.id)), ib = P.indexOf(pinKey(b.type, b.id));
+    const pa = ia >= 0, pb = ib >= 0;
+    if (pa !== pb) return pa ? -1 : 1;
+    if (pa && pb) return ia - ib;
+    return b.time - a.time;
+  });
   renderConvList();
+}
+/* ---------- 置顶聊天（本地保存，群聊 / 好友私信都能置顶） ---------- */
+function pinKey(type, id) { return type + ':' + String(id); }
+function pinsLoad() {
+  try { const a = JSON.parse(localStorage.getItem('ovo_pins') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+function isPinned(type, id) { return pinsLoad().indexOf(pinKey(type, id)) >= 0; }
+function togglePin(type, id) {
+  const k = pinKey(type, id);
+  const arr = pinsLoad();
+  const i = arr.indexOf(k);
+  if (i < 0) arr.unshift(k); else arr.splice(i, 1);
+  try { localStorage.setItem('ovo_pins', JSON.stringify(arr)); } catch (e) {}
+  sortConvData();
+  renderConvList();
+  toast(i < 0 ? '已置顶，会固定在最前面' : '已取消置顶');
+}
+function sortConvData() {
+  const P = pinsLoad();
+  convData.sort((a, b) => {
+    const ia = P.indexOf(pinKey(a.type, a.id)), ib = P.indexOf(pinKey(b.type, b.id));
+    const pa = ia >= 0, pb = ib >= 0;
+    if (pa !== pb) return pa ? -1 : 1;
+    if (pa && pb) return ia - ib;
+    return (b.time || 0) - (a.time || 0);
+  });
+}
+function pinMenu(type, id) {
+  const on = isPinned(type, id);
+  modal('会话操作',
+    `<p class="muted small" style="line-height:1.7">${on ? '这个聊天已经置顶，会一直排在最前面。' : '置顶后，群聊或好友私信会固定排在最前面。'}</p>`,
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" onclick="closeModal();togglePin('${type}','${id}')">${on ? '取消置顶' : '置顶聊天'}</button>`);
+}
+/* 长按 / 右键弹出置顶菜单；长按后抬手不再触发进入聊天 */
+let convGestureBound = false, convSuppressUntil = 0;
+function initConvGestures() {
+  if (convGestureBound) return;
+  convGestureBound = true;
+  let timer = null, sx = 0, sy = 0;
+  const cancel = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  document.addEventListener('pointerdown', e => {
+    const row = e.target && e.target.closest && e.target.closest('#convList .conv'); if (!row) return;
+    sx = e.clientX; sy = e.clientY; cancel();
+    timer = setTimeout(() => { timer = null; convSuppressUntil = Date.now() + 800; pinMenu(row.dataset.type, row.dataset.id); }, 520);
+  });
+  document.addEventListener('pointermove', e => { if (timer && (Math.abs(e.clientX - sx) > 10 || Math.abs(e.clientY - sy) > 10)) cancel(); });
+  ['pointerup', 'pointercancel'].forEach(k => document.addEventListener(k, cancel));
+  document.addEventListener('contextmenu', e => {
+    const row = e.target && e.target.closest && e.target.closest('#convList .conv'); if (!row) return;
+    e.preventDefault(); cancel(); convSuppressUntil = Date.now() + 800;
+    pinMenu(row.dataset.type, row.dataset.id);
+  });
+  document.addEventListener('click', e => {
+    if (Date.now() < convSuppressUntil && e.target && e.target.closest && e.target.closest('#convList')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
 }
 function renderConvList() {
   const el = $('#convList'); if (!el) return;
   const q = S.search.trim();
   const list = convData.filter(c => !q || c.name.includes(q));
-  if (!list.length) { el.innerHTML = `<div class="empty">${ICON.chat}<p>还没有会话，去好友或群聊页发起吧</p></div>`; return; }
-  el.innerHTML = list.map(c => `<div class="conv ${S.chatType === c.type && String(S.chatId) === String(c.id) ? 'on' : ''}" onclick="openChat('${c.type}','${c.id}')">
+  if (!list.length) { const h = `<div class="empty">${ICON.chat}<p>还没有会话，去好友或群聊页发起吧</p></div>`; if (el.dataset.sig !== h) { el.dataset.sig = h; el.innerHTML = h; } return; }
+  const html = list.map(c => {
+    const pin = isPinned(c.type, c.id);
+    return `<div class="conv${pin ? ' pinned' : ''} ${S.chatType === c.type && String(S.chatId) === String(c.id) ? 'on' : ''}" data-type="${c.type}" data-id="${c.id}" onclick="openChat('${c.type}','${c.id}')">
       ${avatar({ avatar: c.avatar }, '')}
-      <div class="conv-main"><div class="conv-top"><span class="conv-name">${esc(c.name)}${c.web ? '<span class="tag-web">站长</span>' : ''}</span><span class="conv-time">${c.time ? fmtTime(c.time) : ''}</span></div>
+      <div class="conv-main"><div class="conv-top"><span class="conv-name">${pin ? '<span class="pin-ico">📌</span>' : ''}${esc(c.name)}${c.web ? '<span class="tag-web">站长</span>' : ''}</span><span class="conv-time">${c.time ? fmtTime(c.time) : ''}</span></div>
       <div class="conv-msg">${esc(c.sub)}</div></div>
-    </div>`).join('');
+      <button class="conv-pin${pin ? ' on' : ''}" title="${pin ? '取消置顶' : '置顶聊天'}" onclick="event.stopPropagation();togglePin('${c.type}','${c.id}')">${pin ? '📌' : '置顶'}</button>
+    </div>`;
+  }).join('');
+  if (el.dataset.sig === html) return;   // 内容没变就不重画，列表不闪
+  el.dataset.sig = html;
+  el.innerHTML = html;
+  initConvGestures();
 }
 function renderChatPlaceholder() {
   const pane = $('#chatPane'); if (!pane) return;
@@ -441,6 +539,7 @@ function chatHeadHtml(info, type, id) {
       <button class="icon-btn back-btn" onclick="backToList()" title="返回会话列表">${ICON.back}</button>
       ${avatar({ avatar: info.av }, 'sm', type === 'user' ? id : null)}
       <div class="info"><h3>${esc(info.title)}${info.web ? '<span class="tag-web">站长</span>' : ''}${info.role === 'owner' ? '<span class="chip gold">群主</span>' : info.role === 'admin' ? '<span class="chip brand">管理员</span>' : ''}</h3><p>${esc(info.sub || '')}</p></div>
+      <button class="icon-btn fs-btn" onclick="toggleFullscreen()" title="全屏（隐藏浏览器地址栏）">${ICON.fs}</button>
       ${type === 'group' ? `<button class="icon-btn" onclick="openGroupInfo(${id})">${ICON.more}</button>` : `<button class="icon-btn" onclick="openFriendCard(${id})">${ICON.more}</button>`}
     </div>`;
 }
@@ -462,6 +561,7 @@ function chatFootHtml(type, id) {
 }
 async function openChat(type, id, keepScroll) {
   stopVoiceIfAny();
+  try { stopVoicePlay(); } catch (e) {}
   document.body.classList.add('in-chat');
   S.chatType = type; S.chatId = id;
   $$('.conv').forEach(c => c.classList.remove('on'));
@@ -513,7 +613,7 @@ function refreshChatHead(info, type, id) {
   tmp.innerHTML = chatHeadHtml(info, type, id);
   old.replaceWith(tmp.firstElementChild);
 }
-function backToList() { stopVoiceIfAny(); S.chatId = null; document.body.classList.remove('in-chat'); renderChatView(); const cp = $('#convPane'); if (cp) cp.classList.remove('hide'); }
+function backToList() { stopVoiceIfAny(); try { stopVoicePlay(); } catch (e) {} S.chatId = null; document.body.classList.remove('in-chat'); renderChatView(); const cp = $('#convPane'); if (cp) cp.classList.remove('hide'); }
 function buildEmoji() {
   const set = ['😀','😂','🥰','😍','😎','🤔','😭','😡','👍','👎','👏','🙏','💪','🎉','❤️','🔥','✨','🌈','☀️','🌙','🍔','☕','🎮','💯'];
   $('#emojiPop').innerHTML = set.map(e => `<button onclick="insertEmoji('${e}')">${e}</button>`).join('');
@@ -690,6 +790,43 @@ function stopVoicePlay() {
     const p = VPLAY.el.querySelector('.play'); if (p) p.textContent = '▶';
   }
   VPLAY.el = null; VPLAY.a = null;
+  if (S.pendingChatRender && S.view === 'chat') { S.pendingChatRender = false; setTimeout(() => { try { loadMessages(); } catch (e) {} }, 0); }
+}
+const VOICE_MIME = { m4a: 'audio/mp4', mp4: 'audio/mp4', aac: 'audio/aac', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', opus: 'audio/ogg', webm: 'audio/webm', weba: 'audio/webm', amr: 'audio/amr', caf: 'audio/x-caf', slk: 'audio/silk' };
+/* 兜底播放：把音频取成 blob 再播，绕开「服务器给的 MIME 不对 / 直链被拦」导致的播放失败 */
+async function voiceBlobPlay(el, src) {
+  try {
+    const r = await fetch(src, { cache: 'force-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const raw = await r.blob();
+    if (!raw.size) throw new Error('空文件');
+    const ext = (String(src).match(/\.([a-z0-9]{2,5})(?:[?#]|$)/i) || [])[1];
+    const mime = (raw.type && raw.type !== 'application/octet-stream') ? raw.type : (VOICE_MIME[String(ext || '').toLowerCase()] || 'audio/mp4');
+    const url = URL.createObjectURL(new Blob([raw], { type: mime }));
+    const a = new Audio();
+    a.src = url; a.playsInline = true; a.setAttribute('playsinline', '');
+    const old = VPLAY.a; if (old) { try { old.pause(); } catch (e) {} }
+    VPLAY.a = a; VPLAY.el = el;
+    el.classList.add('playing');
+    const p = el.querySelector('.play'); if (p) p.textContent = '⏸';
+    a.onended = () => { stopVoicePlay(); URL.revokeObjectURL(url); };
+    a.onerror = () => { stopVoicePlay(); URL.revokeObjectURL(url); toast('这段语音用了浏览器不支持的编码（常见于 AMR/丝绢），建议在手机 App 里播放'); };
+    await a.play();
+    return true;
+  } catch (e) {
+    stopVoicePlay();
+    toast('这段语音无法播放：' + (e && e.message ? e.message : '地址失效或格式不支持'));
+    return false;
+  }
+}
+function restoreVoiceUI() {
+  if (!VPLAY.a || !VPLAY.mid) return;
+  const b = document.querySelector('[data-mid="' + VPLAY.mid + '"] .msg-audio');
+  if (!b) return;
+  VPLAY.el = b;
+  b.classList.add('playing');
+  const p = b.querySelector('.play');
+  if (p) p.textContent = VPLAY.a.paused ? '▶' : '⏸';
 }
 function playVoice(el) {
   const raw = el.getAttribute('data-src');
@@ -708,10 +845,15 @@ function playVoice(el) {
   a.setAttribute('playsinline', '');
   a.src = src;
   VPLAY.el = el; VPLAY.a = a;
+  const row = el.closest && el.closest('.msg-row');
+  VPLAY.mid = row ? row.getAttribute('data-mid') : '';
   el.classList.add('playing');
   const p0 = el.querySelector('.play'); if (p0) p0.textContent = '⏸';
   a.onended = () => stopVoicePlay();
-  a.onerror = () => { stopVoicePlay(); toast('这段语音无法播放（格式不支持或地址已失效）'); };
+  a.onerror = () => {
+    if (el.dataset.fb !== '1') { el.dataset.fb = '1'; stopVoicePlay(); voiceBlobPlay(el, src); return; }
+    stopVoicePlay(); toast('这段语音无法播放（格式不支持或地址已失效）');
+  };
   const pr = a.play();
   if (pr && pr.catch) pr.catch(err => {
     const msg = String((err && err.name) || '');
@@ -721,6 +863,12 @@ function playVoice(el) {
       el.classList.remove('playing');
       const p1 = el.querySelector('.play'); if (p1) p1.textContent = '▶';
       toast('再点一次就能播放（浏览器要求点击后才允许出声）');
+      return;
+    }
+    if (/NotSupported|NotImplemented/i.test(msg) && el.dataset.fb !== '1') {
+      el.dataset.fb = '1';
+      stopVoicePlay();
+      voiceBlobPlay(el, src);
       return;
     }
     stopVoicePlay();
@@ -759,18 +907,43 @@ function sendImage(type, id) {
     const r = await API.upload(f, f.name); if (r.code === 200) { const s = await API.sendMsg(type, id, 'image', '[图片]', Object.assign({ image: r.data.url }, quoteField())); appendLocalMsg(Object.assign({}, s.data, { image: r.data.url })); clearQuote(); toast('已发送'); } else toast('上传失败：' + (r.msg || '请重试')); };
   inp.click();
 }
+/* 渲染签名：只跟“消息本身”有关（不含相对时间），避免轮询每分钟把整块 DOM 重画 */
+function msgSig(list) {
+  return list.map(m => [m.id, m.type || m.msg_type, m.edited ? 1 : 0, m.recalled || m.recall ? 1 : 0,
+    typeof m.content === 'string' ? m.content.length + ':' + String(m.content).slice(-24) : '',
+    (m.audio && m.audio.url) ? 1 : 0, (m.image || m.img) ? 1 : 0, (m.video || m.video_url) ? 1 : 0].join('~')).join('|');
+}
 async function loadMessages() {
   const body = $('#msgBody'); if (!body) return;
+  const key = S.chatType + ':' + S.chatId;
   if (!body.querySelector('.msg-row')) body.innerHTML = `<div class="chat-loading"><span class="ring"></span><p>正在加载消息…</p></div>`;
   const r = await API.getMsg(S.chatType, S.chatId, 0);
   if (!body.isConnected) return;
+  // 请求期间切换了会话：结果作废，避免把上一个会话的消息画到新会话里
+  if (key !== S.chatType + ':' + S.chatId) return;
   let list = r.data.list || [];
-  if (!list.length) { body.innerHTML = `<div class="empty" style="margin:auto">还没有消息，打个招呼吧</div>`; return; }
+  if (!list.length) { body.dataset.sig = key + '|empty'; body.innerHTML = `<div class="empty" style="margin:auto">还没有消息，打个招呼吧</div>`; return; }
   const MAX = 250;
   const trimmed = list.length > MAX ? list.slice(-MAX) : list;
   cacheMsgs(list);
-  body.innerHTML = (list.length > MAX ? `<div class="more-hint">仅显示最近 ${MAX} 条消息</div>` : '') + trimmed.map(msgBubble).join('');
+  const sig = key + '|' + msgSig(trimmed) + '|' + (list.length > MAX ? MAX : 0);
+  if (body.dataset.sig === sig) return;              // 没变化：一个字节都不动，界面不会闪
+  const ids = trimmed.map(m => m.id).join(',');
+  const prevIds = body.dataset.ids || '';
+  const prevCnt = parseInt(body.dataset.cnt || '0', 10);
+  // 只多了新消息：追加到末尾，不重画整块（不闪、不跳、不打断正在播的语音）
+  const canAppend = body.dataset.key === key && !!prevIds && ids.indexOf(prevIds + ',') === 0 && trimmed.length > prevCnt;
+  if (canAppend) {
+    body.insertAdjacentHTML('beforeend', trimmed.slice(prevCnt).map(msgBubble).join(''));
+  } else {
+    body.innerHTML = (list.length > MAX ? `<div class="more-hint">仅显示最近 ${MAX} 条消息</div>` : '') + trimmed.map(msgBubble).join('');
+  }
+  body.dataset.key = key;
+  body.dataset.ids = ids;
+  body.dataset.cnt = String(trimmed.length);
+  body.dataset.sig = sig;
   hydrateLinkCards(body);
+  restoreVoiceUI();
   if (S.stickBottom) pinBottom(body, true);
 }
 const isAddr = v => typeof v === 'string' && /^(\/data\/uploads\/|https?:\/\/)/.test(v.trim());
@@ -1224,7 +1397,13 @@ function appendLocalMsg(m) {
   cacheMsgs([m]);
   body.insertAdjacentHTML('beforeend', msgBubble({ ...m, from: m.from, nickname: API.getMe().nickname, avatar: API.getMe().avatar }));
   hydrateLinkCards(body);
+  restoreVoiceUI();
   pinBottom(body, true);
+  // 同步增量渲染的游标：避免下一次轮询把整块消息重画一遍
+  if (m.id) {
+    body.dataset.ids = (body.dataset.ids ? body.dataset.ids + ',' : '') + m.id;
+    body.dataset.cnt = String((parseInt(body.dataset.cnt || '0', 10) || 0) + 1);
+  }
   S.cursor = Math.max(S.cursor, m.id || 0);
 }
 function recallMsg(id) { confirmBox('确定撤回这条消息？', async () => { const r = await API.recall(id); if (r.code === 200) { const el = $(`[data-mid="${id}"] .msg-col`); if (el) { const mm = MSGMAP[String(id)] || {}; el.innerHTML = `<div class="msg-recall">${esc(recallLabel(mm))}</div>`; } } else toast(r.msg); }); }
@@ -1514,7 +1693,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Y';
+const BUILD = '20261220Z';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -1749,6 +1928,7 @@ window.addEventListener('hashchange', () => {
   if (['chat','friends','groups','forum','checkin','admin','settings'].includes(h)) go(h);
 });
 document.documentElement.dataset.theme = localStorage.getItem('ovo_theme') || 'dark';
+try { initConvGestures(); } catch (e) {}
 try { applySiteBg(localStorage.getItem('ovo_bg') || ''); } catch (e) {}
 try { if (localStorage.getItem('ovo_fs_im') === '1') document.documentElement.classList.add('fs-mode'); } catch (e) {}
 

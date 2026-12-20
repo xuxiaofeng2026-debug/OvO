@@ -766,3 +766,38 @@ html.fs-mode .shell{padding-top:env(safe-area-inset-top)}
 html.fs-mode .chat-head{padding-top:max(10px,env(safe-area-inset-top))}
 html.is-mobile .chat-foot{padding-bottom:env(safe-area-inset-bottom)}
 html.is-mobile .mnav{bottom:env(safe-area-inset-bottom)}
+
+/* ==================== 20261220Z 置顶聊天 / 全屏引导 ==================== */
+.conv.pinned{background:linear-gradient(90deg,rgba(91,141,239,.10),transparent 60%)}
+.conv.pinned .conv-name{font-weight:700}
+.pin-ico{display:inline-block;font-size:11px;line-height:1;margin-right:5px;vertical-align:1px;filter:saturate(.9);opacity:.95}
+html[data-theme="light"] .conv.pinned{background:linear-gradient(90deg,rgba(91,141,239,.12),transparent 60%)}
+
+.fs-help{color:var(--ink2)}
+.fs-steps{margin:12px 0 4px;padding-left:20px;line-height:2;font-size:13.5px;color:var(--ink)}
+.fs-steps b{color:var(--ink)}
+.kbd{display:inline-block;padding:1px 7px;border-radius:6px;background:var(--panel2);border:1px solid var(--line2);font-size:12px}
+
+/* ==================== 20261220Z 语音稳定 / 全屏按钮 / 置顶聊天 ==================== */
+/* 防止手机在聊天顶部继续下拉时整页刷新（那会把正在播的语音直接掐断） */
+html,body{overscroll-behavior-y:contain}
+.chat-body,.conv-list,.list-body,#stage{overscroll-behavior:contain}
+button,.conv,.setting-row{touch-action:manipulation}
+
+/* 聊天头部全屏按钮 */
+.chat-head .fs-btn{flex:none;color:var(--muted)}
+.chat-head .fs-btn:hover{color:var(--brand2)}
+html.fs-mode .chat-head .fs-btn{color:var(--brand2)}
+
+/* 会话置顶按钮 */
+.conv{padding-right:36px}
+.conv-pin{position:absolute;right:6px;bottom:9px;width:26px;height:26px;border:0;background:transparent;
+  font-size:13px;line-height:1;opacity:.38;cursor:pointer;border-radius:8px;transition:.15s}
+.conv-pin:hover{opacity:1;background:var(--panel3)}
+.conv-pin.on{opacity:1}
+.conv.pinned{background:linear-gradient(90deg,rgba(91,141,239,.10),transparent 70%)}
+@media (max-width:640px){.conv-pin{opacity:.5;bottom:8px}}
+html.fs-native .rail{display:none!important}
+html.fs-native .list-restore{display:none!important}
+.conv-pin{font-size:10px;color:var(--muted);letter-spacing:.5px;line-height:26px;padding:0}
+.conv-pin.on{font-size:13px;color:inherit}
