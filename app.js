@@ -690,7 +690,6 @@ function chatFootHtml(type, id) {
         <button title="视频" onclick="sendVideo('${type}','${id}')">${ICON.video}</button>
         <button title="发送好友名片" onclick="openCardPicker('${type}','${id}')">${ICON.card}</button>
         <button title="发送文件（文档、压缩包、视频等）" onclick="sendFile('${type}','${id}')">📎</button>
-        <button class="mic-btn" title="点一下开始录音，再点一下发送" onclick="toggleVoice(this)">${ICON.mic}</button>
         <button title="群公告" onclick="${type === 'group' ? `openGroupInfo(${id})` : `toast('个人聊天')`}">${ICON.more}</button>
       </div>
       <div class="quote-bar hidden" id="quoteBar"><div class="qb-body"><b id="qbName"></b><span id="qbText"></span></div><button class="qb-x" onclick="clearQuote()" title="取消引用">×</button></div>
@@ -845,7 +844,9 @@ function recUI(on) {
     if (!chip) { chip = document.createElement('div'); chip.id = 'recChip'; chip.className = 'rec-chip'; chip.innerHTML = '<i></i><span>0″</span>　点麦克风发送'; document.body.appendChild(chip); }
   } else if (chip) chip.remove();
 }
+const VOICE_SEND_ENABLED = false;   // 语音发送功能已下架（接收与播放保留）
 async function toggleVoice(btn) {
+  if (!VOICE_SEND_ENABLED) { toast('语音发送功能已下架'); return; }
   if (REC.mr && REC.mr.state === 'recording') { try { REC.mr.stop(); } catch (e) {} return; }
   if (!S.chatId) { toast('请先选择一个会话'); return; }
   if (!recSupported()) { toast('当前浏览器不支持录音，请用 Chrome / Safari 最新版并确保是 HTTPS'); return; }
@@ -1898,7 +1899,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z14';
+const BUILD = '20261220Z15';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2187,7 +2188,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261220Z14 安全中心 ==================== */
+/* ==================== 20261220Z15 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
