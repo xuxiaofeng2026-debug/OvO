@@ -34,13 +34,81 @@ const ICON = {
 const S = { view: 'chat', chatType: null, chatId: null, search: '', listTab: 'all', unread: {}, pollTimer: null, cursor: 0, pollTick: 0 };
 
 /* ============ 首屏加载层 ============ */
-function splashOut() {
+const SPLASH_MIN = 1600;                 // 加载界面至少停留 1.6s，让圆环完整转几圈
+const SPLASH_AT = Date.now();
+let splashDone = false;
+function splashOut(force) {
   const el = document.getElementById('splash');
-  if (!el || el.classList.contains('out')) return;
-  el.classList.add('out');
-  setTimeout(() => { try { el.remove(); } catch (e) {} }, 420);
+  if (!el || splashDone) return;
+  splashDone = true;
+  const wait = force ? 0 : Math.max(0, SPLASH_MIN - (Date.now() - SPLASH_AT));
+  const go = () => {
+    el.classList.add('out');
+    setTimeout(() => { try { el.remove(); } catch (e) {} }, 520);
+  };
+  if (wait) setTimeout(go, wait); else go();
 }
-setTimeout(() => { if (!API.token) splashOut(); }, 2200);   // 未登录时别一直转
+setTimeout(() => { if (!API.token) splashOut(); }, 3200);   // 未登录时别一直转
+
+/* ============ 网站背景颜色 ============ */
+const BG_PRESETS = [
+  { n: '默认深黑', c: '' },
+  { n: '藏青', c: '#0f1a2b' },
+  { n: '墨绿', c: '#0e1a16' },
+  { n: '紫罗兰', c: '#171226' },
+  { n: '酒红', c: '#1d1013' },
+  { n: '石墨', c: '#141414' },
+  { n: '深棕', c: '#1a1512' },
+  { n: '海蓝', c: '#0c1720' },
+];
+function hex2rgb(h) {
+  let v = String(h || '').replace('#', '');
+  if (v.length === 3) v = v.split('').map(x => x + x).join('');
+  if (!/^[0-9a-f]{6}$/i.test(v)) return null;
+  return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
+}
+function mixHex(base, to, t) {
+  const a = hex2rgb(base), b = hex2rgb(to);
+  if (!a || !b) return base;
+  const c = a.map((v, i) => Math.round(v + (b[i] - v) * t));
+  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function applySiteBg(color) {
+  const root = document.documentElement;
+  const vars = ['--bg', '--bg2', '--panel', '--panel2', '--panel3'];
+  if (!color) { vars.forEach(v => root.style.removeProperty(v)); return; }
+  const base = /^#[0-9a-f]{3,6}$/i.test(color) ? color : '#0f1012';
+  root.style.setProperty('--bg', base);
+  root.style.setProperty('--bg2', mixHex(base, '#ffffff', .05));
+  root.style.setProperty('--panel', mixHex(base, '#ffffff', .09));
+  root.style.setProperty('--panel2', mixHex(base, '#ffffff', .14));
+  root.style.setProperty('--panel3', mixHex(base, '#ffffff', .20));
+}
+function bgName() {
+  const c = localStorage.getItem('ovo_bg') || '';
+  const hit = BG_PRESETS.find(p => p.c === c);
+  return hit ? hit.n : (c ? c.toUpperCase() : '默认');
+}
+function setSiteBg(c) {
+  if (c) localStorage.setItem('ovo_bg', c); else localStorage.removeItem('ovo_bg');
+  applySiteBg(c || '');
+  closeModal();
+  toast(c ? '背景颜色已更新' : '已恢复默认背景');
+  renderSettingsView();
+}
+function modalBgColor() {
+  const cur = localStorage.getItem('ovo_bg') || '';
+  const chips = BG_PRESETS.map(p => `<button class="bg-chip ${p.c === cur ? 'on' : ''}" onclick="setSiteBg('${p.c}')">
+      <i style="background:${p.c || '#0f1012'}"></i><span>${p.n}</span></button>`).join('');
+  modal('网站背景颜色',
+    `<p class="muted small" style="margin-bottom:12px">选一个底色，界面面板会自动跟着配色；只影响你这台设备。</p>
+     <div class="bg-grid">${chips}</div>
+     <div class="row mt16" style="gap:10px;align-items:center">
+       <input type="color" id="bgPick" value="${cur || '#0f1012'}" style="width:52px;height:38px;border:none;background:none;padding:0">
+       <button class="btn" style="flex:1" onclick="setSiteBg(document.getElementById('bgPick').value)">使用这个颜色</button>
+     </div>`,
+    `<button class="btn" onclick="closeModal()">关闭</button>`);
+}
 
 /* ============ 轻量内存缓存：进会话不再重复请求 ============ */
 const MEM = { friends: null, friendsAt: 0, groups: null, groupsAt: 0, ginfo: {}, ginfoAt: {}, TTL: 30000 };
@@ -1274,7 +1342,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220V';
+const BUILD = '20261220W';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -1392,6 +1460,7 @@ async function renderSettingsView() {
       </div>
       <div class="setting-group mt16">
         <div class="setting-row" onclick="toggleTheme()"><span class="label">深色 / 浅色模式</span><span class="val" id="themeVal">${document.documentElement.dataset.theme === 'light' ? '浅色' : '深色'}</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalChangePwd()"><span class="label">修改密码</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showAnnouncements()"><span class="label">系统公告</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showContributors()"><span class="label">贡献者</span><span class="arrow">›</span></div>
@@ -1507,6 +1576,7 @@ window.addEventListener('hashchange', () => {
   if (['chat','friends','groups','forum','checkin','admin','settings'].includes(h)) go(h);
 });
 document.documentElement.dataset.theme = localStorage.getItem('ovo_theme') || 'dark';
+try { applySiteBg(localStorage.getItem('ovo_bg') || ''); } catch (e) {}
 
 /* 手机识别：UA 命中 或 窄屏+触摸。桌面版网页模式（980px 虚拟宽）也能正确识别 */
 const IS_MOBILE = (() => {
