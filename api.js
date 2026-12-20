@@ -162,6 +162,7 @@ const API = (() => {
     get token() { return token; },
     ping: () => get('/health'),
     login, register, profile, updateProfile, users, searchUser: users,
+    async linkMeta(url) { try { const r = await fetch('/api/linkmeta?url=' + encodeURIComponent(url)); return await r.json(); } catch (e) { return { ok: false, error: '网络错误' }; } },
 
     logout: () => post('/logout', {}),
     resetPassword: (email, code, password) => post('/reset_password', { email, code, password }),

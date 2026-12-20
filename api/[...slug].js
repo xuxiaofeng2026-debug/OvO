@@ -56,6 +56,137 @@ function once(targetUrl, method, headers, bodyBuf, useIp, timeout) {
   });
 }
 
+
+/* ================= 链接预览（/api/linkmeta?url=） ================= */
+const zlib = require('zlib');
+
+function decodeEntities(str) {
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', middot: '·', mdash: '—', ndash: '–', hellip: '…' };
+  return String(str || '')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16) || 32))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d) || 32))
+    .replace(/&([a-z]+);/gi, (m, n) => (named[n.toLowerCase()] !== undefined ? named[n.toLowerCase()] : m));
+}
+function cjkCount(s) { return (String(s).match(/[\u4e00-\u9fa5]/g) || []).length; }
+// 把「OVO 聊天室 · Web 版」这类标题洗成「聊天室」
+function niceTitle(t) {
+  let s = decodeEntities(String(t || '')).replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  const parts = s.split(/\s*[·|｜—–\-_/]\s*/).filter(Boolean);
+  if (parts.length > 1) {
+    const best = parts.slice().sort((a, b) => cjkCount(b) - cjkCount(a))[0];
+    if (cjkCount(best) >= 2) s = best;
+  }
+  const m = s.match(/^([A-Za-z0-9 .&'\u2019+]{1,24})[\s:：\-–—]+([\u4e00-\u9fa5][\s\S]*)$/);
+  if (m) s = m[2];
+  return s.trim().slice(0, 60);
+}
+function metaContent(html, key) {
+  const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const p1 = new RegExp('<meta[^>]+(?:property|name)\\s*=\\s*["\']' + esc + '["\'][^>]*content\\s*=\\s*["\']([^"\']*)["\']', 'i');
+  const p2 = new RegExp('<meta[^>]+content\\s*=\\s*["\']([^"\']*)["\'][^>]*(?:property|name)\\s*=\\s*["\']' + esc + '["\']', 'i');
+  const m = html.match(p1) || html.match(p2);
+  return m ? decodeEntities(m[1]) : '';
+}
+function pageTitle(html) {
+  const og = metaContent(html, 'og:title') || metaContent(html, 'twitter:title');
+  if (og) return og;
+  const m = html.match(/<title[^>]*>([\s\S]{0,300}?)<\/title>/i);
+  return m ? decodeEntities(m[1].replace(/\s+/g, ' ').trim()) : '';
+}
+function isPrivateHost(host) {
+  const h = String(host || '').toLowerCase();
+  if (!h) return true;
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(h)) {
+    const p = h.split('.').map(Number);
+    if (p[0] === 10 || p[0] === 127 || p[0] === 0) return true;
+    if (p[0] === 169 && p[1] === 254) return true;
+    if (p[0] === 192 && p[1] === 168) return true;
+    if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true;
+  }
+  if (h === '[::1]' || h === '::1') return true;
+  return false;
+}
+function getPage(targetUrl, timeout, depth) {
+  return new Promise((resolve, reject) => {
+    let u;
+    try { u = new URL(targetUrl); } catch (e) { return reject(new Error('链接格式不正确')); }
+    if (!/^https?:$/.test(u.protocol)) return reject(new Error('只支持 http/https 链接'));
+    if (isPrivateHost(u.hostname)) return reject(new Error('不支持内网地址'));
+    const r = require('https').request({
+      hostname: u.hostname, port: u.port || 443, path: u.pathname + u.search, method: 'GET',
+      timeout, headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,*/*;q=0.8',
+        'Accept-Encoding': 'identity',
+        'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.6',
+      },
+      servername: u.hostname,
+    }, (resp) => {
+      const code = resp.statusCode || 0;
+      if (code >= 300 && code < 400 && resp.headers.location && (depth || 0) < 3) {
+        resp.resume();
+        const next = new URL(resp.headers.location, u).toString();
+        return resolve(getPage(next, timeout, (depth || 0) + 1));
+      }
+      const chunks = []; let size = 0;
+      resp.on('data', (c) => {
+        size += c.length;
+        if (size <= 400 * 1024) chunks.push(c);
+        else { resp.destroy(); resolve({ status: code, url: u.toString(), html: Buffer.concat(chunks).toString('utf8') }); }
+      });
+      resp.on('end', () => {
+        let buf = Buffer.concat(chunks);
+        const enc = String(resp.headers['content-encoding'] || '');
+        try { if (/gzip/i.test(enc)) buf = zlib.gunzipSync(buf); else if (/deflate/i.test(enc)) buf = zlib.inflateSync(buf); else if (/br/i.test(enc)) buf = zlib.brotliDecompressSync(buf); } catch (e) {}
+        resolve({ status: code, url: u.toString(), html: buf.toString('utf8') });
+      });
+    });
+    r.on('timeout', () => r.destroy(new Error('目标网站响应超时')));
+    r.on('error', reject);
+    r.end();
+  });
+}
+async function handleLinkMeta(req, res, rawUrl) {
+  const send = (obj, cache) => {
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', cache ? 'public, max-age=86400, s-maxage=604800' : 'no-store');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.end(JSON.stringify(obj));
+  };
+  const input = String(rawUrl || '').trim();
+  if (!input || input.length > 2048) return send({ ok: false, error: '缺少链接' }, false);
+  const fixed = /^https?:\/\//i.test(input) ? input : 'http://' + input.replace(/^\/\//, '');
+  try {
+    const page = await getPage(fixed, 7000, 0);
+    if (page.status >= 400) return send({ ok: false, error: '目标网站返回 ' + page.status }, false);
+    const html = page.html || '';
+    const title = pageTitle(html);
+    const desc = metaContent(html, 'og:description') || metaContent(html, 'description') || metaContent(html, 'twitter:description');
+    const site = metaContent(html, 'og:site_name');
+    let icon = '';
+    const im = html.match(/<link[^>]+rel\s*=\s*["'][^"']*(?:icon|apple-touch-icon)[^"']*["'][^>]*>/i);
+    if (im) {
+      const hm = im[0].match(/href\s*=\s*["']([^"']+)["']/i);
+      if (hm) { try { icon = new URL(hm[1], page.url).toString(); } catch (e) {} }
+    }
+    if (!icon) { try { icon = new URL('/favicon.ico', page.url).toString(); } catch (e) {} }
+    send({
+      ok: true,
+      url: page.url,
+      title: niceTitle(title) || '',
+      raw_title: title || '',
+      desc: String(desc || '').replace(/\s+/g, ' ').trim().slice(0, 120),
+      site: String(site || '').trim().slice(0, 40),
+      icon,
+    }, true);
+  } catch (e) {
+    send({ ok: false, error: e && e.message ? e.message : '抓取失败' }, false);
+  }
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -215,6 +346,10 @@ module.exports = async function handler(req, res) {
     seg = raw.replace(/^\/api\/?/, '').split('/').filter(Boolean);
   }
   const parts = Array.isArray(seg) ? seg.map(String) : String(seg).split('/').filter(Boolean);
+
+  if (parts[0] === 'linkmeta') {
+    return handleLinkMeta(req, res, first(q.url) || first(q.u));
+  }
 
   let pathname = '';
   let binary = false;

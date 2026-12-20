@@ -515,6 +515,7 @@ async function loadMessages() {
   if (!list.length) { body.innerHTML = `<div class="empty" style="margin:auto">还没有消息，打个招呼吧</div>`; return; }
   cacheMsgs(list);
   body.innerHTML = list.map(msgBubble).join('');
+  hydrateLinkCards(body);
   if (S.stickBottom) pinBottom(body, true);
 }
 const isAddr = v => typeof v === 'string' && /^(\/data\/uploads\/|https?:\/\/)/.test(v.trim());
@@ -559,7 +560,12 @@ function msgBubble(m) {
   else if (m.type === 'audio' || m.msg_type === 'audio') inner = `<div class="msg-audio" data-src="${esc(typeof m.content === 'string' ? m.content : '')}" onclick="playVoice(this)"><span class="play">▶</span><span>${m.duration ? m.duration + '″' : '语音'}</span></div>`;
   else if (m.type === 'file' || m.msg_type === 'file') inner = fileBubble(m);
   else if (m.type === 'card' || m.msg_type === 'card') inner = cardBubble(m);
-  else inner = `<div class="msg-bubble">${renderText(m.content)}</div>`;
+  else {
+    const lk = pickLink(m.content);
+    inner = lk
+      ? `<div class="msg-lc">${lcCardHtml(lk.url, lk.rest)}</div>`
+      : `<div class="msg-bubble">${renderText(m.content)}</div>`;
+  }
   return `<div class="msg-row ${mine ? 'me' : ''}" data-mid="${m.id}">
     ${avatar({ avatar: m.avatar }, 'msg-avatar', mine ? null : (m.from ?? m.from_uid))}
     <div class="msg-col">${!mine && m.nickname ? `<span class="msg-sender">${esc(m.nickname)}${m.from == 1 ? '<span class="tag-web">站长</span>' : ''}</span>` : ''}
@@ -825,11 +831,90 @@ function renderText(t) {
   if (plain.length > 300) return plain.slice(0, 300) + `<span class="msg-fold" onclick="this.parentElement.innerHTML='${plain.replace(/'/g, "\\'")}'">… 全文</span>`;
   return linkifyEsc(plain);
 }
+/* ============ 链接卡片（发送网页链接时自动变成卡片） ============ */
+const LC = { cache: {}, pending: {} };
+try { LC.cache = JSON.parse(localStorage.getItem('ovo_lc') || '{}') || {}; } catch (e) { LC.cache = {}; }
+function lcSave() {
+  try {
+    const keys = Object.keys(LC.cache);
+    if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => delete LC.cache[k]);
+    localStorage.setItem('ovo_lc', JSON.stringify(LC.cache));
+  } catch (e) {}
+}
+function lcHost(u) {
+  try { return new URL(/^https?:\/\//i.test(u) ? u : 'http://' + u).host.replace(/^www\./, ''); }
+  catch (e) { return String(u || '').replace(/^https?:\/\//i, '').split('/')[0]; }
+}
+function lcAbs(u) { return /^https?:\/\//i.test(u) ? u : 'http://' + String(u).replace(/^\/\//, ''); }
+const LC_SKIP = /\.(png|jpe?g|gif|webp|bmp|svg|mp4|mov|mp3|m4a|wav|aac|zip|rar|7z|apk|pdf|docx?|xlsx?|pptx?|txt)([?#]|$)/i;
+function pickLink(text) {
+  const s = String(text || '');
+  const m = s.match(LINK_RE);
+  if (!m) return null;
+  let raw = m[0].replace(/[.,;:!?、。，；：！？)\]】」』]+$/, '');
+  if (LC_SKIP.test(raw)) return null;
+  const url = lcAbs(raw);
+  const rest = s.replace(m[0], '').replace(/\s+/g, ' ').trim();
+  return { url, rest: rest.length > 120 ? rest.slice(0, 120) + '…' : rest };
+}
+function lcCardHtml(url, rest) {
+  const host = lcHost(url);
+  const hit = lcGet(url);
+  const title = hit && hit.title ? hit.title : host;
+  const desc = hit ? (hit.desc || '点击打开链接') : '正在识别链接…';
+  const icon = hit && hit.icon ? hit.icon : '';
+  return `<a class="lc-card" data-url="${esc(url)}" href="${esc(url)}" target="_blank" rel="noopener noreferrer nofollow" onclick="event.stopPropagation()">
+      <div class="lc-main">
+        <div class="lc-title">${esc(title)}</div>
+        <div class="lc-desc">${esc(desc)}</div>
+        <div class="lc-url">${esc(host)}</div>
+      </div>
+      <div class="lc-thumb">${icon ? `<img src="${esc(icon)}" alt="" onerror="this.parentNode.textContent='🔗'">` : '🔗'}</div>
+    </a>` + (rest ? `<div class="lc-cap">${renderText(rest)}</div>` : '');
+}
+function lcApply(el, m) {
+  if (!el || !m) return;
+  const t = el.querySelector('.lc-title'), d = el.querySelector('.lc-desc'), u = el.querySelector('.lc-url'), th = el.querySelector('.lc-thumb');
+  if (t && m.title) t.textContent = m.title;
+  if (d) d.textContent = m.desc || '点击打开链接';
+  if (u && m.url) u.textContent = lcHost(m.url);
+  if (th && m.icon && !th.querySelector('img')) {
+    const img = document.createElement('img');
+    img.src = m.icon; img.alt = ''; img.onerror = () => { th.textContent = '🔗'; };
+    th.textContent = ''; th.appendChild(img);
+  }
+}
+const LC_TTL = 3 * 24 * 3600 * 1000;
+function lcGet(url) { const v = LC.cache[url]; if (!v) return null; if (v.ts && Date.now() - v.ts > LC_TTL) { delete LC.cache[url]; return null; } return v; }
+function lcFetch(url) {
+  const cached = lcGet(url);
+  if (cached) return Promise.resolve(cached);
+  if (LC.pending[url]) return LC.pending[url];
+  LC.pending[url] = API.linkMeta(url).then(j => {
+    const m = (j && j.ok) ? j : null;
+    if (m) { m.ts = Date.now(); LC.cache[url] = m; lcSave(); }
+    delete LC.pending[url];
+    return m;
+  }).catch(() => { delete LC.pending[url]; return null; });
+  return LC.pending[url];
+}
+function hydrateLinkCards(root) {
+  const scope = root || document;
+  scope.querySelectorAll('.lc-card[data-url]').forEach(el => {
+    if (el.dataset.hyd) return;
+    el.dataset.hyd = '1';
+    const url = el.dataset.url;
+    const hit = lcGet(url);
+    if (hit) lcApply(el, hit);
+    else lcFetch(url).then(m => lcApply(el, m));
+  });
+}
 function appendLocalMsg(m) {
   const body = $('#msgBody'); if (!body) return;
   const empty = body.querySelector('.empty'); if (empty) empty.remove();
   cacheMsgs([m]);
   body.insertAdjacentHTML('beforeend', msgBubble({ ...m, from: m.from, nickname: API.getMe().nickname, avatar: API.getMe().avatar }));
+  hydrateLinkCards(body);
   pinBottom(body, true);
   S.cursor = Math.max(S.cursor, m.id || 0);
 }
@@ -1120,7 +1205,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220T';
+const BUILD = '20261220U';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
