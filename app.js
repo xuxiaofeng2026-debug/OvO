@@ -543,44 +543,40 @@ function hideAppCard() { const el = document.getElementById('appCard'); if (el) 
 function showWinDownload() {
   let el = document.getElementById('winScreen');
   if (!el) { el = document.createElement('div'); el.id = 'winScreen'; el.className = 'win-screen'; document.body.appendChild(el); }
+  const v = (typeof WIN_VER !== 'undefined' && WIN_VER) ? WIN_VER : '3.0.55';
+  const base = '/dl/ovo-chatslo-desktop-' + v;
   el.innerHTML = `<div class="win-head">
       <img class="win-logo" src="/ovo-icon.png" alt="OVO">
-      <div><b>下载 OVO 电脑版</b><p>选择便携版或安装版 · <span id="winVer">Windows x64</span></p></div>
+      <div><b>下载 OVO 电脑版</b><p>选择便携版或安装版 · <span>Windows x64 · 版本 ${esc(v)}</span></p></div>
       <button class="ac-x" onclick="hideWinDownload()" aria-label="关闭">×</button>
     </div>
     <div class="win-opt">
       <div class="wo-top"><b>便携版</b><span class="wo-badge">免安装</span></div>
       <p>内存占用小，解压即可使用，打开快捷、随拷随用，不写注册表。</p>
-      <button class="btn btn-primary btn-block" onclick="winDownload('portable')">下载便携版 .exe</button>
+      <a class="btn btn-primary btn-block" href="${base}-portable.exe" download="OVO聊天-便携版-${esc(v)}.exe" onclick="winDownloadStart()">下载便携版 .exe</a>
     </div>
     <div class="win-opt">
       <div class="wo-top"><b>安装版</b><span class="wo-badge brand">推荐</span></div>
       <p>功能更多、更好用，安装后常驻系统；内存占用偏大，每次进入网站也会推荐你安装。</p>
-      <button class="btn btn-primary btn-block" onclick="winDownload('installer')">下载安装版 .exe</button>
+      <a class="btn btn-primary btn-block" href="${base}-setup.exe" download="OVO聊天-${esc(v)}-x64.exe" onclick="winDownloadStart()">下载安装版 .exe</a>
     </div>
-    <div class="win-note">安装包由 GitHub Releases 实时提供，下载走本站中转，不需要能打开 GitHub。</div>
+    <div class="win-note">安装包直接由本站提供，点击即开始下载，不会跳转到第三方网站。</div>
     <button class="ub-link win-later" onclick="hideWinDownload()">稍后再说</button>`;
   el.classList.add('on');
   document.documentElement.classList.add('srv-lock');
-  fetch('/api/ghrel?p=win', { cache: 'no-store' }).then(r => r.json()).then(j => {
-    const v = document.getElementById('winVer');
-    if (v) v.textContent = (j && j.ok && j.version) ? ('Windows x64 · 版本 ' + j.version) : 'Windows x64';
-  }).catch(() => {});
 }
 function hideWinDownload() {
   const el = document.getElementById('winScreen'); if (el) el.classList.remove('on');
   document.documentElement.classList.remove('srv-lock');
 }
-async function winDownload(kind) {
-  toast('正在准备下载…');
-  try {
-    const r = await fetch('/api/ghrel?p=win&kind=' + kind, { cache: 'no-store' });
-    const j = await r.json();
-    if (!j || !j.ok) { toast(j && j.error ? j.error : '电脑版安装包还在制作中，稍后再来'); return; }
-    location.href = '/api/appdl?p=win&kind=' + kind;
-  } catch (e) {
-    toast('网络异常，请稍后重试');
-  }
+function winDownloadStart() {
+  toast('已开始下载，请留意浏览器下载列表');
+  setTimeout(hideWinDownload, 1200);
+}
+/* 兼容旧入口：直接指向本站文件，不再走跳转中转 */
+function winDownload(kind) {
+  const v = (typeof WIN_VER !== 'undefined' && WIN_VER) ? WIN_VER : '3.0.55';
+  location.href = '/dl/ovo-chatslo-desktop-' + v + (kind === 'installer' ? '-setup.exe' : '-portable.exe');
 }
 
 window.__ovoBusy = (m, i) => busyCardShow(m, i);
@@ -2100,7 +2096,8 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261221Z21';
+const WIN_VER = '3.0.55';
+const BUILD = '20261221Z22';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2410,7 +2407,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z21 安全中心 ==================== */
+/* ==================== 20261221Z22 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }

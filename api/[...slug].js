@@ -166,8 +166,8 @@ async function handleWinRel(req, res) {
     if (!info) { res.statusCode = 404; return res.end(JSON.stringify({ ok: false, error: '电脑版安装包还在制作中，稍后再来' })); }
     res.end(JSON.stringify({
       ok: true, platform: 'win', repo: info.repo, tag: info.tag, version: info.version,
-      portable: { name: winAssetName(info.version, 'portable'), url: 'https://github.com/' + info.repo + '/releases/download/' + encodeURIComponent(info.tag) + '/' + encodeURIComponent(winAssetName(info.version, 'portable')) },
-      installer: { name: winAssetName(info.version, 'installer'), url: 'https://github.com/' + info.repo + '/releases/download/' + encodeURIComponent(info.tag) + '/' + encodeURIComponent(winAssetName(info.version, 'installer')) },
+      portable: { name: winAssetName(info.version, 'portable'), url: '/dl/' + winAssetName(info.version, 'portable') },
+      installer: { name: winAssetName(info.version, 'installer'), url: '/dl/' + winAssetName(info.version, 'installer') },
     }));
   } catch (e) {
     res.statusCode = 502;
@@ -180,8 +180,8 @@ async function handleWinDl(req, res, kind) {
     const info = await winLatest();
     if (!info) { res.statusCode = 404; return res.end('电脑版安装包还在制作中，稍后再来'); }
     const name = winAssetName(info.version, k);
-    const url = 'https://github.com/' + info.repo + '/releases/download/' + encodeURIComponent(info.tag) + '/' + encodeURIComponent(name);
-    // 80MB 的 exe 超过函数响应上限（4.5MB），这里 302 到 Release 资源，由浏览器直下
+    // 安装包作为静态文件放在本站 /dl 下，直接由 CDN 下发，不经过 GitHub 也不经过函数
+    const url = '/dl/' + name;
     res.statusCode = 302;
     res.setHeader('Location', url);
     res.setHeader('Cache-Control', 'no-store');
