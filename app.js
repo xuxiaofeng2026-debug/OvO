@@ -346,7 +346,7 @@ function renderAuthForm(mode) {
   if (mode === 'login') {
     box.innerHTML = `<div class="field"><label>账号 ID / 邮箱</label><input id="aUid" placeholder="输入官方账号 ID 或邮箱" value=""></div>
       <div class="field"><label>密码</label><input id="aPwd" type="password" placeholder="输入密码" value=""></div>
-      <div class="auth-err" id="authErr"></div>
+      <div class="auth-err" id="authErr">${(() => { const t = Number(localStorage.getItem('ovo_kick_at') || 0); return (t && Date.now() - t < 10 * 60 * 1000) ? '登录状态刚刚失效（可能在其他设备登录），请重新登录' : ''; })()}</div>
       <button class="btn btn-primary btn-block" id="authSubmit">登 录</button>
       <div class="demo-tip">使用你的 <b>OVO 官方账号</b> 登录（与安卓 App 同一账号体系）</div>`;
     $('#authSubmit').onclick = async () => {
@@ -472,6 +472,7 @@ function renderView() {
   else if (S.view === 'checkin') renderCheckinView();
   else if (S.view === 'admin') renderAdminView();
   else if (S.view === 'settings') renderSettingsView();
+  else if (S.view === 'security') renderSecurityView();
   setTimeout(ensureSideControls, 60);
 }
 
@@ -1820,7 +1821,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z8';
+const BUILD = '20261220Z9';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -1937,6 +1938,7 @@ async function renderSettingsView() {
         </div>
       </div>
       <div class="setting-group mt16">
+        <div class="setting-row sec-entry" onclick="go('security')"><span class="label"><i class="sec-entry-ic">🛡️</i>安全中心</span><span class="val" id="secEntryVal">账号与隐私</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="toggleTheme()"><span class="label">深色 / 浅色模式</span><span class="val" id="themeVal">${document.documentElement.dataset.theme === 'light' ? '浅色' : '深色'}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="toggleFullscreen()"><span class="label">全屏显示</span><span class="val" id="fsVal">${fsLabel()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
@@ -2023,13 +2025,15 @@ function startPolling() {
 let booting = false;
 async function boot() {
   if (!API.token) { renderAuth(); splashOut(); return; }
+  // 应用锁：本次会话没解锁过就先停在锁屏，任何视图都不渲染
+  if (lockOn() && !sessionStorage.getItem('ovo_unlocked')) { splashOut(); showLockScreen(); return; }
   if (booting) return;
   booting = true;
   const hash = location.hash.replace('#', '');
-  S.view = ['chat','friends','groups','forum','checkin','admin','settings'].includes(hash) ? hash : 'chat';
+  S.view = ['chat','friends','groups','forum','checkin','admin','settings','security'].includes(hash) ? hash : 'chat';
   try {
     // ① 本地已缓存过身份：先立刻上屏，不等网络
-    if (API.getMe()) { renderShell(); renderView(); splashOut(); startPolling(); }
+    if (API.getMe()) { renderShell(); renderView(); splashOut(); startPolling(); secBootCheck(); }
     // ② 再用服务器资料校正（慢一点没关系）
     const r = await API.profile();
     if (r.code === 401) { renderAuth(); splashOut(); return; }
@@ -2052,7 +2056,7 @@ window.addEventListener('hashchange', () => {
   if (!API.token) { renderAuthForm(location.hash === '#register' ? 'register' : 'login'); return; }
   const h = location.hash.replace('#', '');
   if (['login','register'].includes(h)) { renderAuth(); return; }
-  if (['chat','friends','groups','forum','checkin','admin','settings'].includes(h)) go(h);
+  if (['chat','friends','groups','forum','checkin','admin','settings','security'].includes(h)) go(h);
 });
 document.documentElement.dataset.theme = localStorage.getItem('ovo_theme') || 'dark';
 try { initConvGestures(); } catch (e) {}
@@ -2103,3 +2107,368 @@ boot();
     }, 700);
   }, 400);
 })();
+
+/* ==================== 20261220Z9 安全中心 ==================== */
+const SEC = { logs: null, at: 0, seen: null };
+function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
+function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
+function secLastSeen() { try { return JSON.parse(localStorage.getItem('ovo_last_login') || 'null'); } catch (e) { return null; } }
+function secMarkSeen(log) { try { if (log) localStorage.setItem('ovo_last_login', JSON.stringify({ ip: log.ip || '', device: log.device || '', time: log.time || '' })); } catch (e) {} }
+function secNewLogin() {
+  const logs = (SEC.logs || []).slice();
+  if (!logs.length) return null;
+  const last = secLastSeen();
+  const top = logs[0];
+  if (!last) return top;
+  return (String(top.ip) !== String(last.ip) || String(top.device) !== String(last.device)) ? top : null;
+}
+const secDev = l => (!l || !l.device || l.device === '未知设备') ? '网页版浏览器' : l.device;
+function secRow(icon, label, sub, onclick, val) {
+  return `<div class="sec-row" onclick="${onclick}">
+    <span class="sec-ico">${icon}</span>
+    <div class="sec-main"><b>${label}</b>${sub ? `<small>${sub}</small>` : ''}</div>
+    ${val ? `<span class="sec-val">${val}</span>` : ''}<span class="arrow">›</span></div>`;
+}
+async function renderSecurityView() {
+  const stage = $('#stage'); if (!stage) return;
+  const me = API.getMe() || {};
+  stage.innerHTML = `<div class="content-pane"><div class="content-head">
+      <button class="icon-btn" onclick="go('settings')">${ICON.back}</button><h2>安全中心</h2></div>
+    <div class="content-scroll"><div class="detail-wrap sec-wrap">
+      <div class="sec-hero">
+        <div class="sec-shield">🛡️</div>
+        <div class="sec-hero-txt"><h3>账号安全</h3>
+          <p id="secHeroTip">正在检查登录记录…</p></div>
+        <span class="sec-badge" id="secBadge">检测中</span>
+      </div>
+      <div class="sec-group">
+        <div class="sec-group-t">账号与身份</div>
+        ${secRow('🔑', '修改密码', '修改成功后当前账号会自动退出登录', "modalChangePwd()")}
+        ${secRow('✉️', '绑定邮箱', '用于找回账号、重置密码', 'secEmailModal()', '<span id="secEmailVal">…</span>')}
+        ${secRow('🕘', '登录记录', '查看最近登录的时间、IP 与设备', 'secLogsModal()')}
+        ${secRow('🔔', '登录提醒', '新设备登录时在应用内提醒', 'secToggleNotice()', '<span id="secNoticeVal">…</span>')}
+        ${secRow('🚪', '退出所有设备', '让其他设备上的登录状态立即失效', "secLogoutAll()")}
+        ${secRow('🔁', '切换账号', '退出当前账号后用另一个账号登录', "secSwitchAccount()")}
+      </div>
+      <div class="sec-group">
+        <div class="sec-group-t">应用锁</div>
+        ${secRow('🔒', '应用锁', '用 4-6 位数字密码锁住网页版', 'secToggleLock()', '<span id="secLockVal">…</span>')}
+        ${secRow('⏱️', '自动锁定', '离开页面超过 5 分钟后自动重新上锁', "secToggleAutoLock()", '<span id="secAutoVal">…</span>')}
+      </div>
+      <div class="sec-group">
+        <div class="sec-group-t">数据与隐私</div>
+        ${secRow('🧹', '清理缓存', '只清图片、链接预览等临时文件，聊天文字不丢', 'secClearCache()')}
+        ${secRow('🗑️', '清除本机聊天记录', '清除后本机看不到历史消息，服务器不受影响', 'secClearChats()')}
+        ${secRow('📄', '隐私政策', '我们收集什么、如何使用与保护', "secPolicy('privacy')")}
+        ${secRow('📃', '用户守则', '社区规范与违规处理', "secPolicy('terms')")}
+        ${secRow('⚠️', '注销账号', '注销后个人信息将被删除或匿名化', "secDeleteAccount()")}
+      </div>
+      <div class="sec-group">
+        <div class="sec-group-t">网络与诊断</div>
+        ${secRow('🩺', '网络诊断', '检查服务器可达性与接口延迟', 'secDiagnose()')}
+        ${secRow('📋', '复制诊断日志', '日志留在本机，复制后可发给站长定位', 'secCopyLogs()')}
+      </div>
+      <p class="sec-foot">登录记录来自官方服务器；经网页代理访问时 IP 会显示为服务器地址，重点看登录时间与设备。<br>当前版本 ${BUILD} · 登录状态与账号数据由官方服务器校验</p>
+    </div></div></div>`;
+  // 邮箱
+  API.emailMy().then(r => {
+    const v = $('#secEmailVal');
+    if (v) v.textContent = (r.code === 200 && r.data && r.data.email) ? r.data.email : '未绑定';
+  }).catch(() => { const v = $('#secEmailVal'); if (v) v.textContent = '读取失败'; });
+  // 开关状态
+  const lv = $('#secLockVal'); if (lv) lv.textContent = lockOn() ? '已开启' : '未开启';
+  const av = $('#secAutoVal'); if (av) av.textContent = localStorage.getItem('ovo_autolock') === '0' ? '已关闭' : '开启';
+  const nv = $('#secNoticeVal'); if (nv) nv.textContent = localStorage.getItem('ovo_login_notice') === '0' ? '已关闭' : '开启';
+  // 登录记录 → 异常提示
+  const r = await API.loginLogs();
+  if (r.code === 200) {
+    SEC.logs = (r.data && r.data.logs) || [];
+    SEC.at = Date.now();
+    const nl = secNewLogin();
+    const tip = $('#secHeroTip'), badge = $('#secBadge');
+    if (nl && localStorage.getItem('ovo_login_notice') !== '0') {
+      if (tip) tip.textContent = `检测到新设备登录：${nl.time || ''} · ${secDev(nl)} · ${nl.ip || ''}`;
+      if (badge) { badge.textContent = '新登录'; badge.className = 'sec-badge warn'; }
+      secMarkSeen(nl);
+      toast('检测到新设备登录，请确认是你本人');
+    } else {
+      if (tip) tip.textContent = SEC.logs[0] ? `最近登录：${SEC.logs[0].time || ''} · ${secDev(SEC.logs[0])}` : '暂无登录记录';
+      if (badge) { badge.textContent = '正常'; badge.className = 'sec-badge ok'; }
+    }
+  } else {
+    const tip = $('#secHeroTip'); if (tip) tip.textContent = '登录记录读取失败：' + (r.msg || '请稍后重试');
+    const badge = $('#secBadge'); if (badge) { badge.textContent = '未知'; badge.className = 'sec-badge'; }
+  }
+}
+function secEmailModal() {
+  modal('绑定邮箱', `<div class="field"><label>当前邮箱</label><input id="emCur" value="读取中…" disabled></div>
+    <div class="field"><label>新邮箱</label><input id="emNew" placeholder="用于找回账号、重置密码" inputmode="email"></div>
+    <div class="field"><label>验证码</label><div class="row" style="gap:8px"><input id="emCode" placeholder="邮箱收到的验证码" style="flex:1"><button class="btn btn-sm" id="emSend" style="white-space:nowrap">获取验证码</button></div></div>
+    <p class="tiny muted2" id="emTip">换绑会覆盖旧邮箱；未绑定可直接绑定。</p>`,
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="emOk">保存</button>`);
+  API.emailMy().then(r => { const c = $('#emCur'); if (c) c.value = (r.code === 200 && r.data && r.data.email) ? r.data.email : '未绑定'; });
+  $('#emSend').onclick = async () => {
+    const em = ($('#emNew').value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) return toast('先填正确的邮箱');
+    const b = $('#emSend'); b.disabled = true; b.textContent = '发送中…';
+    const r = await API.emailCode(em, 'bind');
+    b.disabled = false; b.textContent = '获取验证码';
+    toast(r.msg || (r.code === 200 ? '验证码已发送' : '发送失败'));
+  };
+  $('#emOk').onclick = async () => {
+    const em = ($('#emNew').value || '').trim(), code = ($('#emCode').value || '').trim();
+    if (!em || !code) return toast('邮箱和验证码要填完整');
+    const r = await API.emailBind(em, code);
+    toast(r.msg || (r.code === 200 ? '邮箱已绑定' : '绑定失败'));
+    if (r.code === 200) { closeModal(); renderSecurityView(); }
+  };
+}
+async function secLogsModal() {
+  modal('登录记录', '<div class="spin" style="margin:24px auto"></div>');
+  const r = await API.loginLogs();
+  if (r.code !== 200) { modal('登录记录', `<p class="muted">加载失败：${esc(r.msg || '请稍后重试')}</p>`); return; }
+  const logs = (r.data && r.data.logs) || [];
+  SEC.logs = logs;
+  if (!logs.length) { modal('登录记录', '<p class="muted" style="text-align:center;padding:18px 0">暂无登录记录</p>'); return; }
+  const last = secLastSeen();
+  modal('登录记录', `<p class="tiny muted2 mb8">共 ${logs.length} 条，最近 20 条。发现陌生设备请立即修改密码。</p>` +
+    logs.slice(0, 20).map((l, i) => `<div class="log-row">
+      <div class="log-dot ${i === 0 ? 'now' : ''}"></div>
+      <div class="log-main"><b>${esc(secDev(l))}${i === 0 ? '<span class="log-now">本次</span>' : ''}</b>
+        <small>${esc(l.time || '')} · IP ${esc(l.ip || '未知')}</small>
+        <small class="log-ua">${esc(String(l.ua || '').slice(0, 70) || '无客户端信息')}</small></div>
+    </div>`).join('') +
+    (last ? `<p class="tiny muted2 mt8">上次记录：${esc(last.time || '')} · ${esc(secDev(last))}</p>` : ''));
+  secMarkSeen(logs[0]);
+}
+function secToggleNotice() {
+  const off = localStorage.getItem('ovo_login_notice') === '0';
+  localStorage.setItem('ovo_login_notice', off ? '1' : '0');
+  toast(off ? '已开启登录提醒' : '已关闭登录提醒');
+  renderSecurityView();
+}
+function secSwitchAccount() {
+  confirmBox('切换账号？当前登录状态会退出，需要重新输入账号密码。', () => {
+    API.setAuth('', null);
+    try { sessionStorage.removeItem('ovo_unlocked'); } catch (e) {}
+    location.hash = '#login'; location.reload();
+  });
+}
+function secLogoutAll() {
+  confirmBox('退出所有设备？其他设备上的登录状态会立即失效，当前设备也需要重新登录。', async () => {
+    await API.logout();
+    API.setAuth('', null);
+    try { sessionStorage.removeItem('ovo_unlocked'); } catch (e) {}
+    toast('已退出所有设备');
+    setTimeout(() => { location.hash = '#login'; location.reload(); }, 600);
+  });
+}
+/* ---- 应用锁 ---- */
+function secToggleLock() {
+  if (lockOn()) {
+    confirmBox('关闭应用锁？关闭后进入网页版不再需要密码。', () => {
+      localStorage.removeItem('ovo_pin'); localStorage.removeItem('ovo_pin_len');
+      try { sessionStorage.removeItem('ovo_unlocked'); } catch (e) {}
+      toast('已关闭应用锁');
+      renderSecurityView();
+    });
+  } else secSetPinModal();
+}
+function secSetPinModal() {
+  modal('设置应用锁', `<p class="tiny muted2 mb8">设置 4-6 位数字密码。密码只保存在本机，不会上传服务器；忘记后可用账号密码重新登录清除。</p>
+    <div class="field"><label>数字密码</label><input id="pin1" type="password" inputmode="numeric" maxlength="6" placeholder="4-6 位数字"></div>
+    <div class="field"><label>再输一次</label><input id="pin2" type="password" inputmode="numeric" maxlength="6" placeholder="确认密码"></div>`,
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="pinOk">开启</button>`);
+  $('#pinOk').onclick = () => {
+    const a = ($('#pin1').value || '').trim(), b = ($('#pin2').value || '').trim();
+    if (!/^\d{4,6}$/.test(a)) return toast('请输入 4-6 位数字');
+    if (a !== b) return toast('两次输入不一致');
+    localStorage.setItem('ovo_pin', secPin(a));
+    localStorage.setItem('ovo_pin_len', String(a.length));
+    try { sessionStorage.setItem('ovo_unlocked', '1'); } catch (e) {}
+    closeModal(); toast('已开启，下次进入需要解锁'); renderSecurityView();
+  };
+}
+function secToggleAutoLock() {
+  const off = localStorage.getItem('ovo_autolock') === '0';
+  localStorage.setItem('ovo_autolock', off ? '1' : '0');
+  toast(off ? '已开启自动锁定' : '已关闭自动锁定');
+  renderSecurityView();
+}
+function showLockScreen(msg) {
+  if (!lockOn()) return;
+  if ($('#lockWrap')) return;
+  const w = document.createElement('div');
+  w.id = 'lockWrap'; w.className = 'lock-wrap';
+  w.innerHTML = `<div class="lock-card">
+      <div class="lock-logo"><img src="/ovo-icon.png" alt="OVO"></div>
+      <h2>解锁 OVO</h2>
+      <p class="lock-tip" id="lockTip">${esc(msg || '输入应用锁密码继续')}</p>
+      <div class="lock-dots" id="lockDots"></div>
+      <div class="lock-pad">
+        ${[1,2,3,4,5,6,7,8,9].map(n => `<button class="lock-key" data-k="${n}">${n}</button>`).join('')}
+        <button class="lock-key ghost" data-k="forget">忘记</button>
+        <button class="lock-key" data-k="0">0</button>
+        <button class="lock-key ghost" data-k="del">⌫</button>
+      </div>
+      <button class="btn btn-primary lock-ok" id="lockOk" disabled>解锁</button>
+    </div>`;
+  document.body.appendChild(w);
+  let buf = '';
+  const need = Math.min(6, Math.max(4, Number(localStorage.getItem('ovo_pin_len') || 6) || 6));
+  const dots = $('#lockDots'), ok = $('#lockOk');
+  const paint = () => {
+    dots.innerHTML = Array.from({ length: need }, (_, i) => `<i class="${i < buf.length ? 'on' : ''}"></i>`).join('');
+    ok.disabled = buf.length !== need;
+  };
+  paint();
+  w.querySelectorAll('.lock-key').forEach(b => b.onclick = () => {
+    const k = b.dataset.k;
+    if (k === 'del') buf = buf.slice(0, -1);
+    else if (k === 'forget') {
+      confirmBox('忘记应用锁密码？需要用账号密码重新登录，应用锁会被清除。', () => {
+        localStorage.removeItem('ovo_pin'); localStorage.removeItem('ovo_pin_len');
+        API.setAuth('', null);
+        location.hash = '#login'; location.reload();
+      });
+      return;
+    } else if (buf.length < need) buf += k;
+    paint();
+    if (buf.length === need) tryUnlock();
+  });
+  const tryUnlock = () => {
+    if (buf.length !== need) return;
+    if (secPin(buf) === localStorage.getItem('ovo_pin')) {
+      try { sessionStorage.setItem('ovo_unlocked', '1'); } catch (e) {}
+      w.classList.add('out');
+      setTimeout(() => { w.remove(); boot(); }, 220);
+    } else {
+      const tip = $('#lockTip');
+      if (tip) tip.textContent = '密码不正确，请重试';
+      buf = ''; paint();
+      w.classList.add('shake');
+      setTimeout(() => w.classList.remove('shake'), 320);
+    }
+  };
+  ok.onclick = tryUnlock;
+}
+/* ---- 数据与隐私 ---- */
+async function secClearCache() {
+  let n = 0;
+  try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); n += ks.length; } } catch (e) {}
+  try { localStorage.removeItem('ovo_lc'); n++; } catch (e) {}
+  LC.cache = {}; MEM.friendsAt = 0; MEM.groupsAt = 0; MEM.ginfo = {}; MEM.ginfoAt = {};
+  toast('缓存已清理' + (n ? '' : '（已经是空的）'));
+}
+function secClearChats() {
+  confirmBox('清除本机聊天记录？清除后本机看不到历史消息，再进会话会从服务器重新拉一份，服务器不受影响。', () => {
+    try { localStorage.removeItem('ovo_lc'); } catch (e) {}
+    MEM.friendsAt = 0; MEM.groupsAt = 0; MEM.ginfo = {}; MEM.ginfoAt = {};
+    toast('聊天记录已清除，重新进入会话会重新加载');
+    if (S.view === 'chat') loadConversations();
+  });
+}
+function secPolicy(kind) {
+  const privacy = `<h3>我们收集的信息</h3>
+    <p>账号注册登录所需的账号名、密码（加密存储，我们无法查看明文）、昵称、头像与个性签名；你主动发布的内容、上传的图片/视频/语音/文件；设备型号、操作系统版本、访问时间与错误日志。</p>
+    <h3>收集与使用目的</h3>
+    <p>1. 提供账号登录、内容发布、评论互动、消息通知等核心功能；<br>2. 保障服务安全：识别异常登录、拦截攻击与垃圾信息、防范欺诈；<br>3. 改进产品体验：统计功能使用情况与崩溃信息，该统计不用于识别你的个人身份。</p>
+    <h3>我们如何保护你的数据</h3>
+    <p>传输加密、密码加密存储、访问控制、日志审计；登录凭证与偏好设置仅保存在你的设备本地；我们不会出售你的个人信息，也不会将其用于本政策未载明的其他目的。</p>
+    <h3>你的权利</h3>
+    <p>你可以查阅、复制、更正、删除自己发布的内容，可以在「我的」修改昵称与签名，可以通过应用内反馈渠道申请注销账号；注销后我们将删除或匿名化你的个人信息，法律法规另有规定的除外。</p>
+    <h3>未成年人保护</h3>
+    <p>未满十八周岁的用户应在监护人陪同并同意下使用本应用；我们不会主动收集不满十四周岁儿童的个人信息。</p>
+    <h3>联系我们</h3>
+    <p>如对本政策有任何疑问、意见或投诉，可通过应用内反馈渠道联系我们，我们将在十五个工作日内答复。</p>`;
+  const terms = `<h3>一、账号与身份</h3>
+    <p>你应使用真实、合法的信息注册账号，不得冒用他人身份、不得批量注册或买卖账号；账号及密码由你自行保管，发现账号被盗用应立即修改密码并通过应用内反馈渠道告知我们。</p>
+    <h3>二、内容规范</h3>
+    <p>禁止发布：危害国家安全、泄露国家秘密、颠覆国家政权、破坏国家统一与民族团结的内容；宣扬邪教和封建迷信、散布谣言、扰乱社会秩序的内容；淫秽色情、暴力、恐怖或教唆犯罪的内容；侮辱诽谤他人、侵害他人合法权益、恶意曝光他人隐私、诈骗与垃圾广告、木马病毒及任何形式的引流欺诈内容；民族歧视、地域歧视、性别歧视及任何形式的仇恨言论；诱导自残或其他侵害未成年人权益的内容。</p>
+    <h3>三、社区行为</h3>
+    <p>理性表达，禁止人身攻击与骚扰；禁止利用技术手段刷量、刷关注、刷评论，或使用自动化脚本干扰服务正常运行；转载他人作品须获得授权并注明来源。</p>
+    <h3>四、违规处理</h3>
+    <p>对违反本守则的内容，我们有权采取删除内容、限制功能、禁言、暂停或终止账号等措施；涉嫌违法犯罪的，我们将依法保存记录并向有关主管部门报告。</p>
+    <h3>五、其他</h3>
+    <p>本守则依据《中华人民共和国网络安全法》《数据安全法》《个人信息保护法》《未成年人保护法》《民法典》《互联网信息服务管理办法》《网络信息内容生态治理规定》等法律法规制定，执行与解释适用中华人民共和国法律。</p>`;
+  modal(kind === 'privacy' ? '隐私政策' : '用户守则',
+    `<div class="policy-box">${kind === 'privacy' ? privacy : terms}</div>`);
+}
+function secDeleteAccount() {
+  modal('注销账号', `<div class="policy-box">
+    <p><b>注销后会发生什么</b></p>
+    <p>账号、个人资料、动态、评论与好友关系将被删除或匿名化，且无法恢复；你发布的公开内容可能以匿名形式保留以维持社区完整性。</p>
+    <p><b>注销前请确认</b></p>
+    <p>1. 账号内没有未完成的交易或纠纷；<br>2. 你已自行保存需要保留的内容；<br>3. 注销后同一账号 ID 可能无法再次注册。</p>
+    <p><b>如何申请</b></p>
+    <p>出于安全考虑，网页版不提供一键注销。请通过应用内「反馈」渠道提交注销申请，并注明账号 ID；我们将在十五个工作日内核实并处理。</p>
+  </div>`, `<button class="btn" onclick="closeModal()">知道了</button><button class="btn btn-primary" onclick="secCopyUid()">复制我的账号 ID</button>`);
+}
+function secCopyUid() {
+  const me = API.getMe() || {};
+  copyText(String(me.uid || '')).then(ok => toast(ok ? '账号 ID 已复制：' + me.uid : '复制失败，请手动记录：' + me.uid));
+}
+async function secDiagnose() {
+  modal('网络诊断', `<div id="diagBox"><div class="spin" style="margin:20px auto"></div><p class="tiny muted2" style="text-align:center">正在检测服务器…</p></div>`);
+  const lines = [];
+  const t0 = Date.now();
+  let okCount = 0, ms = [];
+  for (let i = 0; i < 3; i++) {
+    const s = Date.now();
+    const r = await API.ping();
+    const d = Date.now() - s;
+    if (r.code === 200) { okCount++; ms.push(d); }
+    lines.push(`第 ${i + 1} 次：${r.code === 200 ? '可达' : '失败'} · ${d} ms`);
+  }
+  const avg = ms.length ? Math.round(ms.reduce((a, b) => a + b, 0) / ms.length) : 0;
+  const box = $('#diagBox'); if (!box) return;
+  box.innerHTML = `<div class="diag-head ${okCount ? 'ok' : 'bad'}">${okCount ? '服务器可达' : '服务器不可达'}</div>
+    <div class="diag-grid">
+      <div><b>${avg || '-'}</b><small>平均延迟 (ms)</small></div>
+      <div><b>${okCount}/3</b><small>连通次数</small></div>
+      <div><b>${Date.now() - t0}</b><small>总耗时 (ms)</small></div>
+    </div>
+    <pre class="diag-pre">${esc(lines.join('\n'))}\n版本：${esc(BUILD)}\n网络：${esc((navigator.connection && navigator.connection.effectiveType) || '未知')}\n在线：${navigator.onLine ? '是' : '否'}</pre>
+    <p class="tiny muted2">若服务器不可达，请检查网络或稍后重试；接口延迟长期偏高可切换网络再试。</p>`;
+}
+function secCopyLogs() {
+  const me = API.getMe() || {};
+  const nl = (SEC.logs && SEC.logs[0]) || secLastSeen() || {};
+  const txt = [
+    'OVO Web 诊断日志',
+    '版本：' + BUILD,
+    '时间：' + new Date().toLocaleString('zh-CN'),
+    '账号：' + (me.uid || '') + ' / ' + (me.nickname || ''),
+    'UA：' + navigator.userAgent,
+    '语言：' + navigator.language,
+    '在线：' + (navigator.onLine ? 'yes' : 'no'),
+    '屏幕：' + innerWidth + 'x' + innerHeight + ' dpr=' + (window.devicePixelRatio || 1),
+    '最近登录：' + [nl.time, nl.device, nl.ip].filter(Boolean).join(' · '),
+    '应用锁：' + (lockOn() ? 'on' : 'off'),
+  ].join('\n');
+  copyText(txt).then(ok => toast(ok ? '日志已复制' : '复制失败，请长按选择'));
+}
+
+/* 自动锁定：离开超过 5 分钟回来要重新解锁 */
+let __lockHiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { __lockHiddenAt = Date.now(); return; }
+  const on = lockOn() && localStorage.getItem('ovo_autolock') !== '0';
+  if (on && __lockHiddenAt && Date.now() - __lockHiddenAt > 5 * 60 * 1000) {
+    try { sessionStorage.removeItem('ovo_unlocked'); } catch (e) {}
+    showLockScreen('离开较久，已自动上锁');
+  }
+});
+/* 启动时做一次登录异常检测（每次启动只提醒一次） */
+function secBootCheck() {
+  if (!API.token || localStorage.getItem('ovo_login_notice') === '0') return;
+  if (sessionStorage.getItem('ovo_login_checked')) return;
+  sessionStorage.setItem('ovo_login_checked', '1');
+  API.loginLogs().then(r => {
+    if (r.code !== 200) return;
+    SEC.logs = (r.data && r.data.logs) || [];
+    const nl = secNewLogin();
+    if (nl) { toast('检测到新设备登录：' + (nl.time || '') + ' · ' + secDev(nl)); secMarkSeen(nl); }
+    else if (SEC.logs[0]) secMarkSeen(SEC.logs[0]);
+  }).catch(() => {});
+}

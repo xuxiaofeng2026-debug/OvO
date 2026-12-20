@@ -112,7 +112,7 @@ const API = (() => {
         return { code: 502, msg: out.msg || '服务器繁忙，请等待 2 分钟', data: {} };
       }
       if (out.code === 200) markOk();
-      if (out.code === 401) { setAuth('', null); if (typeof onUnauthorized === 'function') onUnauthorized(); }
+      if (out.code === 401) { try { localStorage.setItem('ovo_kick_at', String(Date.now())); } catch (e) {} setAuth('', null); if (typeof onUnauthorized === 'function') onUnauthorized(); }
       return out;
     } catch (e) {
       if (tid) clearTimeout(tid);
@@ -191,6 +191,7 @@ const API = (() => {
     emailCode: (email, scene) => post('/email_code', { email, scene: scene || 'register' }),
     emailBind: (email, code) => post('/email_bind', { email, code }),
     emailMy: () => get('/email_my'),
+    loginLogs: () => get('/login_logs'),
     settings: () => get('/settings'),
     saveSettings: (data) => post('/settings', data || {}),
     unread: () => post('/unread', {}),
