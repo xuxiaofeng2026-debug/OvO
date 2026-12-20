@@ -552,15 +552,22 @@ function showWinDownload() {
     </div>
     <div class="win-opt">
       <div class="wo-top"><b>便携版</b><span class="wo-badge">免安装</span></div>
-      <p>内存占用小，解压即可使用，打开快捷、随拷随用，不写注册表。</p>
-      <a class="btn btn-primary btn-block" href="${base}-portable.exe" download="OVO聊天-便携版-${esc(v)}.exe" onclick="winDownloadStart()">下载便携版 .exe</a>
+      <p>解压即用，随拷随用，不写注册表，适合放 U 盘。</p>
+      <a class="btn btn-primary btn-block" href="${base}-portable.zip" download="OVO聊天-便携版-${esc(v)}.zip" onclick="winDownloadStart()">下载便携版压缩包（.zip）</a>
+      <div class="wo-sub">解压后双击「一键解除锁定并启动.bat」<span>·</span><a href="${base}-portable.exe" download="OVO聊天-便携版-${esc(v)}.exe">直接下载 .exe</a></div>
     </div>
     <div class="win-opt">
       <div class="wo-top"><b>安装版</b><span class="wo-badge brand">推荐</span></div>
-      <p>功能更多、更好用，安装后常驻系统；内存占用偏大，每次进入网站也会推荐你安装。</p>
-      <a class="btn btn-primary btn-block" href="${base}-setup.exe" download="OVO聊天-${esc(v)}-x64.exe" onclick="winDownloadStart()">下载安装版 .exe</a>
+      <p>安装后常驻系统，自动创建桌面与开始菜单快捷方式，长期使用更省心。</p>
+      <a class="btn btn-primary btn-block" href="${base}-setup.zip" download="OVO聊天-安装版-${esc(v)}.zip" onclick="winDownloadStart()">下载安装版压缩包（.zip）</a>
+      <div class="wo-sub">解压后双击安装程序<span>·</span><a href="${base}-setup.exe" download="OVO聊天-${esc(v)}-x64.exe">直接下载 .exe</a></div>
     </div>
-    <div class="win-note">安装包直接由本站提供，点击即开始下载，不会跳转到第三方网站。</div>
+    <div class="win-faq">
+      <b>下载被拦截 / 提示「通常不会下载」？</b>
+      <div>1. 在下载列表里点「…」→「保留」；<br>2. 解压压缩包，双击「一键解除锁定并启动.bat」；<br>3. 若出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。</div>
+      <div class="faq-note">原因：程序未购买商业代码签名证书，SmartScreen 对新发布的 exe 会先拦截提示，并非文件异常。</div>
+    </div>
+    <div class="win-note">压缩包与安装包均由本站直接提供，点击即开始下载，不跳转第三方网站。</div>
     <button class="ub-link win-later" onclick="hideWinDownload()">稍后再说</button>`;
   el.classList.add('on');
   document.documentElement.classList.add('srv-lock');

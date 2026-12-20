@@ -1055,3 +1055,14 @@ html[data-theme="light"] .ac-ver { color: #3f6fd8; }
 .win-note { max-width: 460px; margin: 0 auto; font-size: 11.5px; line-height: 1.6; color: var(--muted2, #676c75); text-align: center; }
 .win-later { display: block; margin: 4px auto 0; }
 html[data-theme="light"] .wo-badge { color: #1f9d63; }
+
+.wo-sub { max-width: 460px; margin: 8px auto 0; font-size: 11.5px; line-height: 1.7; color: var(--muted2, #676c75); text-align: center; }
+.wo-sub span { margin: 0 6px; opacity: .5; }
+.wo-sub a { color: var(--brand, #4a9eff); text-decoration: none; border-bottom: 1px dashed rgba(74,158,255,.45); }
+.win-faq { max-width: 460px; margin: 14px auto 0; padding: 12px 14px; border-radius: 12px;
+  background: rgba(255,183,77,.08); border: 1px solid rgba(255,183,77,.22); text-align: left; }
+.win-faq b { display: block; font-size: 12.5px; color: #e0a33e; margin-bottom: 6px; }
+.win-faq div { font-size: 11.5px; line-height: 1.85; color: var(--muted, #8b95a5); }
+.win-faq .faq-note { margin-top: 6px; font-size: 11px; color: var(--muted2, #676c75); opacity: .9; }
+html[data-theme="light"] .win-faq { background: rgba(255,167,38,.09); border-color: rgba(230,140,20,.25); }
+html[data-theme="light"] .win-faq b { color: #b4711a; }
