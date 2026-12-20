@@ -414,18 +414,130 @@ function hideUnbanScreen() {
   const el = document.getElementById('unbanScreen'); if (el) el.classList.remove('on');
   document.documentElement.classList.remove('srv-lock');
 }
+/* 进限制页之前先核实：profile 有封禁/限制标记，或最近 30 分钟真的被限制过 */
+function markRestricted(reason) {
+  try {
+    localStorage.setItem('ovo_restricted_at', String(Date.now()));
+    if (reason) localStorage.setItem('ovo_restricted_reason', String(reason).slice(0, 300));
+  } catch (e) {}
+}
+async function checkRestriction() {
+  try {
+    const r = await API.profile();
+    const u = (r.data && (r.data.user || r.data)) || {};
+    if (u.banned === 1 || u.banned === true) return { restricted: true, reason: '账号已被封禁，请联系站长' };
+    for (const k of ['limited', 'muted', 'restricted', 'is_limited', 'security_low']) {
+      if (u[k] === 1 || u[k] === true) return { restricted: true, reason: '账号功能受限' };
+    }
+  } catch (e) {}
+  const at = Number(localStorage.getItem('ovo_restricted_at') || 0);
+  if (at && Date.now() - at < 30 * 60 * 1000) return { restricted: true, reason: localStorage.getItem('ovo_restricted_reason') || '' };
+  return { restricted: false };
+}
+async function openUnbanFlow(reason) {
+  const st = await checkRestriction();
+  if (!st.restricted) { showSafeScreen(); return; }
+  showUnbanScreen(reason || st.reason || '');
+}
+function showSafeScreen() {
+  let el = document.getElementById('safeScreen');
+  if (!el) { el = document.createElement('div'); el.id = 'safeScreen'; el.className = 'unban-screen'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="ub-card">
+      <div class="ub-ic safe">🛡</div>
+      <h2>你的账号安全</h2>
+      <p class="ub-sub">当前账号没有被限制发帖或发消息。<br>账号状态正常，可以放心使用。</p>
+      <button class="btn btn-primary btn-block ub-go" onclick="hideSafeScreen()">知道了</button>
+      <div class="ub-foot"><button class="ub-link" onclick="hideSafeScreen();go('security')">打开安全中心</button></div>
+    </div>`;
+  el.classList.add('on');
+  document.documentElement.classList.add('srv-lock');
+}
+function hideSafeScreen() {
+  const el = document.getElementById('safeScreen'); if (el) el.classList.remove('on');
+  document.documentElement.classList.remove('srv-lock');
+}
 window.__ovoRestricted = (msg) => {
+  markRestricted(msg);
   try { if (sessionStorage.getItem('ovo_unban_shown') === '1') return; sessionStorage.setItem('ovo_unban_shown', '1'); } catch (e) {}
-  showUnbanScreen(msg);
+  openUnbanFlow(msg);
 };
 // 历史消息 / 公告里出现限制说明，也自动弹一次
 function scanRestricted(text) {
   const t = String(text || '');
   if (!UB_RE.test(t)) return;
   if (!t.includes('unban') && !/安全等级(过低|不足|不够)|限制发帖|限制发消息/.test(t)) return;
+  markRestricted(t);
   try { if (sessionStorage.getItem('ovo_unban_shown') === '1') return; sessionStorage.setItem('ovo_unban_shown', '1'); } catch (e) {}
-  showUnbanScreen(t.slice(0, 300));
+  openUnbanFlow(t.slice(0, 300));
 }
+
+
+/* ============ 进站检测设备：建议安装应用版 ============ */
+function devicePlatform() {
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) return 'android';
+  if (/iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1)) return 'ios';
+  return 'desktop';
+}
+function verNum(v) { return String(v || '').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0); }
+function verCmp(a, b) {
+  const A = verNum(a), B = verNum(b);
+  for (let i = 0; i < Math.max(A.length, B.length); i++) { const x = A[i] || 0, y = B[i] || 0; if (x !== y) return x > y ? 1 : -1; }
+  return 0;
+}
+async function checkAppCard(force) {
+  const p = devicePlatform();
+  let info = null;
+  if (p !== 'desktop') {
+    try {
+      const r = await fetch('/api/ghrel?p=' + p, { cache: 'no-store' });
+      const j = await r.json();
+      if (j && j.ok) info = j;
+    } catch (e) {}
+  }
+  const key = 'ovo_appshown_' + p;
+  const lastVer = localStorage.getItem('ovo_appver_' + p) || '';
+  const isNew = !!(info && lastVer && verCmp(info.version, lastVer) > 0);
+  let shownThis = false;
+  try { shownThis = sessionStorage.getItem(key) === '1'; } catch (e) {}
+  if (!force && shownThis && !isNew) return;
+  showAppCard(p, info, isNew);
+  try { sessionStorage.setItem(key, '1'); } catch (e) {}
+  if (info && info.version) localStorage.setItem('ovo_appver_' + p, info.version);
+}
+function showAppCard(p, info, isNew) {
+  let el = document.getElementById('appCard');
+  if (!el) { el = document.createElement('div'); el.id = 'appCard'; el.className = 'app-card'; document.body.appendChild(el); }
+  const ver = info ? (info.version || info.tag || '') : '';
+  const verLine = ver ? `最新版本 v${esc(ver)}` : '版本读取中…';
+  let body;
+  if (p === 'desktop') {
+    body = `<div class="ac-ic">💻</div>
+      <div class="ac-main">
+        <b>暂无电脑版安装</b>
+        <p>电脑版还在开发中，暂时只有网页版。用手机打开本网站可以下载安卓 / iOS 应用版。</p>
+      </div>
+      <button class="ac-x" onclick="hideAppCard()" aria-label="关闭">×</button>
+      <div class="ac-btns"><button class="btn btn-primary" onclick="hideAppCard()">知道了</button></div>`;
+  } else {
+    const isIos = p === 'ios';
+    body = `<div class="ac-ic">${isIos ? '📱' : '🤖'}</div>
+      <div class="ac-main">
+        <b>建议使用${isIos ? ' iOS ' : '安卓'}应用版</b>
+        <p>${isIos ? '消息推送更及时，功能与网页版同步。' : '消息更及时，聊天、视频、论坛都在一个 App 里。'}</p>
+        <div class="ac-ver">${verLine}${isNew ? '<span class="ac-new">发现新版本</span>' : ''}</div>
+        ${isIos ? '<div class="ac-tip">IPA 需用 AltStore / 自签工具安装</div>' : ''}
+      </div>
+      <button class="ac-x" onclick="hideAppCard()" aria-label="关闭">×</button>
+      <div class="ac-btns">
+        <a class="btn btn-primary" href="/api/appdl?p=${p}" download>${isIos ? '下载 IPA' : '下载安装包'}</a>
+        <button class="btn" onclick="hideAppCard()">继续用网页版</button>
+      </div>`;
+  }
+  el.innerHTML = body;
+  el.classList.add('on');
+}
+function hideAppCard() { const el = document.getElementById('appCard'); if (el) el.classList.remove('on'); }
 
 window.__ovoBusy = (m, i) => busyCardShow(m, i);
 window.__ovoOk = () => busyCardHide();
@@ -1944,7 +2056,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z18';
+const BUILD = '20261221Z19';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2062,7 +2174,7 @@ async function renderSettingsView() {
       </div>
       <div class="setting-group mt16">
         <div class="setting-row sec-entry" onclick="go('security')"><span class="label"><i class="sec-entry-ic">🛡️</i>安全中心</span><span class="val" id="secEntryVal">账号与隐私</span><span class="arrow">›</span></div>
-        <div class="setting-row" onclick="toggleTheme()"><span class="label">深色 / 浅色模式</span><span class="val" id="themeVal">${document.documentElement.dataset.theme === 'light' ? '浅色' : '深色'}</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="toggleTheme()"><span class="label">外观（系统 / 深色 / 浅色）</span><span class="val" id="themeVal">${themePref() === 'system' ? ('跟随系统 · ' + (sysTheme() === 'light' ? '浅色' : '深色')) : (themePref() === 'light' ? '浅色' : '深色')}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="toggleFullscreen()"><span class="label">全屏显示</span><span class="val" id="fsVal">${fsLabel()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalChangePwd()"><span class="label">修改密码</span><span class="arrow">›</span></div>
@@ -2117,7 +2229,14 @@ function modalEditProfile() {
   $('#epOk').onclick = async () => { const r = await API.updateProfile({ nickname: $('#epNick').value, signature: $('#epSig').value }); if (r.code === 200) { API.setAuth(API.token, { ...me, ...r.data }); toast(r.msg); closeModal(); renderSettingsView(); } else toast(r.msg); };
 }
 function modalChangePwd() { modal('修改密码', `<div class="field"><label>原密码</label><input id="cpOld" type="password"></div><div class="field"><label>新密码（至少 6 位）</label><input id="cpNew" type="password"></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="cpOk">修改</button>`); $('#cpOk').onclick = async () => { const r = await API.changePassword($('#cpOld').value, $('#cpNew').value); toast(r.msg); if (r.code === 200) { closeModal(); setTimeout(() => { API.setAuth('', null); location.hash = '#login'; boot(); }, 1200); } }; }
-function toggleTheme() { const cur = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; document.documentElement.dataset.theme = cur; localStorage.setItem('ovo_theme', cur); renderSettingsView(); }
+function toggleTheme() {
+  const cur = themePref();
+  const next = cur === 'system' ? 'dark' : cur === 'dark' ? 'light' : 'system';
+  if (next === 'system') localStorage.removeItem('ovo_theme'); else localStorage.setItem('ovo_theme', next);
+  applyTheme();
+  toast(next === 'system' ? ('已跟随系统外观（当前' + (sysTheme() === 'light' ? '浅色' : '深色') + '）') : ('已切换为' + (next === 'light' ? '浅色' : '深色') + '模式'));
+  renderSettingsView();
+}
 async function showAnnouncements() { const r = await API.announcement(); modal('系统公告', (r.data.list || []).map(a => `<div class="card mb8"><b>${esc(a.title)}</b><p class="muted small mt8">${esc(a.content)}</p><div class="muted small mt8">${fmtFull(a.time)}</div></div>`).join('') || '<p class="muted">暂无公告</p>'); }
 async function showContributors() {
   const r = await API.contributors();
@@ -2149,6 +2268,8 @@ let booting = false;
 async function boot() {
   // 每次进站先看官方大门状态：维护/封禁时立刻整页显示服务器原文
   checkGate(true);
+  // 设备检测：安卓 / iOS 推荐应用版并给下载，电脑提示暂无电脑版
+  setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 1800);
   if (!API.token) { renderAuth(); splashOut(); return; }
   // 应用锁：本次会话没解锁过就先停在锁屏，任何视图都不渲染
   if (lockOn() && !sessionStorage.getItem('ovo_unlocked')) { splashOut(); showLockScreen(); return; }
@@ -2183,7 +2304,19 @@ window.addEventListener('hashchange', () => {
   if (['login','register'].includes(h)) { renderAuth(); return; }
   if (['chat','friends','groups','forum','checkin','admin','settings','security'].includes(h)) go(h);
 });
-document.documentElement.dataset.theme = localStorage.getItem('ovo_theme') || 'dark';
+/* 外观：没手动选过就跟随手机/电脑的系统深浅色 */
+function sysTheme() {
+  try { return (window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark'; }
+  catch (e) { return 'dark'; }
+}
+function themePref() { const t = localStorage.getItem('ovo_theme'); return (t === 'light' || t === 'dark') ? t : 'system'; }
+function applyTheme() { document.documentElement.dataset.theme = themePref() === 'system' ? sysTheme() : themePref(); }
+applyTheme();
+try {
+  const mq = matchMedia('(prefers-color-scheme: light)');
+  const onSys = () => { if (themePref() === 'system') applyTheme(); };
+  if (mq.addEventListener) mq.addEventListener('change', onSys); else if (mq.addListener) mq.addListener(onSys);
+} catch (e) {}
 try { initConvGestures(); } catch (e) {}
 try { applySiteBg(localStorage.getItem('ovo_bg') || ''); } catch (e) {}
 try { localStorage.removeItem('ovo_fs_im'); ensureFsExit(); } catch (e) {}
@@ -2233,7 +2366,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261220Z18 安全中心 ==================== */
+/* ==================== 20261221Z19 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
@@ -2311,7 +2444,7 @@ async function renderSecurityView() {
       </div>
       <div class="sec-group">
         <div class="sec-group-t">账号限制</div>
-        ${secRow('🛡', '账号解封', '安全等级过低被限制发帖/发消息时，从这里去官方解封', 'showUnbanScreen()')}
+        ${secRow('🛡', '账号解封', '先检测受限状态，受限就去官方解封页', 'openUnbanFlow()')}
       </div>
       <div class="sec-group">
         <div class="sec-group-t">应用锁</div>

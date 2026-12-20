@@ -38,7 +38,7 @@ function once(targetUrl, method, headers, bodyBuf, useIp, timeout) {
     const u = new URL(targetUrl);
     const options = {
       hostname: useIp || u.hostname, port: 443, path: u.pathname + u.search,
-      method, headers, timeout: timeout || TIMEOUT, servername: HOST,
+      method, headers, timeout: timeout || TIMEOUT, servername: useIp ? HOST : u.hostname,
     };
     const r = https.request(options, upstreamRes => {
       const chunks = [];
@@ -46,7 +46,8 @@ function once(targetUrl, method, headers, bodyBuf, useIp, timeout) {
       upstreamRes.on('end', () => resolve({
         buf: Buffer.concat(chunks),
         ct: upstreamRes.headers['content-type'] || '',
-        status: upstreamRes.statusCode || 200
+        status: upstreamRes.statusCode || 200,
+        headers: upstreamRes.headers
       }));
     });
     r.on('error', reject);
@@ -85,6 +86,86 @@ async function guestToken() {
   return '';
 }
 
+
+
+/* ================= 应用版：GitHub Releases 实时版本 / 安装包 ================= */
+const APP_REPOS = { android: 'rswmovo/ovo-chatslo-android', ios: 'rswmovo/ovo-chatslo-ios' };
+const APP_EXT = { android: 'apk', ios: 'ipa' };
+
+async function ghLatest(repo, timeout) {
+  // 不走 GitHub API（有速率限制），直接读 releases/latest 的 302 跳转拿 tag
+  let url = 'https://github.com/' + repo + '/releases/latest';
+  for (let i = 0; i < 3; i++) {
+    const r = await once(url, 'GET', { 'User-Agent': 'OVO-Web' }, null, null, timeout || 8000);
+    if (r.status >= 300 && r.status < 400 && r.headers.location) {
+      const loc = r.headers.location;
+      const m = String(loc).match(/\/releases\/tag\/([^\/?#]+)/);
+      if (m) return { tag: decodeURIComponent(m[1]) };
+      url = loc.startsWith('http') ? loc : 'https://github.com' + loc;
+      continue;
+    }
+    // 有些网络环境会直接 200 返回页面，从 HTML 里兜底找 tag
+    const html = r.buf.toString('utf8');
+    const m = html.match(/\/releases\/tag\/([^"'\s\/]+)/);
+    if (m) return { tag: decodeURIComponent(m[1]) };
+    break;
+  }
+  return null;
+}
+
+async function handleGhRel(req, res, which) {
+  const p = String(which || 'android').toLowerCase();
+  const repo = APP_REPOS[p];
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600');
+  if (!repo) { res.statusCode = 400; return res.end(JSON.stringify({ ok: false, error: '未知平台' })); }
+  try {
+    const info = await ghLatest(repo);
+    if (!info) throw new Error('读取 Releases 失败');
+    const version = String(info.tag).replace(/^v/i, '');
+    const name = repo.split('/')[1] + '-' + version + '.' + APP_EXT[p];
+    res.end(JSON.stringify({
+      ok: true, platform: p, repo, tag: info.tag, version,
+      asset: { name, url: 'https://github.com/' + repo + '/releases/download/' + encodeURIComponent(info.tag) + '/' + encodeURIComponent(name) },
+      download: '/api/appdl?p=' + p + '&v=' + encodeURIComponent(version),
+    }));
+  } catch (e) {
+    res.statusCode = 502;
+    res.end(JSON.stringify({ ok: false, error: e.message || '读取失败' }));
+  }
+}
+
+async function fetchAsset(url, depth) {
+  const r = await once(url, 'GET', { 'User-Agent': 'OVO-Web', 'Accept': '*/*' }, null, null, 25000);
+  if (r.status >= 300 && r.status < 400 && r.headers.location && (depth || 0) < 5) {
+    const loc = r.headers.location;
+    return fetchAsset(loc.startsWith('http') ? loc : 'https://github.com' + loc, (depth || 0) + 1);
+  }
+  return r;
+}
+
+async function handleAppDl(req, res, which) {
+  const p = String(which || 'android').toLowerCase();
+  const repo = APP_REPOS[p];
+  if (!repo) { res.statusCode = 400; return res.end('未知平台'); }
+  try {
+    const info = await ghLatest(repo);
+    if (!info) throw new Error('读取版本失败');
+    const version = String(info.tag).replace(/^v/i, '');
+    const name = repo.split('/')[1] + '-' + version + '.' + APP_EXT[p];
+    const url = 'https://github.com/' + repo + '/releases/download/' + encodeURIComponent(info.tag) + '/' + encodeURIComponent(name);
+    const r = await fetchAsset(url, 0);
+    if (r.status !== 200) { res.statusCode = 502; return res.end('安装包下载失败：' + r.status); }
+    res.setHeader('Content-Type', p === 'android' ? 'application/vnd.android.package-archive' : 'application/octet-stream');
+    res.setHeader('Content-Disposition', 'attachment; filename="' + name + '"');
+    res.setHeader('Content-Length', String(r.buf.length));
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    res.end(r.buf);
+  } catch (e) {
+    res.statusCode = 502;
+    res.end('安装包下载失败：' + (e.message || 'error'));
+  }
+}
 
 /* ================= 链接预览（/api/linkmeta?url=） ================= */
 const zlib = require('zlib');
@@ -387,6 +468,10 @@ module.exports = async function handler(req, res) {
     seg = raw.replace(/^\/api\/?/, '').split('/').filter(Boolean);
   }
   const parts = Array.isArray(seg) ? seg.map(String) : String(seg).split('/').filter(Boolean);
+
+  // 应用版信息 / 安装包下载（GitHub Releases 实时读取，单段路径，避开 /api 多级 404）
+  if (parts[0] === 'ghrel') return handleGhRel(req, res, first(q.p));
+  if (parts[0] === 'appdl') return handleAppDl(req, res, first(q.p));
 
   if (parts[0] === 'linkmeta') {
     return handleLinkMeta(req, res, first(q.url) || first(q.u));
