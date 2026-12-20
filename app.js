@@ -114,6 +114,7 @@ function fsLabel() {
 function applyFsImmersive(on) {
   document.documentElement.classList.toggle('fs-mode', !!on);
   try { on ? localStorage.setItem('ovo_fs_im', '1') : localStorage.removeItem('ovo_fs_im'); } catch (e) {}
+  ensureFsExit();
 }
 async function toggleFullscreen() {
   const d = document.documentElement;
@@ -139,14 +140,28 @@ async function toggleFullscreen() {
     if (ios) { iosFullscreenHelp(); }
     else toast('已进入沉浸模式（当前浏览器不支持原生全屏）');
   } else {
-    toast('已进入全屏，按 Esc 或再点一次退出');
+    toast('已进入全屏，按 Esc 或点右上角「退出全屏」');
+    setTimeout(ensureFsExit, 60);
   }
   setTimeout(() => { try { renderSettingsView(); } catch (e) {} }, 200);
+}
+function ensureFsExit() {
+  let b = document.getElementById('fsExit');
+  if (!b) {
+    b = document.createElement('button');
+    b.id = 'fsExit'; b.type = 'button'; b.className = 'fs-exit'; b.textContent = '退出全屏';
+    b.onclick = () => toggleFullscreen();
+    document.body.appendChild(b);
+  }
+  const on = fsNative() || document.documentElement.classList.contains('fs-native') || document.documentElement.classList.contains('fs-mode');
+  // 聊天页头部已有全屏按钮，不再重复浮一个；列表/其他页用浮动按钮退出
+  b.style.display = (on && !document.body.classList.contains('in-chat')) ? 'flex' : 'none';
 }
 function syncFsClass() {
   const on = fsNative();
   document.documentElement.classList.toggle('fs-native', on);
   if (on) document.documentElement.classList.remove('fs-mode');
+  ensureFsExit();
 }
 document.addEventListener('fullscreenchange', () => { syncFsClass(); try { renderSettingsView(); } catch (e) {} });
 document.addEventListener('webkitfullscreenchange', () => { syncFsClass(); try { renderSettingsView(); } catch (e) {} });
@@ -563,6 +578,7 @@ async function openChat(type, id, keepScroll) {
   stopVoiceIfAny();
   try { stopVoicePlay(); } catch (e) {}
   document.body.classList.add('in-chat');
+  try { ensureFsExit(); } catch (e) {}
   S.chatType = type; S.chatId = id;
   $$('.conv').forEach(c => c.classList.remove('on'));
   const pane = $('#chatPane');
@@ -613,7 +629,7 @@ function refreshChatHead(info, type, id) {
   tmp.innerHTML = chatHeadHtml(info, type, id);
   old.replaceWith(tmp.firstElementChild);
 }
-function backToList() { stopVoiceIfAny(); try { stopVoicePlay(); } catch (e) {} S.chatId = null; document.body.classList.remove('in-chat'); renderChatView(); const cp = $('#convPane'); if (cp) cp.classList.remove('hide'); }
+function backToList() { stopVoiceIfAny(); try { stopVoicePlay(); } catch (e) {} S.chatId = null; document.body.classList.remove('in-chat'); try { ensureFsExit(); } catch (e) {} renderChatView(); const cp = $('#convPane'); if (cp) cp.classList.remove('hide'); }
 function buildEmoji() {
   const set = ['😀','😂','🥰','😍','😎','🤔','😭','😡','👍','👎','👏','🙏','💪','🎉','❤️','🔥','✨','🌈','☀️','🌙','🍔','☕','🎮','💯'];
   $('#emojiPop').innerHTML = set.map(e => `<button onclick="insertEmoji('${e}')">${e}</button>`).join('');
@@ -1693,7 +1709,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z';
+const BUILD = '20261220Z2';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -1930,7 +1946,7 @@ window.addEventListener('hashchange', () => {
 document.documentElement.dataset.theme = localStorage.getItem('ovo_theme') || 'dark';
 try { initConvGestures(); } catch (e) {}
 try { applySiteBg(localStorage.getItem('ovo_bg') || ''); } catch (e) {}
-try { if (localStorage.getItem('ovo_fs_im') === '1') document.documentElement.classList.add('fs-mode'); } catch (e) {}
+try { localStorage.removeItem('ovo_fs_im'); ensureFsExit(); } catch (e) {}
 
 /* 手机识别：UA 命中 或 窄屏+触摸。桌面版网页模式（980px 虚拟宽）也能正确识别 */
 const IS_MOBILE = (() => {

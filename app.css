@@ -801,3 +801,22 @@ html.fs-native .rail{display:none!important}
 html.fs-native .list-restore{display:none!important}
 .conv-pin{font-size:10px;color:var(--muted);letter-spacing:.5px;line-height:26px;padding:0}
 .conv-pin.on{font-size:13px;color:inherit}
+
+/* ==================== 20261220Z2 全屏铺满 / 隐藏底部选项框 ==================== */
+/* 原生全屏与沉浸模式：整页铺满，底部导航（选项框）彻底收起，不再留占位 */
+html.fs-native .shell,html.fs-mode .shell{height:100dvh!important;padding-bottom:0!important;max-width:none!important;width:100%!important}
+html.fs-native .mnav,html.fs-mode .mnav{display:none!important}
+html.fs-native .rail,html.fs-mode .rail{display:none!important}
+html.fs-native .list-restore,html.fs-mode .list-restore{display:none!important}
+html.fs-native .chat-foot,html.fs-mode .chat-foot{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))!important}
+html.fs-native .chat-head,html.fs-mode .chat-head{padding-top:max(8px,env(safe-area-inset-top))}
+html.fs-native #stage,html.fs-mode #stage{height:100%}
+html.fs-native .list-pane,html.fs-mode .list-pane{border-right:1px solid var(--line)}
+/* 全屏里的退出按钮：一直浮在右上角 */
+.fs-exit{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom,0px));right:12px;z-index:9997;
+  display:none;align-items:center;gap:5px;height:30px;padding:0 12px;border-radius:15px;
+  border:1px solid var(--line2);background:color-mix(in srgb,var(--panel) 86%,transparent);
+  color:var(--ink);font-size:12px;font-weight:600;backdrop-filter:blur(12px) saturate(160%);
+  box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer}
+.fs-exit:hover{background:var(--panel3)}
+@media (min-width:681px){.fs-exit{bottom:18px;right:18px}}
