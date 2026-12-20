@@ -97,6 +97,55 @@ function setSiteBg(c) {
   toast(c ? '背景颜色已更新' : '已恢复默认背景');
   renderSettingsView();
 }
+/* ============ 全屏 / 沉浸模式（安卓、iOS 都能用） ============ */
+function fsSupported() {
+  const d = document.documentElement;
+  return !!(d.requestFullscreen || d.webkitRequestFullscreen || d.mozRequestFullScreen || d.msRequestFullscreen);
+}
+function fsNative() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+}
+function fsLabel() {
+  if (fsNative()) return '已全屏';
+  if (document.documentElement.classList.contains('fs-mode')) return '沉浸模式';
+  return '点击进入';
+}
+function applyFsImmersive(on) {
+  document.documentElement.classList.toggle('fs-mode', !!on);
+  try { on ? localStorage.setItem('ovo_fs_im', '1') : localStorage.removeItem('ovo_fs_im'); } catch (e) {}
+}
+async function toggleFullscreen() {
+  const d = document.documentElement;
+  if (fsNative()) {
+    try { (document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen).call(document); } catch (e) {}
+    toast('已退出全屏'); setTimeout(() => { try { renderSettingsView(); } catch (e) {} }, 200);
+    return;
+  }
+  if (d.classList.contains('fs-mode')) { applyFsImmersive(false); toast('已退出沉浸模式'); renderSettingsView(); return; }
+  let ok = false;
+  try {
+    if (d.requestFullscreen) {
+      ok = await d.requestFullscreen({ navigationUI: 'hide' }).then(() => true).catch(() => false);
+    } else if (d.webkitRequestFullscreen) { d.webkitRequestFullscreen(); ok = true; }
+    else if (d.mozRequestFullScreen) { d.mozRequestFullScreen(); ok = true; }
+    else if (d.msRequestFullscreen) { d.msRequestFullscreen(); ok = true; }
+  } catch (e) { ok = false; }
+  if (!ok) {
+    applyFsImmersive(true);
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+    toast(ios ? '已进入沉浸模式。iPhone 浏览器无法隐藏地址栏，Safari 里点「分享 → 添加到主屏幕」，从桌面打开才是真全屏' : '已进入沉浸模式（当前浏览器不支持原生全屏）');
+  } else {
+    toast('已进入全屏，按 Esc 或再点一次退出');
+  }
+  setTimeout(() => { try { renderSettingsView(); } catch (e) {} }, 200);
+}
+document.addEventListener('fullscreenchange', () => {
+  if (!fsNative()) { try { renderSettingsView(); } catch (e) {} }
+});
+document.addEventListener('webkitfullscreenchange', () => {
+  if (!fsNative()) { try { renderSettingsView(); } catch (e) {} }
+});
+
 function modalBgColor() {
   const cur = localStorage.getItem('ovo_bg') || '';
   const chips = BG_PRESETS.map(p => `<button class="bg-chip ${p.c === cur ? 'on' : ''}" onclick="setSiteBg('${p.c}')">
@@ -566,6 +615,7 @@ async function toggleVoice(btn) {
     const mime = pickMime();
     const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
     REC.stream = stream; REC.chunks = []; REC.t0 = Date.now(); REC.mr = mr;
+    REC.ctx = { type: S.chatType, id: S.chatId }; REC.finishing = false;
     mr.ondataavailable = e => { if (e.data && e.data.size) REC.chunks.push(e.data); };
     mr.onstop = () => finishVoice();
     mr.start(200); recUI(true);
@@ -576,40 +626,106 @@ async function toggleVoice(btn) {
     }, 200);
   } catch (e) {
     recUI(false);
-    toast(e && e.name === 'NotAllowedError' ? '麦克风权限被拒绝，请在浏览器设置里允许后再试' : ('无法录音：' + (e.message || '未知错误')));
+    const n = (e && e.name) || '';
+    const tip = n === 'NotAllowedError' || n === 'SecurityError' ? '麦克风权限被拒绝：请在浏览器地址栏左侧的「锁」图标里允许麦克风，或到系统设置里给浏览器开麦克风权限'
+      : (n === 'NotFoundError' || n === 'DevicesNotFoundError' || /device not found/i.test(String(e && e.message))) ? '没有检测到麦克风（这个设备/浏览器没有可用的录音设备）'
+      : n === 'NotReadableError' ? '麦克风被其他程序占用了，关掉录音/通话软件后再试'
+      : ('无法录音：' + ((e && e.message) || '未知错误'));
+    toast(tip);
+    REC.mr = null; REC.chunks = []; REC.stream = null;
   }
 }
 async function finishVoice() {
+  if (REC.finishing) return;
+  REC.finishing = true;
   clearInterval(REC.timer);
-  const { mr, chunks, t0, stream } = REC;
+  const { mr, chunks, t0, stream, ctx } = REC;
+  REC.mr = null; REC.chunks = []; REC.stream = null;
   if (stream) stream.getTracks().forEach(t => t.stop());
   recUI(false);
   const dur = Math.max(1, Math.round((Date.now() - t0) / 1000));
   const mime = (mr && mr.mimeType) || 'audio/webm';
   const blob = new Blob(chunks, { type: mime });
-  REC.mr = null; REC.chunks = [];
-  if (!blob.size || dur < 1) { toast('录音太短了，说句话再点一次麦克风'); return; }
+  if (!blob.size) { REC.finishing = false; toast('没有录到声音，请检查麦克风后重试'); return; }
+  // 录音期间切了会话：直接丢弃，避免把语音发到别的聊天里
+  if (ctx && (ctx.id !== S.chatId || ctx.type !== S.chatType)) {
+    REC.finishing = false; toast('已取消发送（录音时切换了会话）'); return;
+  }
   toast('正在发送语音…');
   const ext = /mp4|m4a|aac/.test(mime) ? 'm4a' : 'weba';
   const up = await API.upload(blob, 'voice-' + Date.now() + '.' + ext);
-  if (up.code !== 200) { toast('语音上传失败：' + (up.msg || '')); return; }
+  if (up.code !== 200) { REC.finishing = false; toast('语音上传失败：' + (up.msg || '')); return; }
   const url = up.data.url || up.data.path || '';
-  if (!url) { toast('语音上传失败：服务器没有返回地址'); return; }
-  const r = await API.sendMsg(S.chatType, S.chatId, 'audio', url, Object.assign({ audio: { url, duration: dur } }, quoteField()));
-  if (r.code !== 200) { toast('发送失败：' + (r.msg || '')); return; }
-  appendLocalMsg(Object.assign({}, r.data, { type: 'audio', msg_type: 'audio', content: url, duration: dur }));
-  clearQuote();
+  if (!url) { REC.finishing = false; toast('语音上传失败：服务器没有返回地址'); return; }
+  const audio = { url, duration: dur };
+  const r = await API.sendMsg(S.chatType, S.chatId, 'audio', '[语音]', Object.assign({ audio, duration: dur }, quoteField()));
+  if (r.code !== 200) { REC.finishing = false; toast('发送失败：' + (r.msg || '')); return; }
+  appendLocalMsg(Object.assign({}, r.data, { type: 'audio', msg_type: 'audio', content: '[语音]', audio, audio_url: url, duration: dur }));
+  clearQuote(); REC.finishing = false; toast('语音已发送');
+}
+/* 语音：兼容三种存法 —— audio:{url,duration} / voice:"url" / content:"url" */
+function audioUrl(m) {
+  const cands = [
+    m.audio_url,
+    (m.audio && (m.audio.url || m.audio.path || m.audio.src)),
+    m.voice, m.voice_url, m.audio_src,
+    typeof m.audio === 'string' ? m.audio : '',
+    m.content,
+  ];
+  for (const c of cands) {
+    if (typeof c === 'string' && /^(\/data\/uploads\/|https?:\/\/)/.test(c.trim())) return c.trim();
+  }
+  return '';
+}
+function audioDur(m) {
+  const d = Number((m.audio && m.audio.duration) || m.duration || m.audio_duration || 0);
+  return isFinite(d) && d > 0 ? Math.round(d) : 0;
 }
 function stopVoiceIfAny() { if (REC.mr && REC.mr.state === 'recording') { try { REC.mr.stop(); } catch (e) {} } }
+const VPLAY = { el: null, a: null };
+function stopVoicePlay() {
+  if (VPLAY.a) { try { VPLAY.a.pause(); } catch (e) {} }
+  if (VPLAY.el) {
+    VPLAY.el.classList.remove('playing');
+    const p = VPLAY.el.querySelector('.play'); if (p) p.textContent = '▶';
+  }
+  VPLAY.el = null; VPLAY.a = null;
+}
 function playVoice(el) {
-  const src = viewHref(el.getAttribute('data-src')); if (!src) { toast('语音地址缺失'); return; }
-  const old = document.getElementById('voicePlayer');
-  if (old) { try { old.pause(); } catch (e) {} old.remove(); }
-  const a = new Audio(src); a.id = 'voicePlayer';
-  a.onended = () => el.classList.remove('playing');
-  a.onerror = () => { el.classList.remove('playing'); toast('这段语音无法播放（格式不被当前浏览器支持）'); };
+  const raw = el.getAttribute('data-src');
+  if (!raw || raw === '[语音]') { toast('这条语音没有地址，可能是老版本发出的'); return; }
+  // 同一段再点一下 = 暂停 / 继续
+  if (VPLAY.el === el && VPLAY.a) {
+    if (VPLAY.a.paused) { VPLAY.a.play().catch(() => stopVoicePlay()); const p = el.querySelector('.play'); if (p) p.textContent = '⏸'; }
+    else { VPLAY.a.pause(); const p = el.querySelector('.play'); if (p) p.textContent = '▶'; }
+    return;
+  }
+  stopVoicePlay();
+  const src = viewHref(raw);
+  const a = new Audio();
+  a.preload = 'auto';
+  a.playsInline = true;
+  a.setAttribute('playsinline', '');
+  a.src = src;
+  VPLAY.el = el; VPLAY.a = a;
   el.classList.add('playing');
-  a.play().catch(() => { el.classList.remove('playing'); toast('播放失败，请检查网络或格式'); });
+  const p0 = el.querySelector('.play'); if (p0) p0.textContent = '⏸';
+  a.onended = () => stopVoicePlay();
+  a.onerror = () => { stopVoicePlay(); toast('这段语音无法播放（格式不支持或地址已失效）'); };
+  const pr = a.play();
+  if (pr && pr.catch) pr.catch(err => {
+    const msg = String((err && err.name) || '');
+    if (/NotAllowed/i.test(msg)) {
+      // 浏览器要求必须有真实点击才出声：保留已加载好的音频，提示再点一下即可继续
+      try { a.pause(); } catch (e) {}
+      el.classList.remove('playing');
+      const p1 = el.querySelector('.play'); if (p1) p1.textContent = '▶';
+      toast('再点一次就能播放（浏览器要求点击后才允许出声）');
+      return;
+    }
+    stopVoicePlay();
+    toast('播放失败，请检查网络或语音格式');
+  });
 }
 // 大图先压缩再传：安卓手机照片动辄 4~8MB，压到 1MB 内可以绕开各种拦截
 function compressImage(file, maxSide = 1600, quality = 0.85) {
@@ -696,7 +812,12 @@ function msgBubble(m) {
       : `<div class="msg-bubble muted">[视频已失效]</div>`;
     if (u) inner = `<div class="msg-bubble img-bubble">${inner}</div>`;
   }
-  else if (m.type === 'audio' || m.msg_type === 'audio') inner = `<div class="msg-audio" data-src="${esc(typeof m.content === 'string' ? m.content : '')}" onclick="playVoice(this)"><span class="play">▶</span><span>${m.duration ? m.duration + '″' : '语音'}</span></div>`;
+  else if (m.type === 'audio' || m.type === 'voice' || m.msg_type === 'audio' || m.msg_type === 'voice') {
+    const au = audioUrl(m), ad = audioDur(m);
+    inner = au
+      ? `<div class="msg-audio" data-src="${esc(au)}" onclick="playVoice(this)" style="min-width:${Math.min(210, 84 + ad * 6)}px"><span class="play">▶</span><span class="vlen">${ad ? ad + '″' : '语音'}</span><i class="vwave"><b></b><b></b><b></b></i></div>`
+      : `<div class="msg-bubble muted">[语音已失效]</div>`;
+  }
   else if (m.type === 'file' || m.msg_type === 'file') inner = fileBubble(m);
   else if (m.type === 'card' || m.msg_type === 'card') inner = cardBubble(m);
   else {
@@ -1393,7 +1514,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220X';
+const BUILD = '20261220Y';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -1511,6 +1632,7 @@ async function renderSettingsView() {
       </div>
       <div class="setting-group mt16">
         <div class="setting-row" onclick="toggleTheme()"><span class="label">深色 / 浅色模式</span><span class="val" id="themeVal">${document.documentElement.dataset.theme === 'light' ? '浅色' : '深色'}</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="toggleFullscreen()"><span class="label">全屏显示</span><span class="val">${fsLabel()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalChangePwd()"><span class="label">修改密码</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showAnnouncements()"><span class="label">系统公告</span><span class="arrow">›</span></div>
@@ -1628,6 +1750,7 @@ window.addEventListener('hashchange', () => {
 });
 document.documentElement.dataset.theme = localStorage.getItem('ovo_theme') || 'dark';
 try { applySiteBg(localStorage.getItem('ovo_bg') || ''); } catch (e) {}
+try { if (localStorage.getItem('ovo_fs_im') === '1') document.documentElement.classList.add('fs-mode'); } catch (e) {}
 
 /* 手机识别：UA 命中 或 窄屏+触摸。桌面版网页模式（980px 虚拟宽）也能正确识别 */
 const IS_MOBILE = (() => {

@@ -544,6 +544,8 @@ const API = (() => {
       time: (m.ts || m.time || 0) * (String(m.ts || m.time || '').length <= 10 ? 1000 : 1),
       duration: m.duration,
       audio: m.audio, file: m.file, card: m.card,
+      // 语音：App 发的是 audio:{url,duration}，网页发的是 content=url；两种都要能取到地址
+      audio_url: m.audio_url || m.voice || (typeof m.audio === 'string' ? m.audio : ((m.audio && m.audio.url) || '')),
       // 手机端发图/视频时 content 是 "[图片]"/"[视频]"，真实地址在 image/video 字段
       image: m.image || m.img || m.image_url || '', video: m.video || m.video_url || '',
       from_role: m.from_role,
