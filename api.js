@@ -181,7 +181,8 @@ const API = (() => {
       const r = await get('/friends');
       if (r.code === 200) {
         const arr = r.data.friends || r.data.list || [];
-        r.data = { list: arr.map(normUser) };
+        const my = (getMe() || {}).uid;
+        r.data = { list: arr.map(normUser).filter(u => u && String(u.uid) !== String(my)) };
       }
       return r;
     },

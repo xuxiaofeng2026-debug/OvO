@@ -644,3 +644,16 @@ html.is-mobile body.in-chat .shell{padding-bottom:0 !important}
 .msg-row.me .msg-card{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.3);color:#fff}
 .msg-row.me .msg-card .small{color:rgba(255,255,255,.8)}
 .msg-row.me .msg-card .mc-desc{border-top-color:rgba(255,255,255,.28)}
+
+/* ==================== 20261220T 链接 / 绿点 ==================== */
+.msg-link{color:#8ab4ff;text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+.msg-link:hover{color:#a8c7ff}
+.msg-row.me .msg-link{color:#fff;text-decoration-color:rgba(255,255,255,.75)}
+.badge.green{background:#25c26e;box-shadow:0 2px 6px rgba(37,194,110,.45)}
+.badge.pulse{animation:reqPulse 1.8s ease-in-out infinite}
+@keyframes reqPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.tab-count{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;margin-left:5px;
+  border-radius:9px;background:#25c26e;color:#fff;font-size:10px;font-weight:700;line-height:1;vertical-align:1px}
+.seg button.on .tab-count{background:#1fae61}
+.mnav-item.has-req .mnav-ic-warn{display:block}
+html.is-mobile .mnav-item .badge.green{background:#25c26e}

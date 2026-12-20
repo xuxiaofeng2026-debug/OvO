@@ -31,7 +31,7 @@ const ICON = {
   qr: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM19 19h2v2h-2z"/></svg>',
 };
 
-const S = { view: 'chat', chatType: null, chatId: null, search: '', listTab: 'all', unread: {}, pollTimer: null, cursor: 0 };
+const S = { view: 'chat', chatType: null, chatId: null, search: '', listTab: 'all', unread: {}, pollTimer: null, cursor: 0, pollTick: 0 };
 
 /* ============ 聊天滚动：进入会话直接停在最新一条 ============ */
 S.stickBottom = true;
@@ -199,8 +199,25 @@ function toggleRail() {
   const collapsed = document.body.classList.toggle('rail-collapsed');
   localStorage.setItem('ovo_rail', collapsed ? 'hidden' : 'shown');
 }
+let reqCount = 0;
+function setReqBadges(n) {
+  reqCount = n || 0;
+  const txt = reqCount > 99 ? '99+' : String(reqCount);
+  ['#reqBadge', '#reqBadgeM'].forEach(sel => {
+    const b = $(sel); if (!b) return;
+    b.classList.add('green');
+    if (reqCount) { b.textContent = txt; b.classList.remove('hidden'); b.classList.add('pulse'); }
+    else { b.classList.add('hidden'); b.classList.remove('pulse'); }
+  });
+  const dot = $('#reqTabDot');
+  if (dot) { if (reqCount) { dot.textContent = txt; dot.classList.remove('hidden'); } else dot.classList.add('hidden'); }
+  const mm = $('#mnav'); if (mm) mm.classList.toggle('has-req', !!reqCount);
+}
 function loadReqBadge() {
-  API.friendReqs().then(r => { const n = r.data.list?.length || 0; ['#reqBadge', '#reqBadgeM'].forEach(sel => { const b = $(sel); if (b) { if (n) { b.textContent = n; b.classList.remove('hidden'); } else b.classList.add('hidden'); } }); });
+  API.friendReqs().then(r => {
+    if (!r || r.code !== 200) { setReqBadges(0); return; }
+    setReqBadges((r.data.list || []).length);
+  }).catch(() => setReqBadges(0));
 }
 function go(view) {
   S.view = view;
@@ -704,6 +721,14 @@ function openFile(url, name) {
       });
   }
 }
+function myUid() {
+  const me = API.getMe() || {};
+  return Number(me.uid ?? me.id ?? me.user_id ?? 0);
+}
+function isSelfUid(uid) {
+  const a = Number(uid), b = myUid();
+  return !!b && a === b;
+}
 async function openUserCard(ev, uid) {
   if (ev && ev.stopPropagation) ev.stopPropagation();
   if (uid === undefined || uid === null) return;
@@ -713,9 +738,10 @@ async function openUserCard(ev, uid) {
   if (!u) { try { const all = await API.users(''); u = (all.data.list || []).find(x => x.uid == uid); } catch (e) {} }
   u = u || { uid, nickname: '用户 ' + uid, avatar: '', signature: '' };
   const me = API.getMe() || {};
-  const isMe = String(u.uid ?? uid) === String(me.uid);
+  const targetUid = Number(u.uid ?? u.id ?? uid);
+  const isMe = isSelfUid(targetUid) || isSelfUid(uid);
   let isFriend = false;
-  try { const fr = await API.friends(); isFriend = (fr.data.list || []).some(x => String(x.uid) === String(uid)); } catch (e) {}
+  if (!isMe) { try { const fr = await API.friends(); isFriend = (fr.data.list || []).some(x => String(x.uid) === String(uid)); } catch (e) {} }
   const box = $('#ucBody'); if (!box) return;
   box.innerHTML = `<div class="pf-card">
       <div class="pf-top">${avatar(u, 'lg')}
@@ -724,13 +750,14 @@ async function openUserCard(ev, uid) {
       </div>
       <p class="pf-sign">${esc(u.signature || '这个人很懒，什么都没写')}</p>
       <div class="pf-actions">
-        ${isMe ? '<span class="muted small">这是你自己的名片</span>' : `<button class="btn btn-primary" onclick="startChatWith(${u.uid ?? uid},'${esc(u.nickname)}','${esc(u.avatar)}');closeModal()">发消息</button>`}
-        ${isMe ? '' : (isFriend ? '<button class="btn" disabled>已是好友</button>' : '<button class="btn" id="pfAdd">加好友</button>')}
-        ${isMe ? '' : `<button class="btn danger" onclick="blockUser(${u.uid ?? uid});closeModal()">拉黑</button>`}
+        ${isMe ? '<span class="muted small">这是你自己的名片</span>' : `<button class="btn btn-primary" onclick="startChatWith(${targetUid},'${esc(u.nickname)}','${esc(u.avatar)}');closeModal()">发消息</button>`}
+        ${isMe ? '<button class="btn" disabled id="pfSelf">不能加自己</button>' : (isFriend ? '<button class="btn" disabled>已是好友</button>' : '<button class="btn" id="pfAdd">加好友</button>')}
+        ${isMe ? '' : `<button class="btn danger" onclick="blockUser(${targetUid});closeModal()">拉黑</button>`}
       </div>
     </div>`;
   const addBtn = $('#pfAdd');
   if (addBtn) addBtn.onclick = async () => {
+    if (isSelfUid(uid)) { addBtn.disabled = true; addBtn.textContent = '不能加自己'; toast('这是你自己，不能加自己为好友'); return; }
     addBtn.disabled = true; addBtn.textContent = '发送中…';
     const r = await API.friendReq(uid, '你好，我是 ' + (me.nickname || ''));
     if (r.code === 200) { addBtn.textContent = '已发送请求'; toast('好友请求已发送'); loadReqBadge(); }
@@ -743,7 +770,7 @@ async function openCardPicker(type, id) {
   try { const r = await API.friends(); list = r.data.list || []; } catch (e) {}
   const box = $('#cpList'); if (!box) return;
   const draw = (kw) => {
-    const arr = list.filter(u => !kw || String(u.nickname || '').includes(kw) || String(u.uid).includes(kw));
+    const arr = list.filter(u => !isSelfUid(u.uid)).filter(u => !kw || String(u.nickname || '').includes(kw) || String(u.uid).includes(kw));
     box.innerHTML = arr.length
       ? arr.slice(0, 60).map(u => `<div class="friend-row">${avatar(u, 'sm')}<div class="meta"><h4>${esc(u.nickname)}</h4><p>UID ${esc(u.uid)}</p></div>
           <button class="btn btn-sm btn-primary" onclick="sendCardTo('${type}','${id}',${u.uid})">发送</button></div>`).join('')
@@ -782,9 +809,21 @@ function sendFile(type, id) {
 }
 
 
+const LINK_RE = /(?:(?:https?:\/\/|www\.)[^\s<>"']+|(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|cn|net|org|top|xyz|xin|io|me|cc|tv|info|site|online|app|dev|link|club|shop|vip|fun|pro|tech|icu|buzz|wiki|ai|gg|so|to|co|la|hk|tw|jp|us|uk|eu|ru|in)\b(?:\/[^\s<>"']*)?)/gi;
+function linkifyEsc(s) {
+  return s.replace(LINK_RE, (m) => {
+    let trail = '';
+    const mm = m.match(/[.,;:!?、。，；：！？)\]】」』]+$/);
+    if (mm) { trail = mm[0]; m = m.slice(0, -trail.length); }
+    if (!m || m.length < 4) return m + trail;
+    const href = /^https?:\/\//i.test(m) ? m : 'http://' + m.replace(/^\/\//, '');
+    return `<a class="msg-link" href="${href}" target="_blank" rel="noopener noreferrer nofollow" onclick="event.stopPropagation()">${m}</a>` + trail;
+  });
+}
 function renderText(t) {
-  let s = esc(t); if (s.length > 300) s = s.slice(0, 300) + `<span class="msg-fold" onclick="this.parentElement.innerHTML='${esc(t).replace(/'/g, "\\'")}'">… 全文</span>`;
-  return s;
+  const plain = esc(t);
+  if (plain.length > 300) return plain.slice(0, 300) + `<span class="msg-fold" onclick="this.parentElement.innerHTML='${plain.replace(/'/g, "\\'")}'">… 全文</span>`;
+  return linkifyEsc(plain);
 }
 function appendLocalMsg(m) {
   const body = $('#msgBody'); if (!body) return;
@@ -812,7 +851,7 @@ async function renderFriendsView() {
       </div>
       <div class="seg">
         <button class="${friendTab === 'friends' ? 'on' : ''}" onclick="friendTab='friends';renderFriendsView()">好友</button>
-        <button class="${friendTab === 'reqs' ? 'on' : ''}" onclick="friendTab='reqs';renderFriendsView()">好友请求</button>
+        <button class="${friendTab === 'reqs' ? 'on' : ''}" onclick="friendTab='reqs';renderFriendsView()">好友请求<span class="tab-count hidden" id="reqTabDot"></span></button>
         <button class="${friendTab === 'blocks' ? 'on' : ''}" onclick="friendTab='blocks';renderFriendsView()">黑名单</button>
       </div>
       <div class="list-scroll" id="friendList"></div>
@@ -820,7 +859,7 @@ async function renderFriendsView() {
     <div class="content-pane" id="friendDetail"><div class="hero-empty" style="margin:auto"><div class="big">👥</div><p>选择一位好友查看资料或发起聊天</p></div></div>`;
   const el = $('#friendList');
   if (friendTab === 'friends') {
-    const r = await API.friends(); const list = r.data.list || [];
+    const r = await API.friends(); const list = (r.data.list || []).filter(u => !isSelfUid(u.uid));
     el.innerHTML = list.length ? `<div class="section-title">我的好友 · ${list.length}</div>` + list.map(u => `<div class="friend-row" onclick="startChatWith(${u.uid},'${esc(u.nickname)}','${esc(u.avatar || '')}')">
         ${avatar(u, '')}<div class="meta"><h4>${esc(u.nickname)}${u.uid === 1 ? '<span class="tag-web">站长</span>' : ''}</h4><p>${esc(u.signature || '这个人很安静')}</p></div>
         ${u.online ? '<i class="online-dot"></i>' : ''}
@@ -836,7 +875,7 @@ async function renderFriendsView() {
     el.innerHTML = list.length ? list.map(u => `<div class="friend-row">${avatar(u, '')}<div class="meta"><h4>${esc(u.nickname)}</h4><p>已拉黑</p></div><button class="btn btn-sm" onclick="unblock(${u.uid})">解除</button></div>`).join('') : `<div class="empty">黑名单为空</div>`;
   }
 }
-async function acceptReq(id, from) { const r = await API.friendAccept(id, from); toast(r.msg); loadReqBadge(); renderFriendsView(); }
+async function acceptReq(id, from) { const r = await API.friendAccept(id, from); toast(r.msg || '已接受'); loadReqBadge(); renderFriendsView(); }
 async function rejectReq(id, from) { const r = await API.friendReject(id, from); toast(r.msg); loadReqBadge(); renderFriendsView(); }
 async function unblock(uid) { const r = await API.unblock(uid); toast(r.msg); renderFriendsView(); }
 function openFriendCard(uid) {
@@ -885,7 +924,7 @@ function modalSearchUser() {
   $('#suKw').oninput = () => { clearTimeout(t); t = setTimeout(doSearch, 220); };
   doSearch();
 }
-async function sendFriendReq(uid) { const r = await API.friendReq(uid, '你好，加个好友'); toast(r.msg); loadReqBadge(); }
+async function sendFriendReq(uid) { if (isSelfUid(uid)) { toast('这是你自己，不能加自己为好友'); return; } const r = await API.friendReq(uid, '你好，加个好友'); toast(r.msg); loadReqBadge(); }
 
 /* ============ 群聊 ============ */
 async function renderGroupsView() {
@@ -1081,7 +1120,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261219S';
+const BUILD = '20261220T';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -1266,6 +1305,7 @@ function startPolling() {
   if (S.pollTimer) clearInterval(S.pollTimer);
   S.pollTimer = setInterval(async () => {
     if (!API.token) return;
+    if (++S.pollTick % 5 === 1) loadReqBadge();
     const r = await API.stream(S.cursor);
     if (r.code === 200 && r.data.list?.length) {
       r.data.list.forEach(m => { S.cursor = Math.max(S.cursor, m.id); });
