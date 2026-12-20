@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>OVO 消息</title>
+<meta name="theme-color" content="#0e1116">
+<link rel="icon" type="image/png" sizes="512x512" href="/ovo-icon.png">
+<meta name="robots" content="noindex">
+<style>
+  :root{--bg:#0e1116;--bg2:#131820;--panel:#171d26;--panel2:#1e2530;--line:#28303c;--ink:#e7ecf5;--muted:#94a2b8;--brand:#5b8def;--brand2:#8ab4ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:radial-gradient(circle at 50% 0%,#1a2331 0%,var(--bg) 58%);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.6;
+    display:flex;flex-direction:column;align-items:center;padding:calc(22px + env(safe-area-inset-top,0px)) 16px calc(22px + env(safe-area-inset-bottom,0px))}
+  .brand{display:flex;align-items:center;gap:8px;margin-bottom:18px;color:var(--muted);font-size:12.5px;letter-spacing:.4px}
+  .brand img{width:26px;height:26px;border-radius:8px;background:#fff;object-fit:contain}
+  .card{width:min(100%,520px);background:var(--panel);border:1px solid var(--line);border-radius:18px;
+    box-shadow:0 22px 60px rgba(0,0,0,.45);overflow:hidden}
+  .sender{display:flex;align-items:center;gap:11px;padding:14px 16px;border-bottom:1px solid var(--line);
+    text-decoration:none;color:inherit;background:linear-gradient(180deg,rgba(91,141,239,.10),transparent)}
+  .sender:active{background:rgba(91,141,239,.16)}
+  .sender img,.sender .ph{width:42px;height:42px;border-radius:50%;flex:none;background:var(--panel2);object-fit:cover;
+    display:grid;place-items:center;color:var(--brand2);font-weight:800}
+  .sender .meta{flex:1;min-width:0}
+  .sender .meta b{display:block;font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sender .meta small{color:var(--muted);font-size:11.5px}
+  .sender .go{flex:none;font-size:12px;color:var(--brand2);border:1px solid rgba(91,141,239,.45);
+    background:rgba(91,141,239,.12);border-radius:12px;padding:5px 10px;white-space:nowrap}
+  .body{padding:16px}
+  .txt{font-size:15.5px;line-height:1.75;white-space:pre-wrap;word-break:break-word;font-weight:500}
+  .txt a{color:var(--brand2)}
+  .media img,.media video{width:100%;border-radius:12px;display:block;background:#000}
+  .media audio{width:100%}
+  .media .open{display:inline-block;margin-top:8px;font-size:12.5px;color:var(--brand2)}
+  .quote{margin-bottom:10px;padding:8px 10px;border-radius:8px;border-left:3px solid var(--brand);
+    background:rgba(0,0,0,.3);font-size:12.5px;font-weight:700;color:#e9eef7}
+  .time{padding:0 16px 14px;color:#6f7d92;font-size:11px}
+  .foot{margin-top:16px;color:#6f7d92;font-size:11.5px;text-align:center;line-height:1.9}
+  .foot a{color:var(--brand2);text-decoration:none}
+  /* 登录 / 状态 */
+  .box{padding:18px 16px}
+  .box h2{margin:0 0 6px;font-size:16px}
+  .box p{margin:0 0 14px;color:var(--muted);font-size:12.5px}
+  .field{margin-bottom:10px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  .field input{width:100%;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--ink);padding:0 12px;font-size:14px;outline:none}
+  .field input:focus{border-color:var(--brand)}
+  .btn{width:100%;height:44px;border:0;border-radius:12px;background:linear-gradient(135deg,var(--brand),var(--brand2));
+    color:#fff;font-size:14.5px;font-weight:700;cursor:pointer}
+  .btn:disabled{opacity:.6}
+  .msg-empty{padding:26px 16px;text-align:center;color:var(--muted)}
+  .err{color:#ff8f8f;font-size:12.5px;margin-top:8px;min-height:18px}
+  .spin{width:26px;height:26px;border-radius:50%;border:2.5px solid rgba(127,150,190,.25);border-top-color:var(--brand);
+    animation:sp .8s linear infinite;margin:26px auto}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="brand"><img src="/ovo-icon.png" alt="OVO">OVO 聊天室 · 消息分享</div>
+<div class="card" id="card"><div class="spin"></div></div>
+<div class="foot">来自 <a href="/">OVO 聊天室</a> · 点上方发送人可进入主页加好友</div>
+<script src="./api.js?v=20261220Z5"></script>
+<script>
+(function () {
+  const card = document.getElementById('card');
+  const params = new URLSearchParams(location.search);
+  const code = String(params.get('c') || (location.pathname.match(/^\/(m[0-9]+)/) || [])[1] || '');
+  const gid = params.get('g');
+  const uid = params.get('u');
+
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const nl = s => esc(s).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
+  const imgSrc = u => {
+    const s = String(u || '');
+    const m = s.match(/^\/data\/uploads\/([^?#]+)/);
+    return m ? '/api/__img?p=' + encodeURIComponent(m[1]) : s;
+  };
+
+  function loginBox(msg) {
+    card.innerHTML = `<div class="box">
+      <h2>登录后查看这条消息</h2>
+      <p>${esc(msg || '消息分享页需要登录 OVO 账号（和 App 同一个账号）。')}</p>
+      <div class="field"><label>账号 ID / 邮箱</label><input id="ln" placeholder="输入账号"></div>
+      <div class="field"><label>密码</label><input id="lp" type="password" placeholder="输入密码"></div>
+      <button class="btn" id="lg">登录查看</button>
+      <div class="err" id="le"></div>
+      <p style="margin-top:12px">还没有账号？<a href="/#register" style="color:#8ab4ff">去注册</a></p>
+    </div>`;
+    const go = async () => {
+      const name = document.getElementById('ln').value.trim();
+      const pwd = document.getElementById('lp').value;
+      if (!name || !pwd) { document.getElementById('le').textContent = '请填写账号和密码'; return; }
+      const b = document.getElementById('lg'); b.disabled = true; b.textContent = '登录中…';
+      const r = await API.login(name, pwd);
+      if (r.code === 200) { API.setAuth(r.data.token, r.data); load(); }
+      else { b.disabled = false; b.textContent = '登录查看'; document.getElementById('le').textContent = r.msg || '登录失败'; }
+    };
+    document.getElementById('lg').onclick = go;
+    document.getElementById('lp').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+
+  function empty(text) {
+    card.innerHTML = `<div class="msg-empty">${esc(text)}<br><br><a href="/" style="color:#8ab4ff">去 OVO 聊天室看看</a></div>`;
+  }
+
+  function render(m) {
+    const name = m.nickname || ('用户' + (m.from || ''));
+    const av = m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : `<div class="ph">${esc(String(name).slice(0, 1))}</div>`;
+    const t = m.type || m.msg_type || 'text';
+    let inner = '';
+    if (t === 'image') {
+      const u = m.image || m.img || m.image_url || (typeof m.content === 'string' && m.content.startsWith('/data/') ? m.content : '');
+      inner = u ? `<div class="media"><img src="${esc(imgSrc(u))}" alt="图片"></div>` : `<div class="txt">[图片]</div>`;
+    } else if (t === 'video') {
+      const u = m.video || m.video_url || m.content;
+      inner = u ? `<div class="media"><video src="${esc(imgSrc(u))}" controls playsinline></video></div>` : `<div class="txt">[视频]</div>`;
+    } else if (t === 'audio' || t === 'voice') {
+      const u = m.audio_url || (m.audio && m.audio.url) || m.voice || m.content;
+      inner = (u && String(u).startsWith('/data/'))
+        ? `<div class="media"><audio src="${esc(imgSrc(u))}" controls></audio></div>`
+        : `<div class="txt">[语音]</div>`;
+    } else if (t === 'file') {
+      inner = `<div class="txt">[文件]</div>`;
+    } else if (t === 'card') {
+      const c = m.card || {};
+      inner = `<div class="txt">[名片] ${esc(c.name || c.nickname || '')}</div>`;
+    } else {
+      inner = `<div class="txt">${nl(m.content || '')}</div>`;
+    }
+    const q = (function () { let q = m.quote; if (!q) return ''; if (typeof q === 'string') { try { q = JSON.parse(q); } catch (e) { return ''; } } return q && q.text ? `<div class="quote">${esc(q.name || '')}：${esc(q.text)}</div>` : ''; })();
+    const time = m.time ? new Date(m.time).toLocaleString('zh-CN', { hour12: false }) : '';
+    card.innerHTML = `<a class="sender" href="/?add=${encodeURIComponent(m.from || m.from_uid || '')}">
+        ${av}
+        <div class="meta"><b>${esc(name)}</b><small>点击头像进入主页 · 加好友 / 发消息</small></div>
+        <span class="go">进入主页</span>
+      </a>
+      <div class="body">${q}${inner}</div>
+      <div class="time">${esc(time)}</div>`;
+  }
+
+  async function load() {
+    if (!API.token) { loginBox(); return; }
+    if (!code) { empty('链接不完整，缺少消息编号'); return; }
+    if (!gid && !uid) { empty('链接不完整，缺少会话信息'); return; }
+    card.innerHTML = '<div class="spin"></div>';
+    const r = await API.getMsg(gid ? 'group' : 'user', gid || uid);
+    if (r.code === 401) { API.setAuth('', null); loginBox('登录已过期，请重新登录'); return; }
+    if (r.code !== 200) { empty('加载失败：' + (r.msg || '请稍后再试')); return; }
+    const m = (r.data.list || []).find(x => String(x.id) === String(code));
+    if (!m) { empty('这条消息不存在、已被撤回，或者你看不到这条消息'); return; }
+    if (m.recalled || m.recall) { empty('这条消息已被撤回'); return; }
+    render(m);
+  }
+  window.__shareLoad = load;
+  load();
+})();
+</script>
+</body>
+</html>

@@ -837,3 +837,24 @@ html.fs-native .list-pane,html.fs-mode .list-pane{border-right:1px solid var(--l
 .busy-card .bc-btn{flex:none;height:30px;padding:0 12px;border-radius:10px;border:1px solid rgba(240,170,60,.5);
   background:rgba(240,170,60,.14);color:#f3b656;font-size:12px;font-weight:700;cursor:pointer}
 .busy-card .bc-btn:active{transform:scale(.96)}
+
+/* ==================== 20261220Z5 引用加深 / 转发分享 ==================== */
+/* 引用块：加粗 + 深色底，长消息也能一眼看清 */
+.msg-quote{font-weight:700;background:rgba(0,0,0,.30);color:#e9eef7;border-left:3px solid var(--brand);
+  border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.5}
+.msg-quote b{font-weight:800;color:#fff;margin-right:6px}
+.msg-quote span{font-weight:700;opacity:.95}
+.msg-row.me .msg-quote{background:rgba(0,0,0,.24);color:#fff;border-left-color:rgba(255,255,255,.92)}
+.msg-row.me .msg-quote b{color:#fff}
+html[data-theme="light"] .msg-quote{background:rgba(20,26,36,.86);color:#f2f5fa}
+html[data-theme="light"] .msg-row.me .msg-quote{background:rgba(20,26,36,.86)}
+
+/* 转发弹窗：应用九宫格 */
+.share-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 6px;margin:6px 0 14px}
+.share-app{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0;border:0;background:transparent;color:var(--ink);font-size:11.5px;cursor:pointer;border-radius:10px}
+.share-app:hover{background:var(--panel2)}
+.share-app:active{transform:scale(.95)}
+.share-app .sa-ic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-size:18px;color:#fff;box-shadow:0 6px 14px rgba(0,0,0,.25)}
+.share-link{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);font-size:11.5px;color:var(--muted)}
+.share-link span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,Menlo,monospace}
+.btn.btn-sm{height:28px;padding:0 10px;font-size:11.5px}

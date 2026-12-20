@@ -2,6 +2,10 @@
   "version": 2,
   "rewrites": [
     {
+      "source": "/m:code",
+      "destination": "/share.html?c=m:code"
+    },
+    {
       "source": "/data/uploads/(.*)",
       "destination": "/api/__img?p=$1"
     },

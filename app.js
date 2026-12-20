@@ -1066,10 +1066,68 @@ function msgBubble(m) {
     <div class="msg-col">${!mine && m.nickname ? `<span class="msg-sender">${esc(m.nickname)}${m.from == 1 ? '<span class="tag-web">站长</span>' : ''}</span>` : ''}
       ${isRecalled(m) ? '' : quoteHtml(quoteOf(m))}
       ${inner}
-      <div class="msg-actions"><button onclick="setQuote('${m.id}')">引用</button>${mine ? `<button onclick="editMsg('${m.id}')">修改</button><button onclick="recallMsg('${m.id}')">撤回</button>` : ''}<button onclick="toast('已转发')">转发</button></div>
+      <div class="msg-actions"><button onclick="setQuote('${m.id}')">引用</button>${mine ? `<button onclick="editMsg('${m.id}')">修改</button><button onclick="recallMsg('${m.id}')">撤回</button>` : ''}<button onclick="openShare('${m.id}')">转发</button></div>
       <span class="msg-time">${fmtTime(m.time)}</span>
     </div></div>`;
 }
+/* ============ 转发分享：生成短链，选应用复制到剪贴板 ============ */
+function shareLinkOf(m) {
+  const id = String(m.id || '');
+  if (!id) return location.origin + '/';
+  if (m.gid) return location.origin + '/' + id + '?g=' + m.gid;
+  const me = API.getMe() || {};
+  const peer = String(m.from) === String(me.uid) ? (m.to || m.target_id) : (m.from || m.from_uid);
+  return location.origin + '/' + id + '?u=' + (peer || '');
+}
+function copyText(txt) {
+  return new Promise(resolve => {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(() => resolve(true)).catch(() => resolve(fallbackCopy(txt))); return; }
+    } catch (e) {}
+    resolve(fallbackCopy(txt));
+  });
+}
+function fallbackCopy(txt) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+const SHARE_APPS = [
+  { k: 'wechat', n: '微信', ic: '💬', c: '#2fbf59' },
+  { k: 'qq', n: 'QQ', ic: '🐧', c: '#2f8ee0' },
+  { k: 'ding', n: '钉钉', ic: '📌', c: '#2f7ee0' },
+  { k: 'weibo', n: '微博', ic: '🌐', c: '#e6703a' },
+  { k: 'browser', n: '浏览器', ic: '🧭', c: '#5b8def' },
+  { k: 'copy', n: '复制链接', ic: '🔗', c: '#6b7684' },
+];
+function openShare(id) {
+  const m = MSGMAP[String(id)];
+  if (!m) { toast('消息还不完整，稍后再试'); return; }
+  const link = shareLinkOf(m);
+  const apps = SHARE_APPS.map(a => `<button class="share-app" onclick="doShare('${esc(String(id))}','${a.k}')">
+      <span class="sa-ic" style="background:${a.c}">${a.ic}</span><span>${a.n}</span></button>`).join('');
+  modal('转发这条消息',
+    `<p class="muted small" style="line-height:1.7;margin-bottom:10px">选择要发到哪里。会先把链接复制到剪贴板，粘贴给对方即可打开；对方看到的是这条消息本身。</p>
+     <div class="share-grid">${apps}</div>
+     <div class="share-link"><span>${esc(link)}</span><button class="btn btn-sm" onclick="doShare('${esc(String(id))}','copy')">复制</button></div>`,
+    `<button class="btn" onclick="closeModal()">取消</button>`);
+}
+async function doShare(id, app) {
+  const m = MSGMAP[String(id)] || {};
+  const link = shareLinkOf(m);
+  const name = (SHARE_APPS.find(a => a.k === app) || {}).n || '应用';
+  if (app === 'system' && navigator.share) {
+    try { await navigator.share({ title: 'OVO 消息', text: '来自 OVO 聊天室的消息', url: link }); closeModal(); return; } catch (e) {}
+  }
+  const ok = await copyText(link);
+  closeModal();
+  if (!ok) { modal('复制链接', `<p class="small">自动复制被浏览器拦住了，长按选中复制：</p><p class="share-link"><span>${esc(link)}</span></p>`, '<button class="btn btn-primary" onclick="closeModal()">关闭</button>'); return; }
+  toast(app === 'copy' ? '链接已复制' : `链接已复制，打开${name}粘贴发送即可`);
+}
+
 /* ============ 文件消息：在线查看 + 下载 ============ */
 function fileMeta(m) {
   let f = m.file || m.file_info || m.fileInfo || null;
@@ -1755,7 +1813,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z4';
+const BUILD = '20261220Z5';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2022,3 +2080,15 @@ async function checkBuild() {
 }
 if (API.token) checkBuild();
 boot();
+/* 从分享页点发送人过来：自动弹出加好友名片 */
+(function () {
+  const addUid = new URLSearchParams(location.search).get('add');
+  if (!addUid) return;
+  let n = 0;
+  const t = setInterval(() => {
+    if (++n > 20) { clearInterval(t); return; }
+    if (!API.token || !document.querySelector('.shell')) return;
+    clearInterval(t);
+    try { openFriendCard(Number(addUid)); } catch (e) {}
+  }, 400);
+})();
