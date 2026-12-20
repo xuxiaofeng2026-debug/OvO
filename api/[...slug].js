@@ -57,6 +57,35 @@ function once(targetUrl, method, headers, bodyBuf, useIp, timeout) {
 }
 
 
+// 匿名访客（分享页未登录）可以读取的公开只读接口；代理会用内置游客账号补一个 token
+const PUBLIC_READ = new Set([
+  '/api/history', '/api/users', '/api/friends', '/api/group_list', '/api/group_info',
+  '/api/vfeed', '/api/vfav_list', '/api/videos_of', '/api/announcement', '/api/checkin_rank',
+  '/api/contributors', '/api/forum_replies', '/api/stream', '/api/newyear_messages',
+  '/api/sticker_list', '/api/sticker_pack_list',
+]);
+
+// 内置游客账号：仅用于匿名读取群聊历史等公开内容，不代表访客身份
+const GUEST_ACCOUNT = { name: 'ovotest1437', password: 'OvoTest123456' };
+let guestCache = { token: '', at: 0 };
+
+async function guestToken() {
+  if (guestCache.token && Date.now() - guestCache.at < 18 * 60 * 1000) return guestCache.token;
+  const body = Buffer.from(JSON.stringify(GUEST_ACCOUNT));
+  const h = {
+    'Content-Type': 'application/json', 'Accept': 'application/json',
+    'X-OVO-Client': CLIENT_KEY, 'Host': HOST, 'User-Agent': 'Mozilla/5.0', 'Referer': UPSTREAM + '/',
+  };
+  try {
+    const r = await once(UPSTREAM + '/api/login?sharecode=' + SHARE_CODE, 'POST', h, body, null, TIMEOUT);
+    let j = {}; try { j = JSON.parse(r.buf.toString('utf8')); } catch (e) {}
+    const t = j.token || (j.data && j.data.token) || '';
+    if (t) { guestCache = { token: t, at: Date.now() }; return t; }
+  } catch (e) { /* 游客登录失败，返回空 token */ }
+  return '';
+}
+
+
 /* ================= 链接预览（/api/linkmeta?url=） ================= */
 const zlib = require('zlib');
 
@@ -241,6 +270,11 @@ async function forward(targetUrl, req, res, opts) {
   if (opts.token) bearer = opts.token;
   else if (req.headers['x-token']) bearer = req.headers['x-token'];
   else if (req.headers['authorization']) bearer = req.headers['authorization'].replace(/^Bearer\s+/i, '');
+  const realToken = !!bearer;
+  const publicRead = PUBLIC_READ.has(new URL(targetUrl).pathname);
+  if (!bearer && publicRead) {
+    try { bearer = await guestToken(); } catch (e) { bearer = ''; }
+  }
   if (bearer) {
     headers['X-Token'] = bearer;
     headers['Authorization'] = 'Bearer ' + bearer;
@@ -255,6 +289,13 @@ async function forward(targetUrl, req, res, opts) {
     try {
       result = await once(targetUrl, forwardMethod, headers, bodyBuf, useIp, BIN_TIMEOUT);
       const txt = result.buf.toString('utf8');
+      // 匿名访客拿到的是缓存的游客 token，若被上游踢掉就清缓存重新登录一次
+      if (result.status === 401 && !realToken) {
+        guestCache = { token: '', at: 0 };
+        const g = await guestToken();
+        if (g) { bearer = g; headers['X-Token'] = g; headers['Authorization'] = 'Bearer ' + g; }
+        if (i < attempts - 1) continue;
+      }
       if (result.status >= 500 || /"error"\s*:\s*"[^"]*(超时|频繁|稍后|限流|繁忙)/.test(txt)) {
         throw new Error('上游返回异常: ' + result.status);
       }

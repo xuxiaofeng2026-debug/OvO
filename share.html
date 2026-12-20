@@ -62,7 +62,7 @@
 <div class="brand"><img src="/ovo-icon.png" alt="OVO">OVO 聊天室 · 消息分享</div>
 <div class="card" id="card"><div class="spin"></div></div>
 <div class="foot">来自 <a href="/">OVO 聊天室</a> · 点上方发送人可进入主页加好友</div>
-<script src="./api.js?v=20261220Z6"></script>
+<script src="./api.js?v=20261220Z7"></script>
 <script>
 (function () {
   const card = document.getElementById('card');
@@ -82,7 +82,7 @@
   function loginBox(msg) {
     card.innerHTML = `<div class="box">
       <h2>登录后查看这条消息</h2>
-      <p>${esc(msg || '消息分享页需要登录 OVO 账号（和 App 同一个账号）。')}</p>
+      <p>${esc(msg || '群聊消息打开链接即可查看；这条私聊消息需要登录 OVO 账号（和 App 同一个账号）后才能查看。')}</p>
       <div class="field"><label>账号 ID / 邮箱</label><input id="ln" placeholder="输入账号"></div>
       <div class="field"><label>密码</label><input id="lp" type="password" placeholder="输入密码"></div>
       <button class="btn" id="lg">登录查看</button>
@@ -142,12 +142,11 @@
   }
 
   async function load() {
-    if (!API.token) { loginBox(); return; }
     if (!code) { empty('链接不完整，缺少消息编号'); return; }
     if (!gid && !uid) { empty('链接不完整，缺少会话信息'); return; }
     card.innerHTML = '<div class="spin"></div>';
     const r = await API.getMsg(gid ? 'group' : 'user', gid || uid);
-    if (r.code === 401) { API.setAuth('', null); loginBox('登录已过期，请重新登录'); return; }
+    if (r.code === 401) { loginBox('这条消息需要登录后查看'); return; }
     if (r.code !== 200) { empty('加载失败：' + (r.msg || '请稍后再试')); return; }
     const m = (r.data.list || []).find(x => String(x.id) === String(code));
     if (!m) { empty('这条消息不存在、已被撤回，或者你看不到这条消息'); return; }
