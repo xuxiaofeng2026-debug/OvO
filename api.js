@@ -113,7 +113,7 @@ const API = (() => {
   const RETRY_SAFE = /^\/(login|register|profile|users|friends|friend_reqs|blocks|group_list|group_info|history|stream|coin_my|checkin|announcement|login_logs|email_my|email_code|vfeed|sticker|newyear|contributors|forum_replies)/;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let DOWN_UNTIL = 0;   // 15 次重试都失败后，2 分钟内不再重复发起整套重试
-  async function req(method, path, body) {
+  async function req(method, path, body, opts) {
     const headers = { 'Content-Type': 'application/json' };
     const isHealth = /^\/(health|login|register)/.test(path.split('?')[0]);
     const { url, query } = splitPath(path);
@@ -122,7 +122,7 @@ const API = (() => {
     let finalUrl = url.startsWith('/api/') ? url : '/api' + url;
     if (token) finalUrl += '?_t=' + encodeURIComponent(token);
     // 只对读请求和登录/注册做自动重试，避免重复发消息
-    const canRetry = method === 'GET' || RETRY_SAFE.test(url);
+    const canRetry = !(opts && opts.noRetry) && (method === 'GET' || RETRY_SAFE.test(url));
     // 已判定服务器离线：直接返回，避免轮询把重试流程叠成一堆
     if (canRetry && !isHealth && Date.now() < DOWN_UNTIL) return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };
     const maxTry = canRetry ? RETRY_MAX : 1;
@@ -235,7 +235,7 @@ const API = (() => {
     setAuth, getMe, get, post, normUser, fixAvatar, normalize,
     get token() { return token; },
     ping: () => get('/health'),
-    gate: () => get('/gate'),
+    gate: () => req('GET', '/gate', null, { noRetry: true }),   // 进门检查只探一次，别卡 75 秒
     login, register, profile, updateProfile, users, searchUser: users,
     async linkMeta(url) { try { const r = await fetch('/api/linkmeta?url=' + encodeURIComponent(url)); return await r.json(); } catch (e) { return { ok: false, error: '网络错误' }; } },
 

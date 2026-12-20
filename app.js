@@ -356,9 +356,7 @@ function srvNoticeShow(text) {
   // 没有“重新连接”按钮了：后台每 15 秒问一次 gate，解封就自动收起
   if (!SRV_POLL) SRV_POLL = setInterval(async () => {
     if (!document.getElementById('srvNotice') || !document.getElementById('srvNotice').classList.contains('on')) return;
-    const r = await API.gate().catch(() => null);
-    const d = (r && r.data) || {};
-    if (r && r.code === 200 && !d.locked) { srvNoticeHide(); toast('服务器已恢复'); }
+    checkGate(true);
   }, 15000);
 }
 function srvNoticeHide() {
@@ -367,6 +365,25 @@ function srvNoticeHide() {
   if (SRV_POLL) { clearInterval(SRV_POLL); SRV_POLL = null; }
 }
 window.__ovoSrvNotice = srvNoticeShow;
+
+/* 每次进入网站都检测一次服务器状态（进站 / 回到前台 / 重新联网） */
+let GATE_BUSY = false, GATE_AT = 0;
+async function checkGate(force) {
+  if (GATE_BUSY) return;
+  if (!force && Date.now() - GATE_AT < 10000) return;
+  GATE_BUSY = true;
+  try {
+    const r = await API.gate();
+    GATE_AT = Date.now();
+    if (!r || r.code !== 200) return;
+    const d = r.data || {};
+    if ((d.locked === 1 || d.locked === true) && d.text) srvNoticeShow(String(d.text));
+    else if (!d.locked && document.getElementById('srvNotice') && document.getElementById('srvNotice').classList.contains('on')) srvNoticeHide();
+  } catch (e) {} finally { GATE_BUSY = false; }
+}
+window.addEventListener('pageshow', () => checkGate(true));
+window.addEventListener('online', () => checkGate(true));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkGate(true); });
 window.__ovoBusy = (m, i) => busyCardShow(m, i);
 window.__ovoOk = () => busyCardHide();
 function modal(title, bodyHtml, footHtml) {
@@ -1881,7 +1898,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z13';
+const BUILD = '20261220Z14';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2084,11 +2101,8 @@ function startPolling() {
 /* ============ 启动 ============ */
 let booting = false;
 async function boot() {
-  // 先看官方大门状态：维护/封禁时立刻整页显示服务器原文
-  API.gate().then(r => {
-    const d = (r && r.data) || {};
-    if ((d.locked === 1 || d.locked === true) && d.text) srvNoticeShow(d.text);
-  }).catch(() => {});
+  // 每次进站先看官方大门状态：维护/封禁时立刻整页显示服务器原文
+  checkGate(true);
   if (!API.token) { renderAuth(); splashOut(); return; }
   // 应用锁：本次会话没解锁过就先停在锁屏，任何视图都不渲染
   if (lockOn() && !sessionStorage.getItem('ovo_unlocked')) { splashOut(); showLockScreen(); return; }
@@ -2173,7 +2187,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261220Z13 安全中心 ==================== */
+/* ==================== 20261220Z14 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
