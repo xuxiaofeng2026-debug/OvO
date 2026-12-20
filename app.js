@@ -21,6 +21,7 @@ const ICON = {
   back: '<svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
   emoji: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>',
   image: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>',
+  video: '<svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg>',
   mic: '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>',
   send: '<svg viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>',
   more: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>',
@@ -399,6 +400,7 @@ function chatFootHtml(type, id) {
       <div class="toolbar">
         <button title="表情" onclick="toggleEmoji()">${ICON.emoji}</button>
         <button title="图片" onclick="sendImage('${type}','${id}')">${ICON.image}</button>
+        <button title="视频" onclick="sendVideo('${type}','${id}')">${ICON.video}</button>
         <button title="发送好友名片" onclick="openCardPicker('${type}','${id}')">${ICON.card}</button>
         <button title="发送文件（文档、压缩包、视频等）" onclick="sendFile('${type}','${id}')">📎</button>
         <button class="mic-btn" title="点一下开始录音，再点一下发送" onclick="toggleVoice(this)">${ICON.mic}</button>
@@ -690,7 +692,7 @@ function msgBubble(m) {
   else if (m.type === 'video' || m.msg_type === 'video') {
     const u = mediaUrl(m, 'video');
     inner = u
-      ? `<video class="msg-video" src="${esc(viewHref(u))}" controls playsinline preload="metadata"></video>`
+      ? `<div class="vid-wrap"><video class="msg-video" src="${esc(viewHref(u))}" controls playsinline preload="metadata" onerror="this.parentNode.classList.add('dead')"></video><button class="vid-open" title="新窗口打开" onclick="event.stopPropagation();openFile('${esc(u)}','${esc('视频.' + (extOf(u) || 'mp4'))}')">↗</button><div class="vid-dead">视频加载失败，点右上角在新窗口打开</div></div>`
       : `<div class="msg-bubble muted">[视频已失效]</div>`;
     if (u) inner = `<div class="msg-bubble img-bubble">${inner}</div>`;
   }
@@ -934,6 +936,55 @@ async function sendCardTo(type, id, uid) {
     appendLocalMsg(Object.assign({}, s.data, { type: 'card', msg_type: 'card', content, card }));
     clearQuote(); toast('名片已发送'); closeModal();
   } else toast(s.msg || '发送失败');
+}
+/* ============ 上传进度提示 ============ */
+function upProgShow(title) {
+  let el = document.getElementById('upProg');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'upProg'; el.className = 'up-prog';
+    el.innerHTML = '<div class="up-row"><span class="up-title"></span><b class="up-pct">0%</b></div><div class="up-bar"><i></i></div><div class="up-tip">请不要关闭页面</div>';
+    document.body.appendChild(el);
+  }
+  el.querySelector('.up-title').textContent = title || '正在上传';
+  el.querySelector('.up-pct').textContent = '0%';
+  el.querySelector('.up-bar i').style.width = '0%';
+  el.classList.add('on');
+}
+function upProgSet(p) {
+  const el = document.getElementById('upProg'); if (!el) return;
+  const pct = Math.max(0, Math.min(100, Math.round((p || 0) * 100)));
+  el.querySelector('.up-pct').textContent = pct + '%';
+  el.querySelector('.up-bar i').style.width = pct + '%';
+}
+function upProgHide() {
+  const el = document.getElementById('upProg');
+  if (el) { el.classList.remove('on'); setTimeout(() => { try { el.remove(); } catch (e) {} }, 320); }
+}
+function sendVideo(type, id) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'video/*';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    const isVid = /^video\//.test(f.type) || /\.(mp4|mov|m4v|webm|3gp|mkv|avi)$/i.test(f.name);
+    if (!isVid) return toast('请选择视频文件');
+    if (f.size > 100 * 1024 * 1024) return toast('视频不能超过 100MB');
+    if (f.size > 60 * 1024 * 1024) toast('视频较大，上传会比较久');
+    upProgShow('正在上传视频');
+    const r = await API.upload(f, f.name, { timeout: 240000, onprogress: p => upProgSet(p) });
+    if (r.code !== 200 || !r.data || !r.data.url) {
+      upProgHide();
+      return toast(r.code === 401 ? '登录状态已失效，请退出后重新登录再发' : ('视频上传失败：' + (r.msg || '请重试')));
+    }
+    const url = r.data.url;
+    upProgShow('正在发送视频'); upProgSet(1);
+    const s = await API.sendMsg(type, id, 'video', '[视频]', Object.assign({ video: url }, quoteField()));
+    upProgHide();
+    if (s.code === 200) {
+      appendLocalMsg(Object.assign({}, s.data, { type: 'video', msg_type: 'video', content: '[视频]', video: url }));
+      clearQuote(); toast('视频已发送');
+    } else toast(s.msg || '发送失败');
+  };
+  inp.click();
 }
 function sendFile(type, id) {
   const inp = document.createElement('input'); inp.type = 'file';
@@ -1342,7 +1393,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220W';
+const BUILD = '20261220X';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;

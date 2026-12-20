@@ -16,12 +16,13 @@ const API = (() => {
   let lastForumId = null;
   const POST_CACHE = {};
   // 直传用 XMLHttpRequest：在安卓浏览器上比 fetch 稳，能拿到真实状态码和进度
-  function xhrUpload(url, headers, body, timeout) {
+  function xhrUpload(url, headers, body, timeout, onprogress) {
     return new Promise((resolve) => {
       let x;
       try { x = new XMLHttpRequest(); } catch (e) { resolve({ status: 0, text: 'ERR no-xhr' }); return; }
       x.open('POST', url, true);
       x.timeout = timeout || 120000;
+      if (onprogress && x.upload) x.upload.onprogress = (e) => { try { if (e.lengthComputable && e.total) onprogress(e.loaded / e.total); } catch (err) {} };
       Object.keys(headers).forEach(k => { try { x.setRequestHeader(k, headers[k]); } catch (e) {} });
       x.onload = () => resolve({ status: x.status, text: x.responseText || '' });
       x.onerror = () => resolve({ status: 0, text: 'ERR network (被拦截或断网)' });
@@ -322,7 +323,8 @@ const API = (() => {
     // ============ 上传（文档：POST /upload，裸字节 + 真实 Content-Type + X-File-Name） ============
     // 上传：优先浏览器直传官方服务器（不受 Vercel 4.5MB / 10s 限制），失败再回退本站代理
     // 失败时把「直传 / 代理」各自的状态写进 msg，方便一眼看出卡在哪一步
-    async upload(dataUrl, name) {
+    async upload(dataUrl, name, opts) {
+      opts = opts || {};
       let payload, mime = 'application/octet-stream';
       try {
         if (typeof dataUrl === 'string' && /^data:/.test(dataUrl)) {
@@ -348,7 +350,7 @@ const API = (() => {
           const h = { 'Content-Type': mime, 'X-File-Name': safeName, 'X-OVO-Client': OVO_CLIENT };
           if (token) h['X-Token'] = token;
           const url = OVO_DIRECT + '/upload?sharecode=' + OVO_SHARE + '&filename=' + encodeURIComponent(fileName);
-          const r = await xhrUpload(url, h, payload, 120000);
+          const r = await xhrUpload(url, h, payload, opts.timeout || 120000, opts.onprogress);
           let j = null; let raw = r.text || '';
           try { j = JSON.parse(raw); } catch (e) {}
           if (j && (j.url || (j.data && j.data.url))) {

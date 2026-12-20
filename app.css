@@ -716,3 +716,24 @@ html.is-mobile .msg-lc{max-width:min(320px,74vw)}
 .bg-chip:hover{border-color:var(--brand)}
 .bg-chip.on{border-color:var(--brand);box-shadow:0 0 0 2px rgba(91,141,239,.25);color:var(--ink)}
 @media (max-width:400px){.bg-grid{grid-template-columns:repeat(3,1fr)}}
+
+/* ==================== 20261220X 视频发送 ==================== */
+.vid-wrap{position:relative;display:inline-block;line-height:0}
+.vid-open{position:absolute;right:8px;top:8px;width:26px;height:26px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;line-height:1;display:grid;place-items:center;opacity:0;transition:.15s}
+.vid-wrap:hover .vid-open{opacity:1}
+.vid-dead{display:none;padding:10px 12px;font-size:12px;color:var(--muted);background:rgba(0,0,0,.4);border-radius:10px;line-height:1.5}
+.vid-wrap.dead .msg-video{display:none}
+.vid-wrap.dead .vid-dead{display:block}
+html.is-mobile .vid-open{opacity:.85}
+
+/* 上传进度浮层 */
+.up-prog{position:fixed;left:50%;bottom:104px;transform:translate(-50%,10px);z-index:9998;min-width:236px;max-width:86vw;
+  padding:11px 14px;border-radius:14px;background:var(--panel2);border:1px solid var(--line2);box-shadow:var(--shadow);
+  opacity:0;visibility:hidden;transition:.22s}
+.up-prog.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+.up-prog .up-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12.5px}
+.up-prog .up-title{color:var(--ink)}
+.up-prog .up-pct{color:var(--brand2);font-variant-numeric:tabular-nums}
+.up-prog .up-bar{margin-top:8px;height:5px;border-radius:3px;background:var(--panel3);overflow:hidden}
+.up-prog .up-bar i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,var(--brand),var(--brand2));transition:width .2s}
+.up-prog .up-tip{margin-top:6px;font-size:11px;color:var(--muted2)}
