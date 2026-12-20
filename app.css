@@ -927,3 +927,13 @@ html[data-theme="light"] .msg-row.me .msg-quote{background:rgba(20,26,36,.86)}
 .lock-key.ghost{font-size:12.5px;font-weight:700;color:var(--muted);background:transparent;border-color:transparent}
 .lock-ok{width:100%;height:46px;border-radius:14px}
 .lock-ok:disabled{opacity:.5}
+
+/* 自动重试中的忙碌卡片 */
+.busy-card .bc-spin{animation:bcSpin 1.6s linear infinite;background:rgba(91,141,239,.16);color:#8ab4ff}
+@keyframes bcSpin{to{transform:rotate(360deg)}}
+.busy-card.retry-now .bc-main p{color:#b9c8de}
+
+/* 登录来源标签：软件 / 网站 */
+.log-src{flex:none;font-size:10px;font-weight:800;padding:1px 6px;border-radius:6px;letter-spacing:.3px}
+.log-src.app{background:rgba(79,208,138,.16);color:#4fd08a;border:1px solid rgba(79,208,138,.4)}
+.log-src.web{background:rgba(91,141,239,.16);color:#8ab4ff;border:1px solid rgba(91,141,239,.4)}

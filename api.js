@@ -86,40 +86,64 @@ const API = (() => {
     new URLSearchParams(path.slice(i + 1)).forEach((v, k) => { query[k] = v; });
     return { url: path.slice(0, i), query };
   }
-  function markBusy(msg) { try { window.__ovoBusy && window.__ovoBusy(msg); } catch (e) {} }
+  function markBusy(msg, info) { try { window.__ovoBusy && window.__ovoBusy(msg, info); } catch (e) {} }
   function markOk() { try { window.__ovoOk && window.__ovoOk(); } catch (e) {} }
   const BUSY_RE = /官方服务器|繁忙|超时|稍后重试|无法连接|限流|502|503|504/i;
+  const RETRY_MAX = 15;          // 连不上先自动重试 15 次
+  const RETRY_GAP = 5000;        // 每次间隔 5 秒
+  const RETRY_SAFE = /^\/(login|register|profile|users|friends|friend_reqs|blocks|group_list|group_info|history|stream|coin_my|checkin|announcement|login_logs|email_my|email_code|vfeed|sticker|newyear|contributors|forum_replies)/;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  let DOWN_UNTIL = 0;   // 15 次重试都失败后，2 分钟内不再重复发起整套重试
   async function req(method, path, body) {
     const headers = { 'Content-Type': 'application/json' };
+    const isHealth = /^\/(health|login|register)/.test(path.split('?')[0]);
     const { url, query } = splitPath(path);
     const payload = Object.assign({}, query, (body && typeof body === 'object') ? body : {});
     if (method === 'GET') payload.__method = 'GET';
     let finalUrl = url.startsWith('/api/') ? url : '/api' + url;
     if (token) finalUrl += '?_t=' + encodeURIComponent(token);
-    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 20000) : 0;
-    try {
-      const res = await fetch(finalUrl, { method: 'POST', headers, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined });
-      if (tid) clearTimeout(tid);
-      if (res.status === 502 || res.status === 503 || res.status === 504) {
-        markBusy();
-        return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };
+    // 只对读请求和登录/注册做自动重试，避免重复发消息
+    const canRetry = method === 'GET' || RETRY_SAFE.test(url);
+    // 已判定服务器离线：直接返回，避免轮询把重试流程叠成一堆
+    if (canRetry && !isHealth && Date.now() < DOWN_UNTIL) return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };
+    const maxTry = canRetry ? RETRY_MAX : 1;
+    let lastMsg = '';
+    for (let attempt = 1; attempt <= maxTry; attempt++) {
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 20000) : 0;
+      let retryable = false;
+      try {
+        const res = await fetch(finalUrl, { method: 'POST', headers, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined });
+        if (tid) clearTimeout(tid);
+        if (res.status === 502 || res.status === 503 || res.status === 504) retryable = true;
+        else {
+          const j = await res.json();
+          const out = normalize(j);
+          if (out.code === 502 || out.code === 503 || BUSY_RE.test(String(out.msg || ''))) retryable = true;
+          else {
+            if (out.code === 200) { DOWN_UNTIL = 0; markOk(); }
+            if (out.code === 401) { try { localStorage.setItem('ovo_kick_at', String(Date.now())); } catch (e) {} setAuth('', null); if (typeof onUnauthorized === 'function') onUnauthorized(); }
+            return out;
+          }
+          lastMsg = out.msg || '';
+        }
+      } catch (e) {
+        if (tid) clearTimeout(tid);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return { code: -1, msg: '网络已断开，请检查网络', data: {} };
+        retryable = true;
       }
-      const j = await res.json();
-      const out = normalize(j);
-      if (out.code === 502 || out.code === 503 || BUSY_RE.test(String(out.msg || ''))) {
-        markBusy(out.msg);
-        return { code: 502, msg: out.msg || '服务器繁忙，请等待 2 分钟', data: {} };
+      if (!retryable) return { code: -2, msg: lastMsg || '服务器繁忙，请等待 2 分钟', data: {} };
+      // 别的请求已经把服务器判定为离线：本循环静默退出，不要去覆盖“等待 2 分钟”的卡片
+      if (Date.now() < DOWN_UNTIL) return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };
+      if (attempt < maxTry) {
+        markBusy(`连接失败，正在第 ${attempt}/${RETRY_MAX} 次重试…`, { retry: attempt, total: RETRY_MAX });
+        await sleep(RETRY_GAP);
       }
-      if (out.code === 200) markOk();
-      if (out.code === 401) { try { localStorage.setItem('ovo_kick_at', String(Date.now())); } catch (e) {} setAuth('', null); if (typeof onUnauthorized === 'function') onUnauthorized(); }
-      return out;
-    } catch (e) {
-      if (tid) clearTimeout(tid);
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) return { code: -1, msg: '网络已断开，请检查网络', data: {} };
-      markBusy();
-      return { code: -2, msg: '服务器繁忙，请等待 2 分钟', data: {} };
     }
+    // 15 次都失败：弹 2 分钟等待卡片，并在 2 分钟内不再重复整套重试
+    DOWN_UNTIL = Date.now() + 120000;
+    markBusy('官方服务器暂时连不上，请等待 2 分钟后再试');
+    return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };
   }
   const get = (p) => req('GET', p);
   const post = (p, b) => req('POST', p, b || {});

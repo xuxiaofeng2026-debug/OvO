@@ -268,9 +268,17 @@ function toast(msg, ms = 2200) {
   document.body.appendChild(el); setTimeout(() => el.remove(), ms);
 }
 /* ============ 官方服务器连不上：卡片提示 + 2 分钟等待倒计时 ============ */
-let BUSY_TIMER = null, BUSY_LEFT = 0;
+let BUSY_TIMER = null, BUSY_LEFT = 0, BUSY_RETRY = null;
 function renderBusyCard() {
   const el = document.getElementById('busyCard'); if (!el) return;
+  if (BUSY_RETRY) {
+    el.innerHTML = `<div class="bc-ic bc-spin">⏳</div>
+      <div class="bc-main"><b>正在重新连接</b>
+        <p>${esc(BUSY_RETRY.msg || '服务器暂时连不上，正在自动重试…')}</p>
+      </div>`;
+    el.classList.add('on');
+    return;
+  }
   const mm = Math.floor(BUSY_LEFT / 60), ss = String(BUSY_LEFT % 60).padStart(2, '0');
   el.innerHTML = `<div class="bc-ic">⚠</div>
     <div class="bc-main"><b>服务器繁忙</b>
@@ -279,10 +287,19 @@ function renderBusyCard() {
     <button class="bc-btn" onclick="busyRetry()">重试</button>`;
   el.classList.add('on');
 }
-function busyCardShow() {
+function busyCardShow(msg, info) {
   if (!document.body) return;
   let el = document.getElementById('busyCard');
   if (!el) { el = document.createElement('div'); el.id = 'busyCard'; el.className = 'busy-card'; document.body.appendChild(el); }
+  // 自动重试阶段：只显示进度，不启动 2 分钟倒计时
+  if (info && info.retry) {
+    BUSY_RETRY = { msg: msg || `服务器连接失败，正在第 ${info.retry}/${info.total} 次重试…` };
+    if (BUSY_TIMER) { clearInterval(BUSY_TIMER); BUSY_TIMER = null; }
+    BUSY_LEFT = 0;
+    renderBusyCard();
+    return;
+  }
+  BUSY_RETRY = null;
   if (!BUSY_LEFT) BUSY_LEFT = 120;
   renderBusyCard();
   if (BUSY_TIMER) return;
@@ -299,7 +316,7 @@ function busyCardShow() {
 function busyCardHide() {
   const el = document.getElementById('busyCard'); if (el) el.classList.remove('on');
   if (BUSY_TIMER) { clearInterval(BUSY_TIMER); BUSY_TIMER = null; }
-  BUSY_LEFT = 0;
+  BUSY_LEFT = 0; BUSY_RETRY = null;
 }
 async function busyRetry() {
   toast('正在重连…');
@@ -307,7 +324,7 @@ async function busyRetry() {
   if (r.code === 200) { busyCardHide(); toast('已恢复连接'); }
   else { BUSY_LEFT = 120; renderBusyCard(); toast('还是连不上，请再等一会儿'); }
 }
-window.__ovoBusy = () => busyCardShow();
+window.__ovoBusy = (m, i) => busyCardShow(m, i);
 window.__ovoOk = () => busyCardHide();
 function modal(title, bodyHtml, footHtml) {
   closeModal();
@@ -1821,7 +1838,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z9';
+const BUILD = '20261220Z10';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2108,7 +2125,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261220Z9 安全中心 ==================== */
+/* ==================== 20261220Z10 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
@@ -2122,7 +2139,16 @@ function secNewLogin() {
   if (!last) return top;
   return (String(top.ip) !== String(last.ip) || String(top.device) !== String(last.device)) ? top : null;
 }
-const secDev = l => (!l || !l.device || l.device === '未知设备') ? '网页版浏览器' : l.device;
+/* 官方登录记录里：安卓客户端会带设备名，网页/代理登录一律是“未知设备”，据此区分软件与网站 */
+const secDev = l => {
+  const d = (l && l.device ? String(l.device) : '').trim();
+  if (!d || d === '未知设备') return '网站';
+  return '软件 · ' + d;
+};
+const secIsApp = l => {
+  const d = (l && l.device ? String(l.device) : '').trim();
+  return !!d && d !== '未知设备';
+};
 function secRow(icon, label, sub, onclick, val) {
   return `<div class="sec-row" onclick="${onclick}">
     <span class="sec-ico">${icon}</span>
@@ -2147,7 +2173,6 @@ async function renderSecurityView() {
         ${secRow('✉️', '绑定邮箱', '用于找回账号、重置密码', 'secEmailModal()', '<span id="secEmailVal">…</span>')}
         ${secRow('🕘', '登录记录', '查看最近登录的时间、IP 与设备', 'secLogsModal()')}
         ${secRow('🔔', '登录提醒', '新设备登录时在应用内提醒', 'secToggleNotice()', '<span id="secNoticeVal">…</span>')}
-        ${secRow('🚪', '退出所有设备', '让其他设备上的登录状态立即失效', "secLogoutAll()")}
         ${secRow('🔁', '切换账号', '退出当前账号后用另一个账号登录', "secSwitchAccount()")}
       </div>
       <div class="sec-group">
@@ -2161,7 +2186,6 @@ async function renderSecurityView() {
         ${secRow('🗑️', '清除本机聊天记录', '清除后本机看不到历史消息，服务器不受影响', 'secClearChats()')}
         ${secRow('📄', '隐私政策', '我们收集什么、如何使用与保护', "secPolicy('privacy')")}
         ${secRow('📃', '用户守则', '社区规范与违规处理', "secPolicy('terms')")}
-        ${secRow('⚠️', '注销账号', '注销后个人信息将被删除或匿名化', "secDeleteAccount()")}
       </div>
       <div class="sec-group">
         <div class="sec-group-t">网络与诊断</div>
@@ -2234,7 +2258,7 @@ async function secLogsModal() {
   modal('登录记录', `<p class="tiny muted2 mb8">共 ${logs.length} 条，最近 20 条。发现陌生设备请立即修改密码。</p>` +
     logs.slice(0, 20).map((l, i) => `<div class="log-row">
       <div class="log-dot ${i === 0 ? 'now' : ''}"></div>
-      <div class="log-main"><b>${esc(secDev(l))}${i === 0 ? '<span class="log-now">本次</span>' : ''}</b>
+      <div class="log-main"><b><span class="log-src ${secIsApp(l) ? 'app' : 'web'}">${secIsApp(l) ? '软件' : '网站'}</span>${esc(secIsApp(l) ? (l.device || '安卓客户端') : '网页版 · 浏览器')}${i === 0 ? '<span class="log-now">本次</span>' : ''}</b>
         <small>${esc(l.time || '')} · IP ${esc(l.ip || '未知')}</small>
         <small class="log-ua">${esc(String(l.ua || '').slice(0, 70) || '无客户端信息')}</small></div>
     </div>`).join('') +
@@ -2252,15 +2276,6 @@ function secSwitchAccount() {
     API.setAuth('', null);
     try { sessionStorage.removeItem('ovo_unlocked'); } catch (e) {}
     location.hash = '#login'; location.reload();
-  });
-}
-function secLogoutAll() {
-  confirmBox('退出所有设备？其他设备上的登录状态会立即失效，当前设备也需要重新登录。', async () => {
-    await API.logout();
-    API.setAuth('', null);
-    try { sessionStorage.removeItem('ovo_unlocked'); } catch (e) {}
-    toast('已退出所有设备');
-    setTimeout(() => { location.hash = '#login'; location.reload(); }, 600);
   });
 }
 /* ---- 应用锁 ---- */
@@ -2393,16 +2408,6 @@ function secPolicy(kind) {
     <p>本守则依据《中华人民共和国网络安全法》《数据安全法》《个人信息保护法》《未成年人保护法》《民法典》《互联网信息服务管理办法》《网络信息内容生态治理规定》等法律法规制定，执行与解释适用中华人民共和国法律。</p>`;
   modal(kind === 'privacy' ? '隐私政策' : '用户守则',
     `<div class="policy-box">${kind === 'privacy' ? privacy : terms}</div>`);
-}
-function secDeleteAccount() {
-  modal('注销账号', `<div class="policy-box">
-    <p><b>注销后会发生什么</b></p>
-    <p>账号、个人资料、动态、评论与好友关系将被删除或匿名化，且无法恢复；你发布的公开内容可能以匿名形式保留以维持社区完整性。</p>
-    <p><b>注销前请确认</b></p>
-    <p>1. 账号内没有未完成的交易或纠纷；<br>2. 你已自行保存需要保留的内容；<br>3. 注销后同一账号 ID 可能无法再次注册。</p>
-    <p><b>如何申请</b></p>
-    <p>出于安全考虑，网页版不提供一键注销。请通过应用内「反馈」渠道提交注销申请，并注明账号 ID；我们将在十五个工作日内核实并处理。</p>
-  </div>`, `<button class="btn" onclick="closeModal()">知道了</button><button class="btn btn-primary" onclick="secCopyUid()">复制我的账号 ID</button>`);
 }
 function secCopyUid() {
   const me = API.getMe() || {};
