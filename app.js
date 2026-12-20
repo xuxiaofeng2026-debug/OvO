@@ -385,11 +385,10 @@ window.addEventListener('pageshow', () => checkGate(true));
 window.addEventListener('online', () => checkGate(true));
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkGate(true); });
 
-/* ============ 账号被限制（安全等级过低）：整页解封流程 ============ */
+/* ============ 账号被限制（安全等级过低）：提示页 → 跳官方解封页 ============ */
 const UB_RE = /安全等级(过低|不足|不够)|限制发帖|限制发消息|前往安全中心解封|账号解封|\/unban/i;
-let UB = { account: '', password: '' };
+const UB_OFFICIAL = 'https://a9dff57310a1c009a.app.workbuddy.host/unban?sharecode=2AADU6GCOD';
 function showUnbanScreen(reason) {
-  const me = API.getMe() || {};
   let el = document.getElementById('unbanScreen');
   if (!el) {
     el = document.createElement('div');
@@ -399,82 +398,21 @@ function showUnbanScreen(reason) {
   }
   el.innerHTML = `<div class="ub-card">
       <div class="ub-ic">🛡</div>
-      <h2>账号已被限制</h2>
-      <p class="ub-sub">你的账号安全等级过低，已限制发帖与发消息。<br>完成下面的验证即可立即解除。</p>
+      <h2>账号安全等级过低</h2>
+      <p class="ub-sub">你的账号因安全等级过低，已被限制发帖与发消息。<br>完成官方安全验证后限制会立即解除。</p>
       ${reason ? `<div class="ub-reason" id="ubReason"></div>` : ''}
-      <div class="ub-steps"><span class="on">① 账号密码</span><span>② 人机验证</span><span>③ 邮箱验证码</span></div>
-
-      <div id="ubStep1">
-        <div class="field"><label>账号 ID / 邮箱</label><input id="ubAccount" placeholder="输入账号 ID 或邮箱" value="${esc(me.name || '')}"></div>
-        <div class="field"><label>密码</label><input id="ubPassword" type="password" placeholder="输入当前密码"></div>
-        <div class="ub-msg" id="ubMsg1"></div>
-        <button class="btn btn-primary btn-block" id="ubNext">下一步：安全验证</button>
-      </div>
-
-      <div id="ubStep2" class="hidden">
-        <div class="ub-q">人机验证：<b id="ubQuestion"></b></div>
-        <div class="ub-tip" id="ubEmailTip"></div>
-        <div class="field"><label>验证题答案</label><input id="ubAnswer" placeholder="请输入上题答案"></div>
-        <div class="field"><label>邮箱验证码</label><input id="ubCode" inputmode="numeric" maxlength="6" placeholder="6 位数字验证码"></div>
-        <div class="ub-msg" id="ubMsg2"></div>
-        <button class="btn btn-primary btn-block" id="ubConfirm">确认解封</button>
-        <button class="btn btn-block mt8" id="ubBack">返回上一步</button>
-      </div>
-
+      <a class="btn btn-primary btn-block ub-go" href="${UB_OFFICIAL}" rel="noopener">前往安全中心解封</a>
       <div class="ub-foot">
         <button class="ub-link" onclick="hideUnbanScreen()">稍后再说</button>
-        <span>·</span>
-        <a class="ub-link" href="https://a9dff57310a1c009a.app.workbuddy.host/unban?sharecode=2AADU6GCOD" target="_blank" rel="noopener">打开官方解封页</a>
       </div>
     </div>`;
   if (reason) { const r = document.getElementById('ubReason'); if (r) r.textContent = reason; }
   el.classList.add('on');
   document.documentElement.classList.add('srv-lock');
-  const st1 = document.getElementById('ubStep1'), st2 = document.getElementById('ubStep2');
-  if (st1) st1.classList.remove('hidden');
-  if (st2) st2.classList.add('hidden');
-  const nx = document.getElementById('ubNext');
-  if (nx) nx.onclick = ubNext;
-  const cf = document.getElementById('ubConfirm');
-  if (cf) cf.onclick = ubConfirm;
-  const bk = document.getElementById('ubBack');
-  if (bk) bk.onclick = () => { st1.classList.remove('hidden'); st2.classList.add('hidden'); };
 }
 function hideUnbanScreen() {
   const el = document.getElementById('unbanScreen'); if (el) el.classList.remove('on');
   document.documentElement.classList.remove('srv-lock');
-}
-async function ubNext() {
-  const acc = (document.getElementById('ubAccount').value || '').trim();
-  const pwd = document.getElementById('ubPassword').value || '';
-  const msg = document.getElementById('ubMsg1'); const btn = document.getElementById('ubNext');
-  if (!acc || !pwd) { msg.className = 'ub-msg err'; msg.textContent = '请填写账号和密码'; return; }
-  btn.disabled = true; btn.textContent = '验证中…'; msg.textContent = '';
-  const r = await API.unbanChallenge(acc, pwd);
-  btn.disabled = false; btn.textContent = '下一步：安全验证';
-  if (r.code !== 200) { msg.className = 'ub-msg err'; msg.textContent = r.msg || '验证失败，请检查账号密码'; return; }
-  UB.account = acc; UB.password = pwd;
-  document.getElementById('ubStep1').classList.add('hidden');
-  document.getElementById('ubStep2').classList.remove('hidden');
-  document.getElementById('ubQuestion').textContent = r.data.question || '';
-  document.getElementById('ubEmailTip').textContent = '验证码已发送到 ' + (r.data.email_masked || '你的邮箱');
-  document.querySelectorAll('.ub-steps span').forEach((x, i) => x.classList.toggle('on', i <= 1));
-}
-async function ubConfirm() {
-  const ans = (document.getElementById('ubAnswer').value || '').trim();
-  const code = (document.getElementById('ubCode').value || '').trim();
-  const msg = document.getElementById('ubMsg2'); const btn = document.getElementById('ubConfirm');
-  if (!ans || !code) { msg.className = 'ub-msg err'; msg.textContent = '请填写验证题答案和邮箱验证码'; return; }
-  btn.disabled = true; btn.textContent = '处理中…'; msg.textContent = '';
-  const r = await API.unban(UB.account, UB.password, ans, code);
-  btn.disabled = false; btn.textContent = '确认解封';
-  if (r.code !== 200) { msg.className = 'ub-msg err'; msg.textContent = r.msg || '解封失败，请重试'; return; }
-  if (r.data && r.data.unbanned) {
-    msg.className = 'ub-msg ok'; msg.textContent = '解封成功！账号已恢复正常，正在刷新…';
-    setTimeout(() => location.reload(), 1200);
-  } else {
-    msg.className = 'ub-msg ok'; msg.textContent = '你的账号当前未被限制，无需解封。';
-  }
 }
 window.__ovoRestricted = (msg) => {
   try { if (sessionStorage.getItem('ovo_unban_shown') === '1') return; sessionStorage.setItem('ovo_unban_shown', '1'); } catch (e) {}
@@ -2006,7 +1944,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z17';
+const BUILD = '20261220Z18';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2295,7 +2233,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261220Z17 安全中心 ==================== */
+/* ==================== 20261220Z18 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
@@ -2373,7 +2311,7 @@ async function renderSecurityView() {
       </div>
       <div class="sec-group">
         <div class="sec-group-t">账号限制</div>
-        ${secRow('🛡', '账号解封', '安全等级过低被限制发帖/发消息时，在这里验证解封', 'showUnbanScreen()')}
+        ${secRow('🛡', '账号解封', '安全等级过低被限制发帖/发消息时，从这里去官方解封', 'showUnbanScreen()')}
       </div>
       <div class="sec-group">
         <div class="sec-group-t">应用锁</div>
