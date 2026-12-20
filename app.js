@@ -328,7 +328,7 @@ async function busyRetry() {
   else { BUSY_LEFT = 120; renderBusyCard(); toast('还是连不上，请再等一会儿'); }
 }
 /* ============ 服务器返回了文字（维护/封禁）：独立整页显示原因 ============ */
-let SRV_TEXT = '';
+let SRV_TEXT = '', SRV_POLL = null;
 function srvNoticeShow(text) {
   const t = String(text || '').trim(); if (!t) return;
   SRV_TEXT = t;
@@ -342,40 +342,33 @@ function srvNoticeShow(text) {
         <h2>服务器提示</h2>
         <p class="srv-sub">这是官方服务器返回的原文，不是你的网络问题</p>
         <div class="srv-text" id="srvText"></div>
-        <div class="srv-time" id="srvTime"></div>
         <div class="srv-btns">
-          <button class="btn btn-primary" onclick="srvNoticeRetry()">重新连接</button>
           <button class="btn" onclick="srvNoticeHide()">稍后再说</button>
         </div>
-        <p class="srv-foot">如果原文写着维护，请等维护结束后再点「重新连接」</p>
+        <p class="srv-foot">服务器恢复后本页会自动消失</p>
       </div>`;
     document.body.appendChild(el);
   }
   const tx = document.getElementById('srvText'); if (tx) tx.textContent = t;
-  const tm = document.getElementById('srvTime');
-  if (tm) { const d = new Date(); tm.textContent = '收到时间 ' + d.toLocaleString('zh-CN', { hour12: false }); }
   el.classList.add('on');
   document.documentElement.classList.add('srv-lock');
   busyCardHide();
+  // 没有“重新连接”按钮了：后台每 15 秒问一次 gate，解封就自动收起
+  if (!SRV_POLL) SRV_POLL = setInterval(async () => {
+    if (!document.getElementById('srvNotice') || !document.getElementById('srvNotice').classList.contains('on')) return;
+    const r = await API.gate().catch(() => null);
+    const d = (r && r.data) || {};
+    if (r && r.code === 200 && !d.locked) { srvNoticeHide(); toast('服务器已恢复'); }
+  }, 15000);
 }
 function srvNoticeHide() {
   const el = document.getElementById('srvNotice'); if (el) el.classList.remove('on');
   document.documentElement.classList.remove('srv-lock');
-}
-async function srvNoticeRetry() {
-  toast('正在重新连接…');
-  const r = await API.gate();
-  const d = (r && r.data) || {};
-  if (r.code === 200 && !d.locked) {
-    srvNoticeHide(); toast('服务器已恢复');
-    if (!document.getElementById('app') || !document.getElementById('app').children.length) boot();
-    return;
-  }
-  if (d && d.text) srvNoticeShow(d.text); else toast('还是连不上，稍后再试');
+  if (SRV_POLL) { clearInterval(SRV_POLL); SRV_POLL = null; }
 }
 window.__ovoSrvNotice = srvNoticeShow;
 window.__ovoBusy = (m, i) => busyCardShow(m, i);
-window.__ovoOk = () => busyCardHide();   // 服务器原文页只由用户操作或 gate 恢复来关闭
+window.__ovoOk = () => busyCardHide();
 function modal(title, bodyHtml, footHtml) {
   closeModal();
   const m = document.createElement('div'); m.className = 'mask';
@@ -1888,7 +1881,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z12';
+const BUILD = '20261220Z13';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2180,7 +2173,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261220Z12 安全中心 ==================== */
+/* ==================== 20261220Z13 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
