@@ -554,13 +554,13 @@ function showWinDownload() {
       <div class="wo-top"><b>便携版</b><span class="wo-badge">免安装</span></div>
       <p>解压即用，随拷随用，不写注册表，适合放 U 盘。</p>
       <a class="btn btn-primary btn-block" href="${base}-portable.zip" download="OVO聊天-便携版-${esc(v)}.zip" onclick="winDownloadStart()">下载便携版压缩包（.zip）</a>
-      <div class="wo-sub">解压后双击「一键解除锁定并启动.bat」<span>·</span><a href="${base}-portable.exe" download="OVO聊天-便携版-${esc(v)}.exe">直接下载 .exe</a></div>
+      <div class="wo-sub">解压后双击「一键解除锁定并启动.bat」&nbsp;·&nbsp;<a href="${base}-portable.exe" download="OVO聊天-便携版-${esc(v)}.exe">直接下载 .exe</a></div>
     </div>
     <div class="win-opt">
       <div class="wo-top"><b>安装版</b><span class="wo-badge brand">推荐</span></div>
       <p>安装后常驻系统，自动创建桌面与开始菜单快捷方式，长期使用更省心。</p>
       <a class="btn btn-primary btn-block" href="${base}-setup.zip" download="OVO聊天-安装版-${esc(v)}.zip" onclick="winDownloadStart()">下载安装版压缩包（.zip）</a>
-      <div class="wo-sub">解压后双击安装程序<span>·</span><a href="${base}-setup.exe" download="OVO聊天-${esc(v)}-x64.exe">直接下载 .exe</a></div>
+      <div class="wo-sub">解压后双击安装程序&nbsp;·&nbsp;<a href="${base}-setup.exe" download="OVO聊天-${esc(v)}-x64.exe">直接下载 .exe</a></div>
     </div>
     <div class="win-faq">
       <b>下载被拦截 / 提示「通常不会下载」？</b>
