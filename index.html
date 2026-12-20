@@ -18,11 +18,32 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0e1116">
-<link rel="stylesheet" href="./app.css?v=20261220U">
+<link rel="stylesheet" href="./app.css?v=20261220V">
+<style>
+/* 首屏加载：环形进度（内联，保证 JS 还没跑就能看到） */
+#splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+  background:radial-gradient(circle at 50% 35%,#1b2433 0%,#0e1116 62%);color:#e7ecf5;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  transition:opacity .32s ease,visibility .32s ease}
+#splash.out{opacity:0;visibility:hidden}
+#splash .sp-wrap{position:relative;width:92px;height:92px;display:grid;place-items:center}
+#splash .sp-ring{position:absolute;inset:0;border-radius:50%;border:3px solid rgba(127,150,190,.22);border-top-color:#5b8def;border-right-color:#8ab4ff;
+  animation:spSpin .85s linear infinite}
+#splash .sp-ring2{position:absolute;inset:11px;border-radius:50%;border:2px solid rgba(127,150,190,.14);border-bottom-color:#5b8def;
+  animation:spSpin 1.5s linear reverse infinite}
+#splash .sp-logo{width:52px;height:52px;border-radius:15px;background:#fff;display:grid;place-items:center;overflow:hidden}
+#splash .sp-logo img{width:100%;height:100%;object-fit:contain;display:block}
+#splash p{font-size:13px;letter-spacing:.5px;color:#9fb0c9;margin:0}
+#splash .sp-dots::after{content:"";animation:spDots 1.2s steps(4,end) infinite}
+@keyframes spSpin{to{transform:rotate(360deg)}}
+@keyframes spDots{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+@media (prefers-reduced-motion:reduce){#splash .sp-ring,#splash .sp-ring2{animation:none}}
+</style>
 </head>
 <body>
+<div id="splash"><div class="sp-wrap"><div class="sp-ring"></div><div class="sp-ring2"></div><div class="sp-logo"><img src="/ovo-icon.png" alt="OVO"></div></div><p>正在进入聊天室<span class="sp-dots"></span></p></div>
 <div id="app"></div>
-<script src="./api.js?v=20261220U"></script>
-<script src="./app.js?v=20261220U"></script>
+<script src="./api.js?v=20261220V"></script>
+<script src="./app.js?v=20261220V"></script>
 </body>
 </html>

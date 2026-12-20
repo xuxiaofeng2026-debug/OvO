@@ -681,3 +681,14 @@ html.is-mobile .mnav-item .badge.green{background:#25c26e}
 .msg-row.me .lc-thumb{background:rgba(255,255,255,.22)}
 .msg-row.me .lc-cap{color:#fff}
 html.is-mobile .msg-lc{max-width:min(320px,74vw)}
+
+/* ==================== 20261220V 加载提速 ==================== */
+.chat-loading{height:100%;min-height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--muted)}
+.chat-loading p{font-size:12.5px;letter-spacing:.4px;margin:0}
+.ring{width:34px;height:34px;border-radius:50%;border:3px solid rgba(127,150,190,.22);border-top-color:var(--brand);border-right-color:#8ab4ff;animation:ringSpin .8s linear infinite;display:inline-block}
+@keyframes ringSpin{to{transform:rotate(360deg)}}
+.more-hint{text-align:center;font-size:11.5px;color:var(--muted);padding:10px 0 6px}
+/* 消息区滚动更顺，避免长列表重绘卡顿 */
+.chat-body{overscroll-behavior:contain;contain:layout paint}
+.msg-img{content-visibility:auto}
+@media (prefers-reduced-motion:reduce){.ring{animation:none}}
