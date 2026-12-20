@@ -1508,7 +1508,14 @@ function hydrateLinkCards(root) {
     const url = el.dataset.url;
     const hit = lcGet(url);
     if (hit) lcApply(el, hit);
-    else lcFetch(url).then(m => lcApply(el, m));
+    else lcFetch(url).then(m => {
+      if (m) return lcApply(el, m);
+      // 识别不到网页内容：标题退回域名，并提示这是可点的链接
+      const t = el.querySelector('.lc-title'), d = el.querySelector('.lc-desc'), u = el.querySelector('.lc-url');
+      if (t) t.textContent = lcHost(url);
+      if (d) d.textContent = '点击打开链接';
+      if (u) u.textContent = url.replace(/^https?:\/\//i, '');
+    });
   });
 }
 function appendLocalMsg(m) {
@@ -1813,7 +1820,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z7';
+const BUILD = '20261220Z8';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
