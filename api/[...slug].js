@@ -91,6 +91,8 @@ async function guestToken() {
 /* ================= 应用版：GitHub Releases 实时版本 / 安装包 ================= */
 const APP_REPOS = { android: 'rswmovo/ovo-chatslo-android', ios: 'rswmovo/ovo-chatslo-ios' };
 const APP_EXT = { android: 'apk', ios: 'ipa' };
+// 电脑版：仓库名可能还没建，按顺序探测；资源名约定 *-portable.exe / *-setup.exe
+const WIN_REPOS = ['rswmovo/ovo-chatslo-desktop', 'rswmovo/ovo-chatslo-pc', 'rswmovo/ovo-chatslo-windows'];
 
 async function ghLatest(repo, timeout) {
   // 不走 GitHub API（有速率限制），直接读 releases/latest 的 302 跳转拿 tag
@@ -115,6 +117,7 @@ async function ghLatest(repo, timeout) {
 
 async function handleGhRel(req, res, which) {
   const p = String(which || 'android').toLowerCase();
+  if (p === 'win') return handleWinRel(req, res, String((req.query && (Array.isArray(req.query.kind) ? req.query.kind[0] : req.query.kind)) || ''));
   const repo = APP_REPOS[p];
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600');
@@ -144,8 +147,59 @@ async function fetchAsset(url, depth) {
   return r;
 }
 
+
+/* 电脑版：便携版 / 安装版两个 exe */
+async function winLatest() {
+  for (const repo of WIN_REPOS) {
+    try {
+      const info = await ghLatest(repo);
+      if (info && info.tag) return { repo, tag: info.tag, version: String(info.tag).replace(/^v/i, '') };
+    } catch (e) {}
+  }
+  return null;
+}
+function winAssetName(version, kind) {
+  return 'ovo-chatslo-desktop-' + version + (kind === 'installer' ? '-setup.exe' : '-portable.exe');
+}
+async function handleWinRel(req, res) {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=600');
+  try {
+    const info = await winLatest();
+    if (!info) { res.statusCode = 404; return res.end(JSON.stringify({ ok: false, error: '电脑版安装包还在制作中，稍后再来' })); }
+    res.end(JSON.stringify({
+      ok: true, platform: 'win', repo: info.repo, tag: info.tag, version: info.version,
+      portable: { name: winAssetName(info.version, 'portable'), url: 'https://github.com/' + info.repo + '/releases/download/' + encodeURIComponent(info.tag) + '/' + encodeURIComponent(winAssetName(info.version, 'portable')) },
+      installer: { name: winAssetName(info.version, 'installer'), url: 'https://github.com/' + info.repo + '/releases/download/' + encodeURIComponent(info.tag) + '/' + encodeURIComponent(winAssetName(info.version, 'installer')) },
+    }));
+  } catch (e) {
+    res.statusCode = 502;
+    res.end(JSON.stringify({ ok: false, error: e.message || '读取失败' }));
+  }
+}
+async function handleWinDl(req, res, kind) {
+  const k = kind === 'installer' ? 'installer' : 'portable';
+  try {
+    const info = await winLatest();
+    if (!info) { res.statusCode = 404; return res.end('电脑版安装包还在制作中，稍后再来'); }
+    const name = winAssetName(info.version, k);
+    const url = 'https://github.com/' + info.repo + '/releases/download/' + encodeURIComponent(info.tag) + '/' + encodeURIComponent(name);
+    const r = await fetchAsset(url, 0);
+    if (r.status !== 200) { res.statusCode = 502; return res.end('安装包下载失败：' + r.status); }
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', 'attachment; filename="' + name + '"');
+    res.setHeader('Content-Length', String(r.buf.length));
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    res.end(r.buf);
+  } catch (e) {
+    res.statusCode = 502;
+    res.end('安装包下载失败：' + (e.message || 'error'));
+  }
+}
+
 async function handleAppDl(req, res, which) {
   const p = String(which || 'android').toLowerCase();
+  if (p === 'win') return handleWinDl(req, res, String((req.query && (Array.isArray(req.query.kind) ? req.query.kind[0] : req.query.kind)) || 'portable'));
   const repo = APP_REPOS[p];
   if (!repo) { res.statusCode = 400; return res.end('未知平台'); }
   try {

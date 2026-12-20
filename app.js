@@ -495,14 +495,10 @@ async function checkAppCard(force) {
       if (j && j.ok) info = j;
     } catch (e) {}
   }
-  const key = 'ovo_appshown_' + p;
   const lastVer = localStorage.getItem('ovo_appver_' + p) || '';
   const isNew = !!(info && lastVer && verCmp(info.version, lastVer) > 0);
-  let shownThis = false;
-  try { shownThis = sessionStorage.getItem(key) === '1'; } catch (e) {}
-  if (!force && shownThis && !isNew) return;
+  // 每次进入网站都弹一次（不再按会话节流）
   showAppCard(p, info, isNew);
-  try { sessionStorage.setItem(key, '1'); } catch (e) {}
   if (info && info.version) localStorage.setItem('ovo_appver_' + p, info.version);
 }
 function showAppCard(p, info, isNew) {
@@ -512,16 +508,19 @@ function showAppCard(p, info, isNew) {
   const verLine = ver ? `最新版本 v${esc(ver)}` : '版本读取中…';
   let body;
   if (p === 'desktop') {
-    body = `<div class="ac-ic">💻</div>
+    body = `<div class="ac-ic"><img src="/ovo-icon.png" alt="OVO"></div>
       <div class="ac-main">
-        <b>暂无电脑版安装</b>
-        <p>电脑版还在开发中，暂时只有网页版。用手机打开本网站可以下载安卓 / iOS 应用版。</p>
+        <b>下载 OVO 电脑版</b>
+        <p>提供便携版与安装版，选择适合你的方式。</p>
       </div>
       <button class="ac-x" onclick="hideAppCard()" aria-label="关闭">×</button>
-      <div class="ac-btns"><button class="btn btn-primary" onclick="hideAppCard()">知道了</button></div>`;
+      <div class="ac-btns">
+        <button class="btn btn-primary" onclick="hideAppCard();showWinDownload()">下载电脑版</button>
+        <button class="btn" onclick="hideAppCard()">继续用网页版</button>
+      </div>`;
   } else {
     const isIos = p === 'ios';
-    body = `<div class="ac-ic">${isIos ? '📱' : '🤖'}</div>
+    body = `<div class="ac-ic"><img src="/ovo-icon.png" alt="OVO"></div>
       <div class="ac-main">
         <b>建议使用${isIos ? ' iOS ' : '安卓'}应用版</b>
         <p>${isIos ? '消息推送更及时，功能与网页版同步。' : '消息更及时，聊天、视频、论坛都在一个 App 里。'}</p>
@@ -538,6 +537,47 @@ function showAppCard(p, info, isNew) {
   el.classList.add('on');
 }
 function hideAppCard() { const el = document.getElementById('appCard'); if (el) el.classList.remove('on'); }
+
+
+/* ============ 电脑版下载：便携版 / 安装版 ============ */
+function showWinDownload() {
+  let el = document.getElementById('winScreen');
+  if (!el) { el = document.createElement('div'); el.id = 'winScreen'; el.className = 'win-screen'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="win-head">
+      <img class="win-logo" src="/ovo-icon.png" alt="OVO">
+      <div><b>下载 OVO 电脑版</b><p>选择便携版或安装版</p></div>
+      <button class="ac-x" onclick="hideWinDownload()" aria-label="关闭">×</button>
+    </div>
+    <div class="win-opt">
+      <div class="wo-top"><b>便携版</b><span class="wo-badge">免安装</span></div>
+      <p>内存占用小，解压即可使用，打开快捷、随拷随用，不写注册表。</p>
+      <button class="btn btn-primary btn-block" onclick="winDownload('portable')">下载便携版 .exe</button>
+    </div>
+    <div class="win-opt">
+      <div class="wo-top"><b>安装版</b><span class="wo-badge brand">推荐</span></div>
+      <p>功能更多、更好用，安装后常驻系统；内存占用偏大，每次进入网站也会推荐你安装。</p>
+      <button class="btn btn-primary btn-block" onclick="winDownload('installer')">下载安装版 .exe</button>
+    </div>
+    <div class="win-note">安装包由 GitHub Releases 实时提供，下载走本站中转，不需要能打开 GitHub。</div>
+    <button class="ub-link win-later" onclick="hideWinDownload()">稍后再说</button>`;
+  el.classList.add('on');
+  document.documentElement.classList.add('srv-lock');
+}
+function hideWinDownload() {
+  const el = document.getElementById('winScreen'); if (el) el.classList.remove('on');
+  document.documentElement.classList.remove('srv-lock');
+}
+async function winDownload(kind) {
+  toast('正在准备下载…');
+  try {
+    const r = await fetch('/api/ghrel?p=win&kind=' + kind, { cache: 'no-store' });
+    const j = await r.json();
+    if (!j || !j.ok) { toast(j && j.error ? j.error : '电脑版安装包还在制作中，稍后再来'); return; }
+    location.href = '/api/appdl?p=win&kind=' + kind;
+  } catch (e) {
+    toast('网络异常，请稍后重试');
+  }
+}
 
 window.__ovoBusy = (m, i) => busyCardShow(m, i);
 window.__ovoOk = () => busyCardHide();
@@ -2056,7 +2096,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261221Z19';
+const BUILD = '20261221Z20';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2366,7 +2406,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z19 安全中心 ==================== */
+/* ==================== 20261221Z20 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
