@@ -400,6 +400,9 @@ module.exports = async function handler(req, res) {
     const p0 = first(q.p) || parts.slice(1).join('/');
     pathname = '/data/uploads/' + p0;
     binary = true;
+  } else if (parts[0] === 'oapi') {
+    // 安全中心解封接口在官方的 /oapi/* 下，本站没有这个目录，借代理转发
+    pathname = '/oapi/' + parts.slice(1).join('/');
   } else {
     pathname = '/api/' + parts.join('/');
   }

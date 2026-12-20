@@ -108,6 +108,12 @@ const API = (() => {
   }
   function notifySrv(text) { try { window.__ovoSrvNotice && window.__ovoSrvNotice(text); } catch (e) {} }
   const BUSY_RE = /官方服务器|繁忙|超时|稍后重试|无法连接|限流|502|503|504/i;
+  // 账号被限制（安全等级过低）：官方会在错误里带“去安全中心解封”的说明
+  const UNBAN_RE = /安全等级(过低|不足|不够)|限制发帖|限制发消息|前往安全中心解封|账号解封|\/unban/i;
+  function notifyRestricted(msg) {
+    if (!msg || !UNBAN_RE.test(String(msg))) return;
+    try { window.__ovoRestricted && window.__ovoRestricted(String(msg)); } catch (e) {}
+  }
   const RETRY_MAX = 15;          // 连不上先自动重试 15 次
   const RETRY_GAP = 5000;        // 每次间隔 5 秒
   const RETRY_SAFE = /^\/(login|register|profile|users|friends|friend_reqs|blocks|group_list|group_info|history|stream|coin_my|checkin|announcement|login_logs|email_my|email_code|vfeed|sticker|newyear|contributors|forum_replies)/;
@@ -120,7 +126,7 @@ const API = (() => {
     const payload = Object.assign({}, query, (body && typeof body === 'object') ? body : {});
     if (method === 'GET') payload.__method = 'GET';
     let finalUrl = url.startsWith('/api/') ? url : '/api' + url;
-    if (token) finalUrl += '?_t=' + encodeURIComponent(token);
+    if (token && !(opts && opts.noToken)) finalUrl += '?_t=' + encodeURIComponent(token);
     // 只对读请求和登录/注册做自动重试，避免重复发消息
     const canRetry = !(opts && opts.noRetry) && (method === 'GET' || RETRY_SAFE.test(url));
     // 已判定服务器离线：直接返回，避免轮询把重试流程叠成一堆
@@ -151,6 +157,7 @@ const API = (() => {
           if (out.code === 502 || out.code === 503 || BUSY_RE.test(String(out.msg || ''))) retryable = true;
           else {
             if (out.code === 200) { DOWN_UNTIL = 0; markOk(); }
+            if (out.code !== 200) notifyRestricted(out.msg || '');
             if (out.code === 401) { try { localStorage.setItem('ovo_kick_at', String(Date.now())); } catch (e) {} setAuth('', null); if (typeof onUnauthorized === 'function') onUnauthorized(); }
             return out;
           }
@@ -236,6 +243,9 @@ const API = (() => {
     get token() { return token; },
     ping: () => get('/health'),
     gate: () => req('GET', '/gate', null, { noRetry: true }),   // 进门检查只探一次，别卡 75 秒
+    // 安全中心解封（官方 /oapi/*）：① 验证密码换人机题 + 发邮箱码 ② 提交答案与验证码
+    unbanChallenge: (account, password) => req('POST', '/oapi/unban_challenge', { account, password }, { noToken: true, noRetry: true }),
+    unban: (account, password, answer, code) => req('POST', '/oapi/unban', { account, password, answer, code }, { noToken: true, noRetry: true }),
     login, register, profile, updateProfile, users, searchUser: users,
     async linkMeta(url) { try { const r = await fetch('/api/linkmeta?url=' + encodeURIComponent(url)); return await r.json(); } catch (e) { return { ok: false, error: '网络错误' }; } },
 
