@@ -1813,7 +1813,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z5';
+const BUILD = '20261220Z6';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2089,6 +2089,10 @@ boot();
     if (++n > 20) { clearInterval(t); return; }
     if (!API.token || !document.querySelector('.shell')) return;
     clearInterval(t);
-    try { openFriendCard(Number(addUid)); } catch (e) {}
+    /* 先切到「好友」页，再填右侧名片，否则名片填进隐藏容器看不到 */
+    try { S.view = 'friends'; renderFriendsView(); } catch (e) {}
+    setTimeout(() => {
+      try { openFriendCard(Number(addUid)); toast('已打开 TA 的名片，可直接加好友'); } catch (e) {}
+    }, 700);
   }, 400);
 })();
