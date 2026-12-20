@@ -370,7 +370,7 @@ function renderAuthForm(mode) {
       const btn = $('#authSubmit'); btn.disabled = true; btn.textContent = '登录中…';
       const r = await API.login($('#aUid').value.trim(), $('#aPwd').value);
       btn.disabled = false; btn.textContent = '登 录';
-      if (r.code === 200) { API.setAuth(r.data.token, r.data); location.hash = '#chat'; await boot(); }
+      if (r.code === 200) { API.setAuth(r.data.token, r.data); secMarkWebLogin(); location.hash = '#chat'; await boot(); }
       else $('#authErr').textContent = r.msg || '登录失败';
     };
     $('#aPwd').onkeydown = e => { if (e.key === 'Enter') $('#authSubmit').click(); };
@@ -396,7 +396,7 @@ function renderAuthForm(mode) {
       const r = await API.register({ email: $('#rEmail').value.trim(), code: $('#rCode').value.trim(), nickname: $('#rNick').value.trim(), password: $('#rPwd').value });
       if (r.code === 200) {
         // 注册成功后官方可能直接返回 token，否则引导登录
-        if (r.data.token) { API.setAuth(r.data.token, API.normUser(r.data.user || r.data)); location.hash = '#chat'; boot(); }
+        if (r.data.token) { API.setAuth(r.data.token, API.normUser(r.data.user || r.data)); secMarkWebLogin(); location.hash = '#chat'; boot(); }
         else { $('#authErr').style.color = 'var(--green)'; $('#authErr').textContent = '注册成功，请切换到登录页登录'; }
       } else $('#authErr').textContent = r.msg || '注册失败';
     };
@@ -1838,7 +1838,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z10';
+const BUILD = '20261220Z11';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2125,7 +2125,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261220Z10 安全中心 ==================== */
+/* ==================== 20261220Z11 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
@@ -2139,16 +2139,42 @@ function secNewLogin() {
   if (!last) return top;
   return (String(top.ip) !== String(last.ip) || String(top.device) !== String(last.device)) ? top : null;
 }
-/* 官方登录记录里：安卓客户端会带设备名，网页/代理登录一律是“未知设备”，据此区分软件与网站 */
-const secDev = l => {
-  const d = (l && l.device ? String(l.device) : '').trim();
-  if (!d || d === '未知设备') return '网站';
-  return '软件 · ' + d;
-};
-const secIsApp = l => {
+/* 登录来源判定：
+   网页版每次登录/注册成功，都会把「本次登录记录的时间戳」写进本机 ovo_web_logins 作为标记，
+   有标记 = 网站登录；没有标记 = 软件（App）登录。
+   老记录（还没有标记机制时）退回旧规则：官方记录里 device 有设备名才算软件。 */
+function secWebKey(l) { return String((l && (l.ts || l.time)) || ''); }
+function secWebSet() {
+  try { return new Set((JSON.parse(localStorage.getItem('ovo_web_logins') || '[]') || []).map(String)); }
+  catch (e) { return new Set(); }
+}
+function secMarkWebLogin() {
+  API.loginLogs().then(r => {
+    if (r.code !== 200) return;
+    const logs = (r.data && r.data.logs) || [];
+    const top = logs[0]; if (!top) return;
+    const arr = [];
+    try { (JSON.parse(localStorage.getItem('ovo_web_logins') || '[]') || []).forEach(x => arr.push(String(x))); } catch (e) {}
+    const firstTime = localStorage.getItem('ovo_web_mark_v1') !== '1';
+    // 首次启用标记：把历史上 device 为空的记录一并补成“网站”（App 登录会带设备名）
+    if (firstTime) logs.forEach(l => {
+      const d = String(l.device || '').trim();
+      if (!d || d === '未知设备') { const kk = secWebKey(l); if (kk && !arr.includes(kk)) arr.push(kk); }
+    });
+    const k = secWebKey(top);
+    if (k && !arr.includes(k)) arr.push(k);
+    try {
+      localStorage.setItem('ovo_web_logins', JSON.stringify(arr.slice(-300)));
+      localStorage.setItem('ovo_web_mark_v1', '1');
+    } catch (e) {}
+  }).catch(() => {});
+}
+const secDev = l => secIsApp(l) ? ('软件' + ((l && l.device && l.device !== '未知设备') ? ' · ' + l.device : '')) : '网站';
+function secIsApp(l) {
+  if (localStorage.getItem('ovo_web_mark_v1') === '1') return !secWebSet().has(secWebKey(l));
   const d = (l && l.device ? String(l.device) : '').trim();
   return !!d && d !== '未知设备';
-};
+}
 function secRow(icon, label, sub, onclick, val) {
   return `<div class="sec-row" onclick="${onclick}">
     <span class="sec-ico">${icon}</span>
@@ -2203,8 +2229,9 @@ async function renderSecurityView() {
   const lv = $('#secLockVal'); if (lv) lv.textContent = lockOn() ? '已开启' : '未开启';
   const av = $('#secAutoVal'); if (av) av.textContent = localStorage.getItem('ovo_autolock') === '0' ? '已关闭' : '开启';
   const nv = $('#secNoticeVal'); if (nv) nv.textContent = localStorage.getItem('ovo_login_notice') === '0' ? '已关闭' : '开启';
-  // 登录记录 → 异常提示
+  // 登录记录 → 异常提示（顺便给本次网页登录打上“网站”标记）
   const r = await API.loginLogs();
+  if (r.code === 200) secMarkWebLogin();
   if (r.code === 200) {
     SEC.logs = (r.data && r.data.logs) || [];
     SEC.at = Date.now();
