@@ -92,7 +92,10 @@ async function guestToken() {
 const APP_REPOS = { android: 'rswmovo/ovo-chatslo-android', ios: 'rswmovo/ovo-chatslo-ios' };
 const APP_EXT = { android: 'apk', ios: 'ipa' };
 // 电脑版：仓库名可能还没建，按顺序探测；资源名约定 *-portable.exe / *-setup.exe
-const WIN_REPOS = ['rswmovo/ovo-chatslo-desktop', 'rswmovo/ovo-chatslo-pc', 'rswmovo/ovo-chatslo-windows'];
+// 电脑版安装包放在本站仓库的 release 里（desktop-3.0.55）：便携版 / 安装版两个 exe
+const WIN_REPO = 'xuxiaofeng2026-debug/OvO';
+const WIN_TAG = 'desktop-3.0.55';
+const WIN_VERSION = '3.0.55';
 
 async function ghLatest(repo, timeout) {
   // 不走 GitHub API（有速率限制），直接读 releases/latest 的 302 跳转拿 tag
@@ -150,13 +153,7 @@ async function fetchAsset(url, depth) {
 
 /* 电脑版：便携版 / 安装版两个 exe */
 async function winLatest() {
-  for (const repo of WIN_REPOS) {
-    try {
-      const info = await ghLatest(repo);
-      if (info && info.tag) return { repo, tag: info.tag, version: String(info.tag).replace(/^v/i, '') };
-    } catch (e) {}
-  }
-  return null;
+  return { repo: WIN_REPO, tag: WIN_TAG, version: WIN_VERSION };
 }
 function winAssetName(version, kind) {
   return 'ovo-chatslo-desktop-' + version + (kind === 'installer' ? '-setup.exe' : '-portable.exe');
@@ -184,13 +181,11 @@ async function handleWinDl(req, res, kind) {
     if (!info) { res.statusCode = 404; return res.end('电脑版安装包还在制作中，稍后再来'); }
     const name = winAssetName(info.version, k);
     const url = 'https://github.com/' + info.repo + '/releases/download/' + encodeURIComponent(info.tag) + '/' + encodeURIComponent(name);
-    const r = await fetchAsset(url, 0);
-    if (r.status !== 200) { res.statusCode = 502; return res.end('安装包下载失败：' + r.status); }
-    res.setHeader('Content-Type', 'application/octet-stream');
-    res.setHeader('Content-Disposition', 'attachment; filename="' + name + '"');
-    res.setHeader('Content-Length', String(r.buf.length));
-    res.setHeader('Cache-Control', 'public, max-age=600');
-    res.end(r.buf);
+    // 80MB 的 exe 超过函数响应上限（4.5MB），这里 302 到 Release 资源，由浏览器直下
+    res.statusCode = 302;
+    res.setHeader('Location', url);
+    res.setHeader('Cache-Control', 'no-store');
+    res.end();
   } catch (e) {
     res.statusCode = 502;
     res.end('安装包下载失败：' + (e.message || 'error'));

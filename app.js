@@ -545,7 +545,7 @@ function showWinDownload() {
   if (!el) { el = document.createElement('div'); el.id = 'winScreen'; el.className = 'win-screen'; document.body.appendChild(el); }
   el.innerHTML = `<div class="win-head">
       <img class="win-logo" src="/ovo-icon.png" alt="OVO">
-      <div><b>下载 OVO 电脑版</b><p>选择便携版或安装版</p></div>
+      <div><b>下载 OVO 电脑版</b><p>选择便携版或安装版 · <span id="winVer">Windows x64</span></p></div>
       <button class="ac-x" onclick="hideWinDownload()" aria-label="关闭">×</button>
     </div>
     <div class="win-opt">
@@ -562,6 +562,10 @@ function showWinDownload() {
     <button class="ub-link win-later" onclick="hideWinDownload()">稍后再说</button>`;
   el.classList.add('on');
   document.documentElement.classList.add('srv-lock');
+  fetch('/api/ghrel?p=win', { cache: 'no-store' }).then(r => r.json()).then(j => {
+    const v = document.getElementById('winVer');
+    if (v) v.textContent = (j && j.ok && j.version) ? ('Windows x64 · 版本 ' + j.version) : 'Windows x64';
+  }).catch(() => {});
 }
 function hideWinDownload() {
   const el = document.getElementById('winScreen'); if (el) el.classList.remove('on');
@@ -2096,7 +2100,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261221Z20';
+const BUILD = '20261221Z21';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2406,7 +2410,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z20 安全中心 ==================== */
+/* ==================== 20261221Z21 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
