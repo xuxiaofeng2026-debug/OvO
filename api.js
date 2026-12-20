@@ -244,8 +244,8 @@ const API = (() => {
     ping: () => get('/health'),
     gate: () => req('GET', '/gate', null, { noRetry: true }),   // 进门检查只探一次，别卡 75 秒
     // 安全中心解封（官方 /oapi/*）：① 验证密码换人机题 + 发邮箱码 ② 提交答案与验证码
-    unbanChallenge: (account, password) => req('POST', '/oapi/unban_challenge', { account, password }, { noToken: true, noRetry: true }),
-    unban: (account, password, answer, code) => req('POST', '/oapi/unban', { account, password, answer, code }, { noToken: true, noRetry: true }),
+    unbanChallenge: (account, password) => req('POST', '/unban_challenge', { account, password }, { noToken: true, noRetry: true }),
+    unban: (account, password, answer, code) => req('POST', '/unban', { account, password, answer, code }, { noToken: true, noRetry: true }),
     login, register, profile, updateProfile, users, searchUser: users,
     async linkMeta(url) { try { const r = await fetch('/api/linkmeta?url=' + encodeURIComponent(url)); return await r.json(); } catch (e) { return { ok: false, error: '网络错误' }; } },
 

@@ -402,7 +402,10 @@ module.exports = async function handler(req, res) {
     binary = true;
   } else if (parts[0] === 'oapi') {
     // 安全中心解封接口在官方的 /oapi/* 下，本站没有这个目录，借代理转发
-    pathname = '/oapi/' + parts.slice(1).join('/');
+    pathname = '/oapi/' + (parts.slice(1).join('/') || first(q.p) || '');
+  } else if (parts[0] === 'unban' || parts[0] === 'unban_challenge') {
+    // Vercel 上 /api/* 只匹配一层，解封接口用单段路径转过去
+    pathname = '/oapi/' + parts[0];
   } else {
     pathname = '/api/' + parts.join('/');
   }
