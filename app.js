@@ -111,6 +111,10 @@ function fsLabel() {
   if (document.documentElement.classList.contains('fs-mode')) return '沉浸模式';
   return '点击进入';
 }
+function refreshFsLabel() {
+  const el = document.getElementById('fsVal');
+  if (el) el.textContent = fsLabel();
+}
 function applyFsImmersive(on) {
   document.documentElement.classList.toggle('fs-mode', !!on);
   try { on ? localStorage.setItem('ovo_fs_im', '1') : localStorage.removeItem('ovo_fs_im'); } catch (e) {}
@@ -120,10 +124,10 @@ async function toggleFullscreen() {
   const d = document.documentElement;
   if (fsNative()) {
     try { (document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen).call(document); } catch (e) {}
-    toast('已退出全屏'); setTimeout(() => { try { renderSettingsView(); } catch (e) {} }, 200);
+    toast('已退出全屏'); refreshFsLabel();
     return;
   }
-  if (d.classList.contains('fs-mode')) { applyFsImmersive(false); toast('已退出沉浸模式'); renderSettingsView(); return; }
+  if (d.classList.contains('fs-mode')) { applyFsImmersive(false); toast('已退出沉浸模式'); refreshFsLabel(); return; }
   let ok = false;
   try {
     if (d.requestFullscreen) {
@@ -143,7 +147,7 @@ async function toggleFullscreen() {
     toast('已进入全屏，按 Esc 或点右上角「退出全屏」');
     setTimeout(ensureFsExit, 60);
   }
-  setTimeout(() => { try { renderSettingsView(); } catch (e) {} }, 200);
+  refreshFsLabel();
 }
 function ensureFsExit() {
   let b = document.getElementById('fsExit');
@@ -163,8 +167,8 @@ function syncFsClass() {
   if (on) document.documentElement.classList.remove('fs-mode');
   ensureFsExit();
 }
-document.addEventListener('fullscreenchange', () => { syncFsClass(); try { renderSettingsView(); } catch (e) {} });
-document.addEventListener('webkitfullscreenchange', () => { syncFsClass(); try { renderSettingsView(); } catch (e) {} });
+document.addEventListener('fullscreenchange', () => { syncFsClass(); refreshFsLabel(); });
+document.addEventListener('webkitfullscreenchange', () => { syncFsClass(); refreshFsLabel(); });
 
 /* iPhone 上 Safari 不允许网页隐藏地址栏：引导用户添加到主屏幕，从桌面图标打开就是真全屏 */
 function iosFullscreenHelp() {
@@ -1709,7 +1713,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z2';
+const BUILD = '20261220Z3';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -1827,7 +1831,7 @@ async function renderSettingsView() {
       </div>
       <div class="setting-group mt16">
         <div class="setting-row" onclick="toggleTheme()"><span class="label">深色 / 浅色模式</span><span class="val" id="themeVal">${document.documentElement.dataset.theme === 'light' ? '浅色' : '深色'}</span><span class="arrow">›</span></div>
-        <div class="setting-row" onclick="toggleFullscreen()"><span class="label">全屏显示</span><span class="val">${fsLabel()}</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="toggleFullscreen()"><span class="label">全屏显示</span><span class="val" id="fsVal">${fsLabel()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalChangePwd()"><span class="label">修改密码</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showAnnouncements()"><span class="label">系统公告</span><span class="arrow">›</span></div>
