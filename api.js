@@ -86,6 +86,9 @@ const API = (() => {
     new URLSearchParams(path.slice(i + 1)).forEach((v, k) => { query[k] = v; });
     return { url: path.slice(0, i), query };
   }
+  function markBusy(msg) { try { window.__ovoBusy && window.__ovoBusy(msg); } catch (e) {} }
+  function markOk() { try { window.__ovoOk && window.__ovoOk(); } catch (e) {} }
+  const BUSY_RE = /官方服务器|繁忙|超时|稍后重试|无法连接|限流|502|503|504/i;
   async function req(method, path, body) {
     const headers = { 'Content-Type': 'application/json' };
     const { url, query } = splitPath(path);
@@ -93,13 +96,30 @@ const API = (() => {
     if (method === 'GET') payload.__method = 'GET';
     let finalUrl = url.startsWith('/api/') ? url : '/api' + url;
     if (token) finalUrl += '?_t=' + encodeURIComponent(token);
+    const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 20000) : 0;
     try {
-      const res = await fetch(finalUrl, { method: 'POST', headers, body: JSON.stringify(payload) });
+      const res = await fetch(finalUrl, { method: 'POST', headers, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined });
+      if (tid) clearTimeout(tid);
+      if (res.status === 502 || res.status === 503 || res.status === 504) {
+        markBusy();
+        return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };
+      }
       const j = await res.json();
       const out = normalize(j);
+      if (out.code === 502 || out.code === 503 || BUSY_RE.test(String(out.msg || ''))) {
+        markBusy(out.msg);
+        return { code: 502, msg: out.msg || '服务器繁忙，请等待 2 分钟', data: {} };
+      }
+      if (out.code === 200) markOk();
       if (out.code === 401) { setAuth('', null); if (typeof onUnauthorized === 'function') onUnauthorized(); }
       return out;
-    } catch (e) { return { code: -1, msg: '网络连接失败', data: {} }; }
+    } catch (e) {
+      if (tid) clearTimeout(tid);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return { code: -1, msg: '网络已断开，请检查网络', data: {} };
+      markBusy();
+      return { code: -2, msg: '服务器繁忙，请等待 2 分钟', data: {} };
+    }
   }
   const get = (p) => req('GET', p);
   const post = (p, b) => req('POST', p, b || {});

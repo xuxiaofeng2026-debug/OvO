@@ -267,6 +267,48 @@ function toast(msg, ms = 2200) {
   const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
   document.body.appendChild(el); setTimeout(() => el.remove(), ms);
 }
+/* ============ 官方服务器连不上：卡片提示 + 2 分钟等待倒计时 ============ */
+let BUSY_TIMER = null, BUSY_LEFT = 0;
+function renderBusyCard() {
+  const el = document.getElementById('busyCard'); if (!el) return;
+  const mm = Math.floor(BUSY_LEFT / 60), ss = String(BUSY_LEFT % 60).padStart(2, '0');
+  el.innerHTML = `<div class="bc-ic">⚠</div>
+    <div class="bc-main"><b>服务器繁忙</b>
+      <p>${BUSY_LEFT > 0 ? `官方服务器暂时连不上，请等待 <span class="bc-t">${mm}:${ss}</span> 后再试` : '等待时间到了，点「重试」再连一次'}</p>
+    </div>
+    <button class="bc-btn" onclick="busyRetry()">重试</button>`;
+  el.classList.add('on');
+}
+function busyCardShow() {
+  if (!document.body) return;
+  let el = document.getElementById('busyCard');
+  if (!el) { el = document.createElement('div'); el.id = 'busyCard'; el.className = 'busy-card'; document.body.appendChild(el); }
+  if (!BUSY_LEFT) BUSY_LEFT = 120;
+  renderBusyCard();
+  if (BUSY_TIMER) return;
+  BUSY_TIMER = setInterval(() => {
+    BUSY_LEFT = Math.max(0, BUSY_LEFT - 1);
+    renderBusyCard();
+    if (BUSY_LEFT <= 0) {
+      clearInterval(BUSY_TIMER); BUSY_TIMER = null;
+      // 两分钟到了自动悄悄重连一次：成功就收卡片，失败会重新开始倒计时
+      API.ping().then(r => { if (r.code === 200) { busyCardHide(); toast('服务器已恢复连接'); } }).catch(() => {});
+    }
+  }, 1000);
+}
+function busyCardHide() {
+  const el = document.getElementById('busyCard'); if (el) el.classList.remove('on');
+  if (BUSY_TIMER) { clearInterval(BUSY_TIMER); BUSY_TIMER = null; }
+  BUSY_LEFT = 0;
+}
+async function busyRetry() {
+  toast('正在重连…');
+  const r = await API.ping();
+  if (r.code === 200) { busyCardHide(); toast('已恢复连接'); }
+  else { BUSY_LEFT = 120; renderBusyCard(); toast('还是连不上，请再等一会儿'); }
+}
+window.__ovoBusy = () => busyCardShow();
+window.__ovoOk = () => busyCardHide();
 function modal(title, bodyHtml, footHtml) {
   closeModal();
   const m = document.createElement('div'); m.className = 'mask';
@@ -1713,7 +1755,7 @@ async function takedown(id) { confirmBox('确定下架这个帖子？', async ()
 function modalAnnounce() { modal('发布系统公告', `<div class="field"><label>标题</label><input id="anTitle" value="系统公告"></div><div class="field"><label>内容</label><textarea id="anContent" style="width:100%;min-height:90px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none"></textarea></div>`, `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="anOk">发布</button>`); $('#anOk').onclick = async () => { const r = await API.announcementSet($('#anContent').value, 1); toast(r.msg); closeModal(); }; }
 
 /* ============ 我的 / 设置 ============ */
-const BUILD = '20261220Z3';
+const BUILD = '20261220Z4';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
