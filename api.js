@@ -88,6 +88,25 @@ const API = (() => {
   }
   function markBusy(msg, info) { try { window.__ovoBusy && window.__ovoBusy(msg, info); } catch (e) {} }
   function markOk() { try { window.__ovoOk && window.__ovoOk(); } catch (e) {} }
+
+  // 官方服务器返回纯文本 / HTML 时，抠出可读文字给界面展示（说明原因，如“服务器维护中”）
+  function serverText(raw) {
+    let t = String(raw || '');
+    if (!t.trim()) return '';
+    t = t.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ');
+    if (/<[a-z][\s\S]*>/i.test(t)) {
+      const ti = t.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const body = t.replace(/<[^>]+>/g, '\n');
+      t = (ti ? ti[1] + '\n' : '') + body;
+    }
+    t = t.replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+         .split('\n').map(x => x.trim()).filter(Boolean)
+         .filter((x, i, a) => i === 0 || x !== a[i - 1]).join('\n');
+    if (!t) return '';
+    if (/^(404|not found|nothing matches)/i.test(t)) return '';   // 平台 404 之类没意义
+    return t.slice(0, 600);
+  }
+  function notifySrv(text) { try { window.__ovoSrvNotice && window.__ovoSrvNotice(text); } catch (e) {} }
   const BUSY_RE = /官方服务器|繁忙|超时|稍后重试|无法连接|限流|502|503|504/i;
   const RETRY_MAX = 15;          // 连不上先自动重试 15 次
   const RETRY_GAP = 5000;        // 每次间隔 5 秒
@@ -117,8 +136,18 @@ const API = (() => {
         if (tid) clearTimeout(tid);
         if (res.status === 502 || res.status === 503 || res.status === 504) retryable = true;
         else {
-          const j = await res.json();
+          const raw = await res.text();
+          let j = null; try { j = JSON.parse(raw); } catch (e) {}
+          if (!j) {
+            // 服务器没有返回 JSON，只返回了一段文字/HTML：把原文交给界面显示
+            const t = serverText(raw) || ('HTTP ' + res.status);
+            notifySrv(t);
+            lastMsg = t.split('\n')[0];
+            retryable = true;
+            continue;
+          }
           const out = normalize(j);
+          if (j && (j.locked === 1 || j.locked === true) && j.text) notifySrv(String(j.text));
           if (out.code === 502 || out.code === 503 || BUSY_RE.test(String(out.msg || ''))) retryable = true;
           else {
             if (out.code === 200) { DOWN_UNTIL = 0; markOk(); }
@@ -206,6 +235,7 @@ const API = (() => {
     setAuth, getMe, get, post, normUser, fixAvatar, normalize,
     get token() { return token; },
     ping: () => get('/health'),
+    gate: () => get('/gate'),
     login, register, profile, updateProfile, users, searchUser: users,
     async linkMeta(url) { try { const r = await fetch('/api/linkmeta?url=' + encodeURIComponent(url)); return await r.json(); } catch (e) { return { ok: false, error: '网络错误' }; } },
 
