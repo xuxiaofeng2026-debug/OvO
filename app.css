@@ -1184,7 +1184,7 @@ html[data-theme="light"] .wn-gh-ok { color: #1f9d63; }
 .mnt-dot i:nth-child(2) { animation-delay: .2s; }
 .mnt-dot i:nth-child(3) { animation-delay: .4s; }
 @keyframes mntDot { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
-.mnt-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 190000; display: none;
+.mnt-bar { transition: transform .26s ease, opacity .26s ease; position: fixed; top: 0; left: 0; right: 0; z-index: 190000; display: none;
   align-items: center; gap: 10px; padding: 8px 14px calc(8px);
   background: rgba(255,184,77,.16); border-bottom: 1px solid rgba(255,184,77,.3);
   font-size: 12px; color: #ffcf7a; backdrop-filter: blur(8px); }
@@ -1232,3 +1232,6 @@ html[data-theme="light"] .wn-never { color: #8b95a5; }
 .auth-srv-btn{border:1px solid var(--line2);background:transparent;color:var(--ink2,#4b5563);
   font-size:12.5px;padding:6px 10px;border-radius:9px;cursor:pointer;white-space:nowrap}
 .auth-srv.on .auth-srv-btn{color:#3b82f6;border-color:rgba(59,130,246,.45)}
+
+.mnt-bar.hide { transform: translateY(-140%); opacity: 0; pointer-events: none; }
+.mnt-bar .mnt-bar-x { flex: none; width: 22px; height: 22px; margin-left: 6px; border-radius: 50%; border: none; background: rgba(255,255,255,.09); color: var(--muted); font-size: 13px; line-height: 1; cursor: pointer; }

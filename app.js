@@ -801,12 +801,34 @@ function showMaintenanceScreen(m) {
 }
 function showMaintenanceBanner(m) {
   let el = document.getElementById('mntBar');
-  if (!el) { el = document.createElement('div'); el.id = 'mntBar'; el.className = 'mnt-bar'; document.body.appendChild(el); }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'mntBar'; el.className = 'mnt-bar';
+    document.body.appendChild(el);
+    // 上滑 / 双击都能收起这条提示，不挡内容
+    let sy = 0;
+    el.addEventListener('touchstart', e => { sy = e.touches[0].clientY; }, { passive: true });
+    el.addEventListener('touchend', e => {
+      const dy = (e.changedTouches[0].clientY || 0) - sy;
+      if (dy < -18) hideMaintenanceBanner(true);
+    }, { passive: true });
+    el.addEventListener('dblclick', () => hideMaintenanceBanner(true));
+  }
   el.innerHTML = `<span>🛠️ 维护模式进行中 · 仅管理员可访问</span>
-    <button class="mnt-bar-btn" onclick="openMaintAdmin()">修改 / 结束</button>`;
+    <button class="mnt-bar-btn" onclick="openMaintAdmin()">修改 / 结束</button>
+    <button class="mnt-bar-x" onclick="hideMaintenanceBanner(true)" aria-label="收起">×</button>`;
+  el.classList.remove('hide');
   el.classList.add('on');
 }
-function hideMaintenanceBanner() { const el = document.getElementById('mntBar'); if (el) el.remove(); }
+function hideMaintenanceBanner(soft) {
+  const el = document.getElementById('mntBar'); if (!el) return;
+  if (soft) {
+    el.classList.add('hide');
+    toast('已收起提示，刷新页面会重新出现');
+    setTimeout(() => { if (el && el.classList.contains('hide')) el.remove(); }, 400);
+    return;
+  }
+  el.remove();
+}
 /* ============ 专属功能三（仅 UID 1008，位置预留，能力暂未接入） ============ */
 const FEATURE3_READY = false;
 function openFeature3() {
@@ -1293,6 +1315,26 @@ function renderAuthForm(mode) {
       else $('#authErr').textContent = (onBackupServer() ? '[备用服务器] ' : '') + (r.msg || '登录失败');
     };
     $('#aPwd').onkeydown = e => { if (e.key === 'Enter') $('#authSubmit').click(); };
+  } else if (onBackupServer()) {
+    // 备用服务器：不要邮箱、不要验证码，注册即用；首个注册账号自动获得 UUID 1（官方账号）
+    box.innerHTML = `<div class="field"><label>昵称</label><input id="rNick" placeholder="给自己起个昵称"></div>
+      <div class="field"><label>密码（至少 3 位）</label><input id="rPwd" type="password" placeholder="设置密码"></div>
+      <div class="auth-err" id="authErr"></div>
+      <button class="btn btn-primary btn-block" id="authSubmit">注 册</button>
+      <div class="demo-tip">备用服务器不需要邮箱。第一个注册的账号自动获得 <b>UUID 1</b>（官方账号位）。</div>`;
+    $('#rPwd').onkeydown = e => { if (e.key === 'Enter') $('#authSubmit').click(); };
+    $('#authSubmit').onclick = async () => {
+      const nick = $('#rNick').value.trim(), pwd = $('#rPwd').value;
+      if (nick.length < 2) { $('#authErr').textContent = '昵称至少 2 个字符'; return; }
+      if (pwd.length < 3) { $('#authErr').textContent = '密码至少 3 位'; return; }
+      const btn = $('#authSubmit'); btn.disabled = true; btn.textContent = '注册中…';
+      const r = await API.register({ nickname: nick, password: pwd });
+      btn.disabled = false; btn.textContent = '注 册';
+      if (r.code === 200 && r.data.token) {
+        API.setAuth(r.data.token, API.normUser(r.data.user || r.data));
+        secMarkWebLogin(); toast('注册成功'); location.hash = '#chat'; await boot();
+      } else $('#authErr').textContent = '[备用服务器] ' + (r.msg || '注册失败');
+    };
   } else {
     box.innerHTML = `<div class="field"><label>邮箱</label><input id="rEmail" placeholder="用于接收验证码"></div>
       <div class="field"><label>邮箱验证码</label><div class="row"><input id="rCode" placeholder="6 位验证码" style="flex:1"><button class="btn btn-sm" id="rSendCode">获取验证码</button></div></div>
@@ -2761,7 +2803,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z59';
+const BUILD = '20261221Z60';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
