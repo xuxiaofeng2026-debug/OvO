@@ -539,13 +539,40 @@ function showAppCard(p, info, isNew) {
 function hideAppCard() { const el = document.getElementById('appCard'); if (el) el.classList.remove('on'); }
 
 
-/* ============ 进站公告 / 使用协议（先同意，再出现应用下载卡片） ============ */
-function noticeHtml() {
-  return `<div class="nt-head">
-      <div class="nt-ic">⚠️</div>
-      <div><b>网站公告</b><p>本网站曾被投诉警告。为保障大家安全使用，请先阅读并同意下面的协议。</p></div>
-    </div>
-    <div class="nt-box">
+/* ============ 进站公告 / 使用协议 / 官方下载入口 ============ */
+const DL_ITEMS = {
+  android: { name: '安卓版聊天室', note: '最新修复版 · APK 直装',
+             href: '/api/appdl?p=android', dl: 'OVO聊天-安卓版.apk' },
+  ios:     { name: '苹果版', note: '最新修复版 · IPA（需 AltStore / 自签）',
+             href: '/api/appdl?p=ios', dl: 'OVO聊天-苹果版.ipa' },
+  win:     { name: 'Windows 电脑版', note: '便携版 · 正式版（安装版），均为修复版',
+             action: 'openDlFromNotice()' }
+};
+function dlChip(kind) {
+  const it = DL_ITEMS[kind];
+  if (!it) return '';
+  if (it.action) return `<button class="dl-chip" onclick="${it.action}">下载</button>`;
+  return `<a class="dl-chip" href="${it.href}" download="${it.dl}">下载</a>`;
+}
+function dlRow(kind) {
+  const it = DL_ITEMS[kind];
+  if (!it) return '';
+  return `<div class="dl-row"><div class="dl-txt"><b>${it.name}</b><span>${it.note}</span></div>${dlChip(kind)}</div>`;
+}
+function dlPanel() {
+  return `<div class="nt-dl">
+      <div class="nt-dl-t">官方下载入口</div>
+      ${dlRow('android')}${dlRow('ios')}${dlRow('win')}
+      <div class="nt-dl-note">链接已全部换成本站直链，点右侧小按钮直接下载，不用复制、不会乱跳。</div>
+    </div>`;
+}
+function openDlFromNotice() {
+  // 公告里的电脑版按钮：直接进本站电脑版下载页（便携版 / 正式版）
+  try { showWinDownload(); } catch (e) {}
+}
+
+function noticeBody() {
+  return `<div class="nt-box">
       <h4>OVO 聊天室 · 网站版使用协议</h4>
       <h5>一、网站性质与法律遵循</h5>
       <p>本网站属于网络聊天类站点，提供文字、图片、文件等交流功能，内容由用户自行发布。使用本站须遵守《中华人民共和国网络安全法》《互联网信息服务管理办法》《网络信息内容生态治理规定》等法律法规，以及本协议全部条款。</p>
@@ -562,24 +589,60 @@ function noticeHtml() {
       <p>请妥善保管账号密码与验证码；本站不会以任何理由索要你的密码。你在本站发布的内容可能被其他用户看到，请勿发布身份证号、住址、联系方式等敏感个人信息。</p>
       <h5>七、协议的接受</h5>
       <p>点击「同意并继续」即表示你已完整阅读并接受本协议；不同意请点击「不同意」离开本站。本站可能根据法律法规或运营情况更新协议，更新后继续使用即视为接受新版协议。</p>
+    </div>`;
+}
+function noticeHtml(agreed) {
+  return `<div class="nt-head">
+      <div class="nt-ic">⚠️</div>
+      <div><b>网站公告</b><p>${agreed ? '本站曾被投诉警告。你已同意使用协议，请遵守协议内容后进入聊天室。' : '本网站曾被投诉警告。为保障大家安全使用，请先阅读并同意下面的协议。'}</p></div>
     </div>
+    <div class="nt-bar"><i></i></div>
+    ${noticeBody()}
+    ${dlPanel()}
     <div class="nt-btns">
-      <button class="btn btn-primary btn-block" onclick="noticeAgree()">同意并继续</button>
-      <button class="btn btn-block" onclick="noticeRefuse()">不同意</button>
+      ${agreed
+        ? `<button class="btn btn-primary btn-block" onclick="noticeEnter()">立即进入主界面</button>
+           <div class="nt-count">已同意协议 · <b id="ntSec">5</b> 秒后自动进入主界面</div>`
+        : `<button class="btn btn-primary btn-block" onclick="noticeAgree()">同意并继续</button>
+           <button class="btn btn-block" onclick="noticeRefuse()">不同意</button>`}
     </div>
     <div class="nt-foot">依据《中华人民共和国网络安全法》等法律法规展示 · 版本 ${esc(BUILD)}</div>`;
 }
 let noticeGateShown = false;
-function showNoticeGate(after) {
+let noticeTimer = null;
+const NOTICE_AGREED_KEY = 'ovo_notice_agreed';
+function noticeAgreedBefore() {
+  try { return sessionStorage.getItem(NOTICE_AGREED_KEY) === '1'; } catch (e) { return false; }
+}
+function showNoticeGate(after, agreed) {
   noticeGateShown = true;
+  const isAgreed = !!(agreed || noticeAgreedBefore());
   let el = document.getElementById('noticeGate');
   if (!el) { el = document.createElement('div'); el.id = 'noticeGate'; el.className = 'nt-screen'; document.body.appendChild(el); }
-  el.innerHTML = noticeHtml();
+  el.innerHTML = noticeHtml(isAgreed);
   el.classList.add('on');
+  el.scrollTop = 0;
   document.documentElement.classList.add('srv-lock');
   window.__noticeAfter = after || null;
+  if (noticeTimer) { clearInterval(noticeTimer); noticeTimer = null; }
+  if (isAgreed) {
+    let n = 5;
+    const tick = () => {
+      const s = document.getElementById('ntSec');
+      if (s) s.textContent = String(n);
+      if (n <= 0) { clearInterval(noticeTimer); noticeTimer = null; noticeEnter(); return; }
+      n--;
+    };
+    noticeTimer = setInterval(tick, 1000);
+    tick();
+  }
 }
 function noticeAgree() {
+  try { sessionStorage.setItem(NOTICE_AGREED_KEY, '1'); } catch (e) {}
+  noticeEnter();
+}
+function noticeEnter() {
+  if (noticeTimer) { clearInterval(noticeTimer); noticeTimer = null; }
   const el = document.getElementById('noticeGate');
   if (el) { el.classList.remove('on'); el.innerHTML = ''; }
   document.documentElement.classList.remove('srv-lock');
@@ -591,6 +654,7 @@ function noticeAgree() {
 function noticeRefuse() {
   const el = document.getElementById('noticeGate');
   if (!el) return;
+  if (noticeTimer) { clearInterval(noticeTimer); noticeTimer = null; }
   el.innerHTML = `<div class="nt-head"><div class="nt-ic">🚫</div><div><b>尚未同意协议</b><p>本站需同意使用协议后才能进入，请重新阅读并选择「同意并继续」。</p></div></div>
     <div class="nt-btns">
       <button class="btn btn-primary btn-block" onclick="showNoticeGate(window.__noticeAfter)">重新阅读并同意</button>
@@ -598,13 +662,43 @@ function noticeRefuse() {
     </div>`;
 }
 function showNoticeDoc() {
-  modal('网站公告与使用协议', `<div class="policy-box"><p><b>本网站曾被投诉警告。</b>为保障大家安全使用，请阅读并遵守以下协议。</p>${noticeDocBody()}</div>`);
+  modal('网站公告与使用协议', `<div class="policy-box">${noticeBody()}</div>${dlPanel()}`);
 }
-function noticeDocBody() {
-  const tmp = document.createElement('div');
-  tmp.innerHTML = noticeHtml();
-  const box = tmp.querySelector('.nt-box');
-  return box ? box.innerHTML : '';
+
+/* 系统公告里的下载链接：全部换成本站直链 + 小按钮 */
+function annKindOf(text) {
+  const t = String(text || '');
+  if (/安卓|android|apk|APK/i.test(t)) return 'android';
+  if (/苹果|ios|ipa|iOS|IPA|iPhone/i.test(t)) return 'ios';
+  if (/windows|电脑|便携版|便捷版|安装版|exe|desktop|win64|win32/i.test(t)) return 'win';
+  return null;
+}
+function annRich(text) {
+  const raw = String(text || '');
+  const lines = raw.split(/\r?\n/);
+  const html = lines.map(line => {
+    const lineKind = annKindOf(line);
+    let got = false;
+    let out = '';
+    let last = 0;
+    const re = /https?:\/\/[^\s<"'）)】]+/g;
+    let m;
+    while ((m = re.exec(line))) {
+      const url = m[0];
+      const k = lineKind || annKindOf(url);
+      out += esc(line.slice(last, m.index));
+      if (k) { out += `<span class="ann-dl">${dlChip(k)}</span>`; got = true; }
+      else out += esc(url);
+      last = m.index + url.length;
+    }
+    out += esc(line.slice(last));
+    // 有「下载」字样、能看出平台、但这一行没有链接：直接补一个小按钮
+    if (!got && lineKind && /下载|安装|获取/.test(line)) {
+      out += ` <span class="ann-dl">${dlChip(lineKind)}</span>`;
+    }
+    return out;
+  }).join('<br>');
+  return `<div class="ann-body small">${html}</div>${dlPanel().replace('官方下载入口', '官方下载入口（链接已全部换成本站直链）')}`;
 }
 
 /* ============ 电脑版下载：便携版 / 安装版 ============ */
@@ -2176,7 +2270,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z28';
+const BUILD = '20261221Z29';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2357,7 +2451,11 @@ function toggleTheme() {
   toast(next === 'system' ? ('已跟随系统外观（当前' + (sysTheme() === 'light' ? '浅色' : '深色') + '）') : ('已切换为' + (next === 'light' ? '浅色' : '深色') + '模式'));
   renderSettingsView();
 }
-async function showAnnouncements() { const r = await API.announcement(); modal('系统公告', (r.data.list || []).map(a => `<div class="card mb8"><b>${esc(a.title)}</b><p class="muted small mt8">${esc(a.content)}</p><div class="muted small mt8">${fmtFull(a.time)}</div></div>`).join('') || '<p class="muted">暂无公告</p>'); }
+async function showAnnouncements() {
+  const r = await API.announcement();
+  const list = (r.data && r.data.list) || [];
+  modal('系统公告', list.map(a => `<div class="card mb8"><b>${esc(a.title)}</b><div class="mt8">${annRich(a.content)}</div><div class="muted small mt8">${fmtFull(a.time)}</div></div>`).join('') || '<p class="muted">暂无公告</p>');
+}
 async function showContributors() {
   const r = await API.contributors();
   const list = (r.data && r.data.list) || [];
@@ -2390,7 +2488,7 @@ async function boot() {
   checkGate(true);
   // 设备检测：安卓 / iOS 推荐应用版并给下载，电脑提示下载电脑版
   // 公告门存在时由「同意并继续」回调触发，避免被盖住或重复弹
-  if (!noticeGateShown) setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 1800);
+  setTimeout(() => { if (!noticeGateShown) { try { checkAppCard(); } catch (e) {} } }, 1800);
   if (!API.token) { renderAuth(); splashOut(); return; }
   // 应用锁：本次会话没解锁过就先停在锁屏，任何视图都不渲染
   if (lockOn() && !sessionStorage.getItem('ovo_unlocked')) { splashOut(); showLockScreen(); return; }
@@ -2503,7 +2601,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z28 安全中心 ==================== */
+/* ==================== 20261221Z29 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
