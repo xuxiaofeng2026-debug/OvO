@@ -30,12 +30,14 @@ const API = (() => {
     const qi = rest.indexOf('?');
     const ep = qi < 0 ? rest : rest.slice(0, qi);
     const qs = qi < 0 ? '' : rest.slice(qi + 1);
-    if (/\.php(\?|$)/.test(BASE)) {
-      // 单文件 PHP 服务器：统一走 /xxx.php/api/<接口>，与浏览器直接访问同一套路由
-      const b = BASE.replace(/\/+$/, '');
+    const b = BASE.replace(/\/+$/, '');
+    if (/\.php$/i.test(b)) {
+      // 形如 …/0.php、…/index.php：统一走 /xxx.php/api/<接口>
       return b + '/api/' + ep + (qs ? '?' + qs : '');
     }
-    return BASE + '/api/' + ep + (qs ? '?' + qs : '');
+    // 只填了域名或目录：先按 …/index.php/api/<接口> 走（没有伪静态也通），
+    // 主机若真做了 /api 伪静态，这个地址同样成立
+    return b + '/index.php/api/' + ep + (qs ? '?' + qs : '');
   }
   const POST_CACHE = {};
   // 直传用 XMLHttpRequest：在安卓浏览器上比 fetch 稳，能拿到真实状态码和进度

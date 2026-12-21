@@ -1238,3 +1238,9 @@ html[data-theme="light"] .wn-never { color: #8b95a5; }
 
 .auth-err-sub { margin-top: 6px; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .auth-err-sub a { color: #6ea8fe; text-decoration: none; }
+
+.bk-out { margin-top: 8px; font-size: 12.5px; line-height: 1.65; word-break: break-all; }
+.bk-out .bk-ok { color: #4ade80; font-weight: 600; }
+.bk-out .bk-bad { color: #f87171; font-weight: 600; }
+.bk-out .bk-wait { color: var(--muted); }
+.bk-out .bk-tip { color: var(--muted); font-size: 12px; }

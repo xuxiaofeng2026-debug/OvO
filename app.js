@@ -607,12 +607,81 @@ async function fetchMaintenance() {
 function escapeless(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function onBackupServer() { try { return !!API.getBase(); } catch (e) { return false; } }
 function backupAddr() { try { return (API.getBase() || localStorage.getItem('ovo_api_base') || '').trim(); } catch (e) { return ''; } }
+function normalizeBkAddr(u) {
+  u = String(u || '').trim();
+  if (!u) return '';
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  return u.replace(/\/+$/, '');
+}
+function saveBkAddr(u) { try { localStorage.setItem('ovo_bk_url', normalizeBkAddr(u)); } catch (e) {} }
+/* 当前要用的备用地址：用户自己填过的优先，没填过就用内置那个 */
+function backupSaved() {
+  let u = '';
+  try { u = localStorage.getItem('ovo_bk_url') || ''; } catch (e) {}
+  return normalizeBkAddr(u) || BACKUP_BUILTIN;
+}
 function useBackupServer(u) {
-  u = String(u || '').trim().replace(/\/+$/, '');
-  if (!/^https?:\/\//i.test(u)) { toast('请填写完整地址，例如 https://bak.example.com/ovo-backup.php'); return; }
+  u = normalizeBkAddr(u);
+  if (!/^https?:\/\//i.test(u)) { toast('请填写完整地址，例如 https://bak.example.com/0.php'); return; }
+  saveBkAddr(u);
   API.setBase(u);
   toast('已切换到备用服务器，正在重新连接…');
   setTimeout(() => location.reload(), 600);
+}
+/* 逐步测试一个备用地址：只探测 /api/health，不改变当前使用的服务器 */
+async function testBackup(addr, outId, btn) {
+  const u = normalizeBkAddr(addr);
+  const box = document.getElementById(outId || 'bkOut');
+  const say = html => { if (box) box.innerHTML = html; };
+  if (!u) { say('<span class="bk-bad">先填一个地址</span>'); return; }
+  if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = '测试中…'; }
+  const url = u + '/api/health';
+  const t0 = Date.now();
+  say('<span class="bk-wait">正在请求 ' + escapeless(url) + ' …</span>');
+  let ctl = null;
+  try { ctl = new AbortController(); } catch (e) {}
+  const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 8000) : 0;
+  try {
+    const res = await fetch(url, { method: 'GET', cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+    if (tid) clearTimeout(tid);
+    const ms = Date.now() - t0;
+    const raw = (await res.text()).slice(0, 2000);
+    let j = null; try { j = JSON.parse(raw); } catch (e) {}
+    if (j && (j.ok || j.server || j.users !== undefined)) {
+      const parts = [];
+      if (j.server) parts.push('标识 ' + escapeless(j.server));
+      if (j.users !== undefined) parts.push('用户 ' + j.users);
+      if (j.groups !== undefined) parts.push('群 ' + j.groups);
+      if (j.messages !== undefined) parts.push('消息 ' + j.messages);
+      if (j.version) parts.push('版本 ' + escapeless(j.version));
+      say('<span class="bk-ok">✅ 可用</span>（HTTP ' + res.status + ' · ' + ms + 'ms）' + (parts.length ? '<br>' + parts.join(' · ') : '') +
+          '<br><span class="bk-tip">可以直接点「用这个地址登录」。</span>');
+    } else {
+      say('<span class="bk-bad">⚠️ 有响应但不是备用服务器</span>（HTTP ' + res.status + ' · ' + ms + 'ms）<br>' +
+          '<span class="bk-tip">' + escapeless(prettyErr(raw, 160) || '返回内容无法识别') + '</span><br>' +
+          '<span class="bk-tip">多半是地址写错、文件没上传，或主机把请求转到了别的页面。</span>');
+    }
+  } catch (e) {
+    if (tid) clearTimeout(tid);
+    const ms = Date.now() - t0;
+    const why = (e && e.name === 'AbortError') ? '超时（8 秒没有任何响应）'
+      : (e && e.name === 'TypeError') ? '连接被拒绝 / 被浏览器拦截（域名解析不到、证书不对，或跨域被拒）'
+      : ((e && e.message) || '未知错误');
+    say('<span class="bk-bad">❌ 连不上</span>（' + ms + 'ms）<br><span class="bk-tip">' + escapeless(why) + '</span>' +
+        '<br><span class="bk-tip">可以先在浏览器直接打开 ' + escapeless(u) + ' 看能不能看到状态页。</span>');
+  } finally {
+    if (btn) { btn.disabled = false; if (btn.dataset.t) btn.textContent = btn.dataset.t; }
+  }
+}
+function applyBackup(addr) {
+  const u = normalizeBkAddr(addr);
+  if (!/^https?:\/\//i.test(u)) { toast('请填写完整地址'); return; }
+  saveBkAddr(u);
+  API.setBase(u);
+  toast('已切到备用服务器，登录与注册都走这台');
+  try { closeModal(); } catch (e) {}
+  authBakRoute(true);
+  setTimeout(() => { try { renderAuth(); } catch (e) {} }, 60);
 }
 function backToOfficial() {
   API.setBase('');
@@ -620,13 +689,16 @@ function backToOfficial() {
   setTimeout(() => location.reload(), 600);
 }
 function openBackupSwitch() {
-  const cur = backupAddr();
-  modal('备用服务器', `<p class="tiny muted2 mb8">官方服务器连不上时，可以切到备用服务器继续聊天。备用服务器只是替你转发到同一个官方服务器，登录状态和消息都不会丢。</p>
-    <div class="field"><label>备用服务器地址</label><input id="bkUrl" placeholder="https://备用域名/ovo-backup.php" value="${esc(cur)}"></div>
-    <p class="tiny muted2 mt8">最稳的填法：<code>https://你的域名/ovo-backup.php</code>（服务器什么都不用配）。如果已经把 /api/* 指向这个文件，填 <code>https://你的域名</code> 也可以。</p>
-    <div class="row mt12"><button class="btn btn-primary" onclick="useBackupServer(document.getElementById('bkUrl').value)">保存并使用</button>
-    ${cur ? '<button class="btn" onclick="backToOfficial()">切回官方</button>' : ''}</div>`);
+  const cur = backupAddr() || backupSaved();
+  modal('备用服务器地址', `<p class="tiny muted2 mb8">填你自己那台备用服务器的地址，可以反复点「测试连接」，确认能用再切过去。没填 http 前缀会自动补 https。三种写法都行：<code>https://你的域名</code>（根目录已放 index.php）、<code>https://你的域名/index.php</code>、<code>https://你的域名/0.php</code>。</p>
+    <div class="field"><label>备用服务器地址</label><input id="bkUrl" placeholder="https://你的域名/0.php" value="${esc(cur)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <div id="bkOut" class="bk-out"></div>
+    <div class="row mt12"><button class="btn" onclick="testBackup(document.getElementById('bkUrl').value,'bkOut',this)">测试连接</button>
+      <button class="btn btn-primary" onclick="applyBackup(document.getElementById('bkUrl').value)">用这个地址登录</button></div>
+    ${onBackupServer() ? '<button class="btn btn-block mt8" onclick="backToOfficial()">切回官方服务器</button>' : ''}
+    <p class="tiny muted2 mt8">小提示：以前填过的地址会记住。备用服务器是独立的一套账号，和官方不互通。</p>`);
 }
+
 /* 把平台错误页（EdgeOne 的 401/404/504 HTML）压成一句人话，别把整页 HTML 塞进卡片 */
 function prettyErr(v, max) {
   let t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
@@ -1268,21 +1340,21 @@ function toggleAuthServer() {
     authBakRoute(false);
     return;
   }
-  API.setBase(BACKUP_BUILTIN);
-  toast('已切到备用服务器，登录与注册都走备用通道');
-  authBakRoute(true);
+  openBackupSwitch();   // 先让人填/测地址，不盲切
 }
 function authServerBar() {
   const on = onBackupServer();
+  let host = '';
+  try { host = on ? (new URL(backupAddr())).host : ''; } catch (e) { host = backupAddr(); }
   return `<div class="auth-srv${on ? ' on' : ''}">
-    <span class="auth-srv-t">${on ? '<i></i>备用服务器 · 登录与注册均走备用通道' : '官方服务器连不上？'}</span>
-    <button type="button" class="auth-srv-btn" onclick="toggleAuthServer()">${on ? '切回官方服务器' : '使用备用服务器'}</button>
+    <span class="auth-srv-t">${on ? '<i></i>备用服务器 · ' + escapeless(host) : '官方服务器连不上？'}</span>
+    <button type="button" class="auth-srv-btn" onclick="${on ? 'openBackupSwitch()' : 'openBackupSwitch()'}">${on ? '换地址 / 切回官方' : '使用备用服务器'}</button>
   </div>`;
 }
 function renderAuth() {
   const h = (location.hash || '').replace('#', '');
   const isBak = /-bak$/.test(h);
-  if (isBak && !onBackupServer()) API.setBase(BACKUP_BUILTIN);   // 直接进备用登录页：自动接上备用通道
+  if (isBak && !onBackupServer()) API.setBase(backupSaved());   // 直接进备用登录页：自动接上备用通道
   const mode = h.indexOf('register') >= 0 ? 'register' : 'login';
   $('#app').innerHTML = `<div class="auth">
     <div class="auth-card">
@@ -2930,7 +3002,7 @@ async function renderSettingsView() {
       </div>
       <div class="setting-group mt16">
         <div class="setting-row sec-entry" onclick="go('security')"><span class="label"><i class="sec-entry-ic">🛡️</i>安全中心</span><span class="val" id="secEntryVal">账号与隐私</span><span class="arrow">›</span></div>
-        <div class="setting-row" onclick="toggleAuthServer()"><span class="label">备用服务器<span class="wn-admin-tag">官方连不上时</span></span><span class="val">${onBackupServer() ? '已启用' : '未启用'}</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="openBackupSwitch()"><span class="label">备用服务器<span class="wn-admin-tag">官方连不上时</span></span><span class="val">${onBackupServer() ? '已启用' : '未启用'}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="toggleTheme()"><span class="label">外观（系统 / 深色 / 浅色）</span><span class="val" id="themeVal">${themePref() === 'system' ? ('跟随系统 · ' + (sysTheme() === 'light' ? '浅色' : '深色')) : (themePref() === 'light' ? '浅色' : '深色')}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="toggleFullscreen()"><span class="label">全屏显示</span><span class="val" id="fsVal">${fsLabel()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
