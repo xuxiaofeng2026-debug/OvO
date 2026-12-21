@@ -596,6 +596,7 @@ function hideWebNotice() {
 function openWebNotice() {
   if (!WEB_NOTICE) { loadWebNotice(true); return; }
   const c0 = document.getElementById('wnCard'); if (c0) c0.remove();
+  try { hideAppCard(); } catch (e) {}
   const t = WEB_NOTICE.time ? new Date(WEB_NOTICE.time) : null;
   const timeStr = t ? `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
   modal('官方网页公告', `<div class="wn-full"><div class="wn-full-t">${esc(WEB_NOTICE.title || '官方网页公告')}${timeStr ? `<span>${timeStr}</span>` : ''}</div>
@@ -604,6 +605,7 @@ function openWebNotice() {
 function isWebNoticeAdmin() { const me = API.getMe() || {}; return Number(me.uid) === 1008; }
 function openWebNoticeAdmin() {
   if (!isWebNoticeAdmin()) { toast('该功能仅 UID 1008 可用'); return; }
+  try { hideAppCard(); } catch (e) {}
   const saved = localStorage.getItem('ovo_gh_token') || '';
   modal('官方网页公告 · 发布', `
     <div class="field"><label>标题</label><input id="wnaTitle" value="${esc((WEB_NOTICE && WEB_NOTICE.title) || '官方网页公告')}" placeholder="官方网页公告"></div>
@@ -2382,7 +2384,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z30';
+const BUILD = '20261221Z31';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2716,7 +2718,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z30 安全中心 ==================== */
+/* ==================== 20261221Z31 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
