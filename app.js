@@ -567,7 +567,7 @@ function showWinDownload() {
       <div>1. 在下载列表里点「…」→「保留」；<br>2. 解压压缩包，双击「一键解除锁定并启动.bat」；<br>3. 若出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。</div>
       <div class="faq-note">原因：程序未购买商业代码签名证书，SmartScreen 对新发布的 exe 会先拦截提示，并非文件异常。</div>
     </div>
-    <div class="win-note">压缩包与安装包均由本站直接提供，点击即开始下载，不跳转第三方网站。</div>
+    <div class="win-sign">两个版本均已使用 <b>OVO Chat</b> 证书签名（SHA-256 · 含时间戳）<span>·</span><a href="/dl/OVO-Chat.cer" download="OVO-Chat.cer">下载签名证书 .cer</a></div><div class="win-note">压缩包与安装包均由本站直接提供，点击即开始下载，不跳转第三方网站。</div>
     <button class="ub-link win-later" onclick="hideWinDownload()">稍后再说</button>`;
   el.classList.add('on');
   document.documentElement.classList.add('srv-lock');
