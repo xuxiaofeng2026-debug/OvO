@@ -92,7 +92,7 @@ const API = (() => {
     if (j.ok === true) {
       const data = Object.assign({}, j, (j.data && typeof j.data === 'object') ? j.data : {});
       delete data.ok; delete data.data;
-      return { code: 200, msg: 'success', data, raw: j };
+      return { code: 200, msg: j.msg || j.error || 'success', data, raw: j };
     }
     if (j.ok === false) {
       const err = j.error || j.message || j.msg || '请求失败';
@@ -495,8 +495,8 @@ const API = (() => {
       const diag = {};
       API.lastDiag = diag;
 
-      // 1) 直传官方（最多试 2 次）
-      for (let i = 1; i <= 2; i++) {
+      // 1) 直传官方（最多试 2 次）；在备用服务器模式下不试官方，直接走本站
+      for (let i = 1; i <= 2 && !BASE; i++) {
         try {
           const h = { 'Content-Type': mime, 'X-File-Name': safeName, 'X-OVO-Client': OVO_CLIENT };
           if (token) h['X-Token'] = token;
@@ -544,6 +544,7 @@ const API = (() => {
 
     // 把站内文件地址还原成官方可直连的地址（下载大文件用，绕开函数时长限制）
     directUrl(u) {
+      if (BASE) return '';   // 备用服务器：地址本来就是本站绝对地址，不需要再拼官方
       const m = String(u || '').match(/^\/data\/uploads\/([^?#]+)/);
       if (!m) return '';
       return OVO_DIRECT + '/data/uploads/' + m[1] + '?sharecode=' + OVO_SHARE;
