@@ -383,10 +383,22 @@ function maint_get(): array {
     $f = maint_file();
     if (!is_file($f)) return ['on' => false, 'reason' => '', 'time' => ''];
     $j = json_decode((string)@file_get_contents($f), true);
-    return is_array($j) ? $j + ['on' => false, 'reason' => '', 'time' => ''] : ['on' => false, 'reason' => '', 'time' => ''];
+    if (!is_array($j)) return ['on' => false, 'reason' => '', 'time' => ''];
+    $j += ['on' => false, 'reason' => '', 'time' => ''];
+    /* 自动结束：带 until 时，到点即视为维护结束（不需要管理员再去点一次） */
+    $until = (string)($j['until'] ?? '');
+    if (!empty($j['on']) && $until !== '') {
+        $ts = strtotime($until);
+        if ($ts !== false && $ts <= time()) { $j['on'] = false; $j['expired'] = true; }
+    }
+    return $j;
 }
-function maint_set(bool $on, string $reason, int $by): array {
+function maint_set(bool $on, string $reason, int $by, string $until = ''): array {
     $j = ['on' => $on, 'reason' => $reason, 'time' => date('c'), 'by' => $by];
+    if ($until !== '') {
+        $ts = strtotime($until);
+        if ($ts !== false) $j['until'] = date('c', $ts);
+    }
     @file_put_contents(maint_file(), json_encode($j, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
     return $j;
 }
@@ -508,7 +520,7 @@ case '/maintenance': {
     if ($method === 'GET') ok(maint_get());
     $u = auth();
     if (!is_admin($u)) fail('只有管理员可以修改维护状态', 403, ['code' => 403]);
-    $j = maint_set(!empty($in['on']), trim((string)($in['reason'] ?? '')), (int)$u['id']);
+    $j = maint_set(!empty($in['on']), trim((string)($in['reason'] ?? '')), (int)$u['id'], trim((string)($in['until'] ?? '')));
     ok($j);
 }
 
