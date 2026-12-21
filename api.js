@@ -16,9 +16,27 @@ const API = (() => {
   let lastForumId = null;
   /* 备用服务器：官方连不上时由用户手动切换，切换后所有 /api/* 走这台机器 */
   let BASE = '';
-  try { BASE = (localStorage.getItem('ovo_api_base') || '').trim().replace(/\/+$/, ''); } catch (e) {}
+  /* 旧存地址里可能带了 /api 段或重复的 index.php，加载时先清理一遍 */
+  function cleanBk(u) {
+    let t = String(u || '').trim().replace(/\s+/g, '');
+    if (!t) return '';
+    t = t.replace(/[?#].*$/, '');
+    const m = /^(?:(https?):\/\/)?([^/]+)([^?#]*)/i.exec(t);
+    if (!m) return '';
+    const scheme = (m[1] && m[1].toLowerCase() === 'http') ? 'http://' : 'https://';
+    const host = m[2].replace(/\/+$/, '');
+    let path = (m[3] || '').replace(/\/+$/, '');
+    const ai = path.toLowerCase().indexOf('/api/');
+    if (ai >= 0) path = path.slice(0, ai);
+    path = path.replace(/\/api$/i, '');
+    path = path.replace(/\/(index|0)\.php(?=\/(index|0)\.php)/gi, '');
+    if (!path) path = '/index.php';
+    else if (!/\.php$/i.test(path)) path = path + '/index.php';
+    return scheme + host + path;
+  }
+  try { BASE = cleanBk(localStorage.getItem('ovo_api_base') || ''); } catch (e) {}
   function setBase(u) {
-    BASE = String(u || '').trim().replace(/\/+$/, '');
+    BASE = cleanBk(u);
     try { if (BASE) localStorage.setItem('ovo_api_base', BASE); else localStorage.removeItem('ovo_api_base'); } catch (e) {}
   }
   function getBase() { return BASE; }
@@ -30,7 +48,7 @@ const API = (() => {
     const qi = rest.indexOf('?');
     const ep = qi < 0 ? rest : rest.slice(0, qi);
     const qs = qi < 0 ? '' : rest.slice(qi + 1);
-    const b = BASE.replace(/\/+$/, '');
+    let b = BASE.replace(/\/+$/, '').replace(/\/api$/i, '');
     if (/\.php$/i.test(b)) {
       // 形如 …/0.php、…/index.php：统一走 /xxx.php/api/<接口>
       return b + '/api/' + ep + (qs ? '?' + qs : '');

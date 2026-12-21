@@ -624,7 +624,14 @@ function normalizeBkAddr(u) {
   const scheme = (m[1] && m[1].toLowerCase() === 'http') ? 'http://' : 'https://';
   const host = m[2].replace(/\/+$/, '');
   let path = (m[3] || '').replace(/\/+$/, '');
+  // 已经带了 /api/… 的，截到接口段之前，避免把接口名当成文件名
+  const ai = path.toLowerCase().indexOf('/api/');
+  if (ai >= 0) path = path.slice(0, ai);
+  path = path.replace(/\/api$/i, '');
+  // 去掉相邻重复的同名文件：/index.php/index.php → /index.php
+  path = path.replace(/\/(index|0)\.php(?=\/(index|0)\.php)/gi, '');
   if (!path) path = '/index.php';
+  // 末尾若已是 .php（index.php / 0.php）就保留，否则补 index.php
   else if (!/\.php$/i.test(path)) path = path + '/index.php';
   return scheme + host + path;
 }
