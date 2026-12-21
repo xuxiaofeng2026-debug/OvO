@@ -771,11 +771,19 @@ async function requireAdmin(req, body) {
   }
 }
 
+const MAINT_TOK_CACHE = new Map();   // token -> {uid, ts}，10 分钟内复用，避免反复请求官方 /api/profile
 async function requireMaintAdmin(req, body) {
   const k = req.headers['x-maint-key'] || (body && body.key) || '';
   if (k && k === maintRecoverKey()) return { ok: true, uid: 'recover-key' };
   const token = req.headers['x-token'] || (body && body.token) || '';
   if (!token) return { ok: false, code: 401, error: '请先登录聊天室账号' };
+  const ck = String(token).slice(0, 12);
+  const hit = MAINT_TOK_CACHE.get(ck);
+  if (hit && Date.now() - hit.ts < 600000) {
+    return MAINT_ADMIN_UIDS.indexOf(hit.uid) >= 0
+      ? { ok: true, uid: hit.uid }
+      : { ok: false, code: 403, error: '仅维护管理员可以操作' };
+  }
   try {
     const pr = await once(UPSTREAM + '/api/profile?sharecode=' + SHARE_CODE, 'GET', {
       'X-OVO-Client': CLIENT_KEY, 'X-Token': token, 'Authorization': 'Bearer ' + token,
@@ -784,6 +792,8 @@ async function requireMaintAdmin(req, body) {
     const pj = JSON.parse(pr.buf.toString('utf8'));
     const u = (pj && (pj.user || (pj.data && (pj.data.user || pj.data)))) || {};
     const uid = Number(u.id != null ? u.id : (u.uid != null ? u.uid : 0));
+    if (MAINT_TOK_CACHE.size > 500) MAINT_TOK_CACHE.clear();
+    MAINT_TOK_CACHE.set(ck, { uid, ts: Date.now() });
     if (MAINT_ADMIN_UIDS.indexOf(uid) < 0) return { ok: false, code: 403, error: '仅维护管理员可以操作' };
     return { ok: true, uid };
   } catch (e) {

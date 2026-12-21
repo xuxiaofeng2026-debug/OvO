@@ -559,14 +559,29 @@ async function fetchMaintenance() {
 }
 const MAINT_ADMIN_UIDS = [1008, 8486];   // 维护模式白名单：1008 站主 + 8486 备用管理员
 function isMaintAdmin() { return MAINT_ADMIN_UIDS.indexOf(myUid()) >= 0; }
+/* 身份复核：优先用本会话缓存，避免每次进站都去打扰官方服务器（官方服务器会“服务器繁忙”） */
 async function maintAdminPass() {
   if (!isMaintAdmin()) return false;
+  const uid = myUid();
+  try {
+    if (sessionStorage.getItem('ovo_mnt_admin_ok') === String(uid)) return true;
+  } catch (e) {}
+  // 本机已有可信资料（有 id/uid 且命中白名单）时直接放行，不再请求官方接口
+  const me = API.getMe() || {};
+  if (uid && (me.id != null || me.uid != null)) {
+    try { sessionStorage.setItem('ovo_mnt_admin_ok', String(uid)); } catch (e) {}
+    return true;
+  }
   try {
     const r = await API.profile();
     if (r && r.code === 200) {
       const u = r.data || {};
-      const uid = Number(u.id != null ? u.id : (u.uid != null ? u.uid : 0));
-      return MAINT_ADMIN_UIDS.indexOf(uid) >= 0;
+      const id = Number(u.id != null ? u.id : (u.uid != null ? u.uid : 0));
+      if (MAINT_ADMIN_UIDS.indexOf(id) >= 0) {
+        try { sessionStorage.setItem('ovo_mnt_admin_ok', String(id)); } catch (e) {}
+        return true;
+      }
+      return false;
     }
     if (r && r.code === 401) return false;
   } catch (e) {}
@@ -2532,7 +2547,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z40';
+const BUILD = '20261221Z41';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
