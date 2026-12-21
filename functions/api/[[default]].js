@@ -244,7 +244,7 @@ async function forward(request, path, search) {
   const init = { method, headers: h, redirect: 'follow' };
   if (buf && method !== 'GET' && method !== 'HEAD') init.body = buf;
   const ctl = new AbortController();
-  const tid = setTimeout(() => ctl.abort(), 15000);
+  const tid = setTimeout(() => ctl.abort(), 9000);
   init.signal = ctl.signal;
   try {
     const r = await fetch(target, init);

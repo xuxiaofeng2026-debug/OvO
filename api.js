@@ -135,7 +135,7 @@ const API = (() => {
     if (!msg || !UNBAN_RE.test(String(msg))) return;
     try { window.__ovoRestricted && window.__ovoRestricted(String(msg)); } catch (e) {}
   }
-  const RETRY_MAX = 15;          // 连不上先自动重试 15 次
+  const RETRY_MAX = 6;           // 连不上先自动重试 6 次（每次上层 9s 超时，别让用户干等两分钟）
   const RETRY_GAP = 5000;        // 每次间隔 5 秒
   const RETRY_SAFE = /^\/(login|register|profile|users|friends|friend_reqs|blocks|group_list|group_info|history|stream|coin_my|checkin|announcement|login_logs|email_my|email_code|vfeed|sticker|newyear|contributors|forum_replies)/;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -159,7 +159,7 @@ const API = (() => {
     for (let attempt = 1; attempt <= maxTry; attempt++) {
       const tReq = Date.now();
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 20000) : 0;
+      const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 12000) : 0;
       let retryable = false;
       try {
         const res = await fetch(finalUrl, { method: 'POST', headers, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined });
