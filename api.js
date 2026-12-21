@@ -143,9 +143,12 @@ const API = (() => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let DOWN_UNTIL = 0;   // 15 次重试都失败后，2 分钟内不再重复发起整套重试
   let LAST_FAIL = null; // 最近一次失败的真实原因（状态码 / 返回原文 / 请求地址），给「检测原因」用
+  // 登录/注册：失败要快给结论，不要让用户在“登录中…”里干等一分半
+  function authProg(t) { try { window.__ovoAuthProgress && window.__ovoAuthProgress(String(t)); } catch (e) {} }
   async function req(method, path, body, opts) {
     const headers = { 'Content-Type': 'application/json' };
     const isHealth = /^\/(health|login|register)/.test(path.split('?')[0]);
+    const isAuth = /^\/(login|register)\b/.test(path.split('?')[0]);
     const { url, query } = splitPath(path);
     const payload = Object.assign({}, query, (body && typeof body === 'object') ? body : {});
     if (method === 'GET') payload.__method = 'GET';
@@ -156,7 +159,8 @@ const API = (() => {
     const canRetry = !(opts && opts.noRetry) && (method === 'GET' || RETRY_SAFE.test(url));
     // 已判定服务器离线：直接返回，避免轮询把重试流程叠成一堆
     if (canRetry && !isHealth && Date.now() < DOWN_UNTIL) return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };
-    const maxTry = canRetry ? RETRY_MAX : 1;
+    const maxTry = canRetry ? (isAuth ? 2 : RETRY_MAX) : 1;
+    if (isAuth) authProg('正在连接官方服务器…');
     let lastMsg = '';
     for (let attempt = 1; attempt <= maxTry; attempt++) {
       const tReq = Date.now();
@@ -215,11 +219,29 @@ const API = (() => {
       // 别的请求已经把服务器判定为离线：本循环静默退出，不要去覆盖“等待 2 分钟”的卡片
       if (Date.now() < DOWN_UNTIL) return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };
       if (attempt < maxTry) {
-        markBusy(`连接失败，正在第 ${attempt}/${RETRY_MAX} 次重试…`, { retry: attempt, total: RETRY_MAX });
-        await sleep(RETRY_GAP);
+        if (isAuth) { authProg(`没连上，正在重试（${attempt}/${maxTry - 1}）…`); await sleep(1200); }
+        else {
+          markBusy(`连接失败，正在第 ${attempt}/${RETRY_MAX} 次重试…`, { retry: attempt, total: RETRY_MAX });
+          await sleep(RETRY_GAP);
+        }
       }
     }
-    // 15 次都失败：弹 2 分钟等待卡片，并在 2 分钟内不再重复整套重试
+    if (isAuth) {
+      // 登录/注册：不当成“全局断网”，只回报这一条请求的真实原因
+      authProg('');
+      const f = LAST_FAIL || {};
+      let why = '官方服务器连不上';
+      if (f.status === 0) {
+        why = (f.ms != null && f.ms < 1200)
+          ? '请求被浏览器直接拦截（多为站点证书不受信任，或本机网络拦截）'
+          : '网络到不了官方服务器（超时）';
+      } else if (f.status === 502 || f.status === 503 || f.status === 504) {
+        why = `中转节点连不上官方服务器（HTTP ${f.status}）`;
+      } else if (f.status) {
+        why = `官方服务器返回 HTTP ${f.status}`;
+      }
+      return { code: 502, msg: '登录失败：' + why, data: {} };
+    }
     DOWN_UNTIL = Date.now() + 120000;
     markBusy('官方服务器暂时连不上，请等待 2 分钟后再试');
     return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };

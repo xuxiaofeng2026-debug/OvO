@@ -604,6 +604,7 @@ async function fetchMaintenance() {
 }
 
 /* ============ 备用服务器（官方连不上时由用户选择是否使用） ============ */
+function escapeless(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function onBackupServer() { try { return !!API.getBase(); } catch (e) { return false; } }
 function backupAddr() { try { return (API.getBase() || localStorage.getItem('ovo_api_base') || '').trim(); } catch (e) { return ''; } }
 function useBackupServer(u) {
@@ -1309,10 +1310,18 @@ function renderAuthForm(mode) {
       <div class="demo-tip">使用你的 <b>OVO 官方账号</b> 登录（与安卓 App 同一账号体系）</div>`;
     $('#authSubmit').onclick = async () => {
       const btn = $('#authSubmit'); btn.disabled = true; btn.textContent = '登录中…';
+      window.__ovoAuthProgress = t => { try { if (btn && btn.disabled) btn.textContent = t || '登录中…'; } catch (e) {} };
       const r = await API.login($('#aUid').value.trim(), $('#aPwd').value);
+      window.__ovoAuthProgress = null;
       btn.disabled = false; btn.textContent = '登 录';
       if (r.code === 200) { API.setAuth(r.data.token, r.data); secMarkWebLogin(); location.hash = '#chat'; await boot(); }
-      else $('#authErr').textContent = (onBackupServer() ? '[备用服务器] ' : '') + (r.msg || '登录失败');
+      else {
+        const msg = (onBackupServer() ? '[备用服务器] ' : '') + (r.msg || '登录失败');
+        const cert = /证书|拦截|拒绝/.test(String(r.msg || ''));
+        $('#authErr').innerHTML = escapeless(msg)
+          + (cert ? '<div class="auth-err-sub">地址栏若提示「证书不安全」，说明这个域名还没配好有效证书；也可先用备用服务器登录。</div>' : '')
+          + ((!onBackupServer()) ? '<div class="auth-err-sub"><a href="javascript:void 0" onclick="toggleAuthServer()">改用备用服务器登录 ›</a></div>' : '');
+      }
     };
     $('#aPwd').onkeydown = e => { if (e.key === 'Enter') $('#authSubmit').click(); };
   } else if (onBackupServer()) {

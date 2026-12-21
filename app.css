@@ -1235,3 +1235,6 @@ html[data-theme="light"] .wn-never { color: #8b95a5; }
 
 .mnt-bar.hide { transform: translateY(-140%); opacity: 0; pointer-events: none; }
 .mnt-bar .mnt-bar-x { flex: none; width: 22px; height: 22px; margin-left: 6px; border-radius: 50%; border: none; background: rgba(255,255,255,.09); color: var(--muted); font-size: 13px; line-height: 1; cursor: pointer; }
+
+.auth-err-sub { margin-top: 6px; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.auth-err-sub a { color: #6ea8fe; text-decoration: none; }
