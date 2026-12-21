@@ -1073,3 +1073,7 @@ html[data-theme="light"] .win-faq b { color: #b4711a; }
 html[data-theme="light"] .win-sign b { color: #1f9d63; }
 .win-sign span { margin: 0 6px; opacity: .5; }
 .win-sign a { color: var(--brand, #4a9eff); text-decoration: none; border-bottom: 1px dashed rgba(74,158,255,.45); }
+
+.win-badge-sign { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 20px;
+  font-size: 10.5px; color: #58d39a; background: rgba(63,191,127,.14); border: 1px solid rgba(63,191,127,.28); }
+html[data-theme="light"] .win-badge-sign { color: #1f9d63; background: rgba(31,157,99,.10); border-color: rgba(31,157,99,.25); }

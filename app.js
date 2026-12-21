@@ -540,6 +540,10 @@ function hideAppCard() { const el = document.getElementById('appCard'); if (el) 
 
 
 /* ============ 电脑版下载：便携版 / 安装版 ============ */
+const PORTABLE_SIZE = 80260144, SETUP_SIZE = 80662640;
+const PORTABLE_SHA = '4a9db3d6526a16e6eeb2483d7a56a2d57225b5d6b727d50b3721f439daa898b0';
+const SETUP_SHA = '5046130c12e5c1a52f0eca9ac936e4206c923d32002109121d3a4a5e219b5617';
+
 function showWinDownload() {
   let el = document.getElementById('winScreen');
   if (!el) { el = document.createElement('div'); el.id = 'winScreen'; el.className = 'win-screen'; document.body.appendChild(el); }
@@ -547,27 +551,27 @@ function showWinDownload() {
   const base = '/dl/ovo-chatslo-desktop-' + v;
   el.innerHTML = `<div class="win-head">
       <img class="win-logo" src="/ovo-icon.png" alt="OVO">
-      <div><b>下载 OVO 电脑版</b><p>选择便携版或安装版 · <span>Windows x64 · 版本 ${esc(v)}</span></p></div>
+      <div><b>下载 OVO 电脑版</b><p>便携版 / 安装版 · <span>Windows x64 · 版本 ${esc(v)}</span> <span class="win-badge-sign">已签名</span></p></div>
       <button class="ac-x" onclick="hideWinDownload()" aria-label="关闭">×</button>
     </div>
     <div class="win-opt">
       <div class="wo-top"><b>便携版</b><span class="wo-badge">免安装</span></div>
       <p>解压即用，随拷随用，不写注册表，适合放 U 盘。</p>
-      <a class="btn btn-primary btn-block" href="${base}-portable.zip" download="OVO聊天-便携版-${esc(v)}.zip" onclick="winDownloadStart()">下载便携版压缩包（.zip）</a>
-      <div class="wo-sub">解压后双击「一键解除锁定并启动.bat」&nbsp;·&nbsp;<a href="${base}-portable.exe" download="OVO聊天-便携版-${esc(v)}.exe">直接下载 .exe</a></div>
+      <a class="btn btn-primary btn-block" href="${base}-portable.exe" download="OVO聊天-便携版-${esc(v)}.exe" onclick="winDownloadStart()">下载便携版 .exe</a>
+      <div class="wo-sub">${(PORTABLE_SIZE/1048576).toFixed(1)+' MB'} · SHA-256 ${esc(PORTABLE_SHA.slice(0, 16))}…<span>·</span><a href="/dl/OVO-Chat.cer" download="OVO-Chat.cer">签名证书</a></div>
     </div>
     <div class="win-opt">
       <div class="wo-top"><b>安装版</b><span class="wo-badge brand">推荐</span></div>
       <p>安装后常驻系统，自动创建桌面与开始菜单快捷方式，长期使用更省心。</p>
-      <a class="btn btn-primary btn-block" href="${base}-setup.zip" download="OVO聊天-安装版-${esc(v)}.zip" onclick="winDownloadStart()">下载安装版压缩包（.zip）</a>
-      <div class="wo-sub">解压后双击安装程序&nbsp;·&nbsp;<a href="${base}-setup.exe" download="OVO聊天-${esc(v)}-x64.exe">直接下载 .exe</a></div>
+      <a class="btn btn-primary btn-block" href="${base}-setup.exe" download="OVO聊天-${esc(v)}-x64.exe" onclick="winDownloadStart()">下载安装版 .exe</a>
+      <div class="wo-sub">${(SETUP_SIZE/1048576).toFixed(1)+' MB'} · SHA-256 ${esc(SETUP_SHA.slice(0, 16))}…<span>·</span><a href="/dl/OVO-Chat.cer" download="OVO-Chat.cer">签名证书</a></div>
     </div>
     <div class="win-faq">
       <b>下载被拦截 / 提示「通常不会下载」？</b>
-      <div>1. 在下载列表里点「…」→「保留」；<br>2. 解压压缩包，双击「一键解除锁定并启动.bat」；<br>3. 若出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」。</div>
-      <div class="faq-note">原因：程序未购买商业代码签名证书，SmartScreen 对新发布的 exe 会先拦截提示，并非文件异常。</div>
+      <div>1. 在下载列表里点「…」→「保留」；<br>2. 运行时若出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」；<br>3. 想让发布者显示为「OVO Chat」：下载上面的签名证书，双击安装到「受信任的根证书颁发机构」。</div>
+      <div class="faq-note">原因：未购买商业代码签名证书，SmartScreen 对新发布的程序会先拦截提示；文件本身已用 OVO Chat 证书签名（SHA-256 + 时间戳），未被篡改。</div>
     </div>
-    <div class="win-sign">两个版本均已使用 <b>OVO Chat</b> 证书签名（SHA-256 · 含时间戳）<span>·</span><a href="/dl/OVO-Chat.cer" download="OVO-Chat.cer">下载签名证书 .cer</a></div><div class="win-note">压缩包与安装包均由本站直接提供，点击即开始下载，不跳转第三方网站。</div>
+    <div class="win-note">安装包由本站直接提供，点击即开始下载，不跳转第三方网站。</div>
     <button class="ub-link win-later" onclick="hideWinDownload()">稍后再说</button>`;
   el.classList.add('on');
   document.documentElement.classList.add('srv-lock');
