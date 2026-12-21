@@ -536,14 +536,123 @@ function showAppCard(p, info, isNew) {
   el.innerHTML = body;
   el.classList.add('on');
 }
-function hideAppCard() { const el = document.getElementById('appCard'); if (el) el.classList.remove('on'); }
+function hideAppCard() {
+  const el = document.getElementById('appCard'); if (el) el.classList.remove('on');
+  if (WEB_NOTICE) setTimeout(() => { try { renderWebNoticeCard(); } catch (e) {} }, 500);
+}
 
+
+/* ============ 官方网页公告（仅 UID 1008 可发布，独立于协议公告与聊天室公告） ============ */
+let WEB_NOTICE = null;
+function webNoticeHideKey(n) { return 'ovo_wn_hide_' + ((n && n.time) || '0'); }
+async function loadWebNotice(force) {
+  WEB_NOTICE = null;
+  // ① 先读本站部署里的静态文件（发布后新部署生效，最稳）
+  try {
+    const r = await fetch('/webnotice.json?t=' + Date.now(), { cache: 'no-store' });
+    if (r.ok) {
+      const j = await r.json();
+      if (j && j.content) WEB_NOTICE = j;
+    }
+  } catch (e) {}
+  // ② 兜底走接口（jsDelivr / GitHub 接口）
+  if (!WEB_NOTICE) {
+    try {
+      const r2 = await fetch('/api/webnotice?t=' + Date.now(), { cache: 'no-store' });
+      const j2 = await r2.json();
+      if (j2 && j2.ok && j2.notice && j2.notice.content) WEB_NOTICE = j2.notice;
+    } catch (e) {}
+  }
+  renderWebNoticeCard();
+}
+function renderWebNoticeCard() {
+  const old = document.getElementById('wnCard'); if (old) old.remove();
+  if (!WEB_NOTICE || !WEB_NOTICE.content) return;
+  // 应用下载卡片正开着时先让位，等它关掉再出公告卡片
+  if (document.querySelector('#appCard.on')) {
+    if (!renderWebNoticeCard._t) {
+      renderWebNoticeCard._t = setTimeout(() => { renderWebNoticeCard._t = null; renderWebNoticeCard(); }, 1500);
+    }
+    return;
+  }
+  try { if (sessionStorage.getItem(webNoticeHideKey(WEB_NOTICE)) === '1') return; } catch (e) {}
+  const txt = String(WEB_NOTICE.content);
+  const prev = txt.replace(/\s+/g, ' ').slice(0, 60);
+  const el = document.createElement('div');
+  el.id = 'wnCard'; el.className = 'wn-card';
+  el.innerHTML = `<div class="wn-top"><span class="wn-tag">官方网页公告</span><button class="wn-x" onclick="hideWebNotice()" aria-label="关闭">×</button></div>
+    <b class="wn-title">${esc(WEB_NOTICE.title || '官方网页公告')}</b>
+    <p class="wn-prev">${esc(prev)}${txt.length > 60 ? '…' : ''}</p>
+    <div class="wn-acts">
+      <button class="btn btn-sm btn-primary" onclick="openWebNotice()">查看全文</button>
+      <button class="btn btn-sm" style="margin-left:auto" onclick="hideWebNotice()">稍后</button>
+    </div>`;
+  document.body.appendChild(el);
+}
+function hideWebNotice() {
+  const el = document.getElementById('wnCard'); if (el) el.remove();
+  try { if (WEB_NOTICE) sessionStorage.setItem(webNoticeHideKey(WEB_NOTICE), '1'); } catch (e) {}
+}
+function openWebNotice() {
+  if (!WEB_NOTICE) { loadWebNotice(true); return; }
+  const c0 = document.getElementById('wnCard'); if (c0) c0.remove();
+  const t = WEB_NOTICE.time ? new Date(WEB_NOTICE.time) : null;
+  const timeStr = t ? `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
+  modal('官方网页公告', `<div class="wn-full"><div class="wn-full-t">${esc(WEB_NOTICE.title || '官方网页公告')}${timeStr ? `<span>${timeStr}</span>` : ''}</div>
+      <div class="wn-content">${esc(WEB_NOTICE.content).replace(/\n/g, '<br>')}</div></div>${dlPanel()}`);
+}
+function isWebNoticeAdmin() { const me = API.getMe() || {}; return Number(me.uid) === 1008; }
+function openWebNoticeAdmin() {
+  if (!isWebNoticeAdmin()) { toast('该功能仅 UID 1008 可用'); return; }
+  const saved = localStorage.getItem('ovo_gh_token') || '';
+  modal('官方网页公告 · 发布', `
+    <div class="field"><label>标题</label><input id="wnaTitle" value="${esc((WEB_NOTICE && WEB_NOTICE.title) || '官方网页公告')}" placeholder="官方网页公告"></div>
+    <div class="field"><label>公告内容</label><textarea id="wnaContent" style="width:100%;min-height:150px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none;line-height:1.7" placeholder="写点什么…每行会按换行显示">${esc((WEB_NOTICE && WEB_NOTICE.content) || '')}</textarea></div>
+    <div class="field"><label>GitHub 令牌（只存本机，用于把公告写进站点）</label>
+      ${saved
+        ? `<div class="wn-gh-ok">已保存令牌 <button class="mini-btn" onclick="clearGhToken()">清除</button></div>`
+        : `<input id="wnaGh" type="password" placeholder="github_pat_…（只需填一次）" style="width:100%">
+           <div class="tiny muted2 mt8">在 GitHub → Settings → Developer settings → Personal access tokens 生成，勾选本仓库 Contents 读写权限。令牌只保存在这台设备的浏览器里，不会上传到公开代码。</div>`}
+    </div>
+    <div class="tiny muted2">发布后所有访客进入主界面都会看到这张小卡片；与「协议公告」「聊天室系统公告」互不影响。</div>`,
+    `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="wnaPub" onclick="publishWebNotice()">发布</button>`);
+}
+function clearGhToken() { localStorage.removeItem('ovo_gh_token'); toast('已清除本机令牌'); openWebNoticeAdmin(); }
+async function publishWebNotice() {
+  const title = ($('#wnaTitle') || {}).value || '';
+  const content = ($('#wnaContent') || {}).value || '';
+  if (!content.trim()) return toast('公告内容不能为空');
+  let gh = localStorage.getItem('ovo_gh_token') || '';
+  const typed = ($('#wnaGh') || {}).value || '';
+  if (typed.trim()) { gh = typed.trim(); localStorage.setItem('ovo_gh_token', gh); }
+  if (!gh) return toast('请先填入 GitHub 令牌');
+  const btn = $('#wnaPub'); if (btn) { btn.disabled = true; btn.textContent = '发布中…'; }
+  let j = {};
+  try {
+    const r = await fetch('/api/webnotice', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Token': API.token },
+      body: JSON.stringify({ title: title.trim(), content: content.trim(), gh })
+    });
+    j = await r.json();
+  } catch (e) { j = { ok: false, error: '网络异常，请重试' }; }
+  if (btn) { btn.disabled = false; btn.textContent = '发布'; }
+  if (j && j.ok) {
+    WEB_NOTICE = j.notice;
+    toast('已发布，所有访客都能看到');
+    closeModal();
+    renderWebNoticeCard();
+    setTimeout(() => loadWebNotice(true), 3000);
+  } else {
+    toast((j && j.error) || '发布失败');
+  }
+}
 
 /* ============ 进站公告 / 使用协议 / 官方下载入口 ============ */
 const DL_ITEMS = {
-  android: { name: '安卓版聊天室', note: '最新修复版 · APK 直装',
+  android: { name: '安卓版聊天室', note: '最新版 · APK 直装',
              href: '/api/appdl?p=android', dl: 'OVO聊天-安卓版.apk' },
-  ios:     { name: '苹果版', note: '最新修复版 · IPA（需 AltStore / 自签）',
+  ios:     { name: '苹果版', note: '最新版 · IPA（需 AltStore / 自签）',
              href: '/api/appdl?p=ios', dl: 'OVO聊天-苹果版.ipa' },
   win:     { name: 'Windows 电脑版', note: '便携版 · 正式版（安装版），均为修复版',
              action: 'openDlFromNotice()' }
@@ -761,7 +870,10 @@ function modal(title, bodyHtml, footHtml) {
   m.id = 'modal-root'; m.onclick = e => { if (e.target === m) closeModal(); };
   document.body.appendChild(m);
 }
-function closeModal() { const m = $('#modal-root'); if (m) m.remove(); }
+function closeModal() {
+  const m = $('#modal-root'); if (m) m.remove();
+  if (typeof WEB_NOTICE !== 'undefined' && WEB_NOTICE) setTimeout(() => { try { renderWebNoticeCard(); } catch (e) {} }, 250);
+}
 function confirmBox(text, onYes) {
   modal('确认操作', `<p style="color:var(--ink2);line-height:1.7">${esc(text)}</p>`,
     `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="cfmYes">确定</button>`);
@@ -2270,7 +2382,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z29';
+const BUILD = '20261221Z30';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2392,6 +2504,7 @@ async function renderSettingsView() {
         <div class="setting-row" onclick="toggleFullscreen()"><span class="label">全屏显示</span><span class="val" id="fsVal">${fsLabel()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalChangePwd()"><span class="label">修改密码</span><span class="arrow">›</span></div>
+        ${Number(me.uid) === 1008 ? `<div class="setting-row" onclick="openWebNoticeAdmin()"><span class="label">官方网页公告<span class="wn-admin-tag">UID 1008</span></span><span class="arrow">›</span></div>` : ''}
         <div class="setting-row" onclick="showAnnouncements()"><span class="label">系统公告</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showContributors()"><span class="label">贡献者</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="runUploadDiag()"><span class="label">上传自检（发文件失败时点这里）</span><span class="arrow">›</span></div>
@@ -2489,6 +2602,8 @@ async function boot() {
   // 设备检测：安卓 / iOS 推荐应用版并给下载，电脑提示下载电脑版
   // 公告门存在时由「同意并继续」回调触发，避免被盖住或重复弹
   setTimeout(() => { if (!noticeGateShown) { try { checkAppCard(); } catch (e) {} } }, 1800);
+  // 官方网页公告：进入主界面后加载小卡片
+  setTimeout(() => { if (API.token) { try { loadWebNotice(); } catch (e) {} } }, 2600);
   if (!API.token) { renderAuth(); splashOut(); return; }
   // 应用锁：本次会话没解锁过就先停在锁屏，任何视图都不渲染
   if (lockOn() && !sessionStorage.getItem('ovo_unlocked')) { splashOut(); showLockScreen(); return; }
@@ -2601,7 +2716,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z29 安全中心 ==================== */
+/* ==================== 20261221Z30 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }

@@ -498,6 +498,128 @@ async function forward(targetUrl, req, res, opts) {
   res.end(buf);
 }
 
+
+/* ================= 官方网页公告（独立于协议公告 / 聊天室公告） ================= */
+const WEB_REPO = 'xuxiaofeng2026-debug/OvO';
+const WEB_FILE = 'webnotice.json';
+const WEB_ADMIN_UID = 1008;
+
+function jsonOut(res, code, obj) {
+  res.statusCode = code;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(obj));
+}
+
+async function ghCall(url, method, headers, bodyStr) {
+  const r = await once(url, method,
+    Object.assign({ 'User-Agent': 'OVO-Web', 'Accept': 'application/vnd.github+json' }, headers || {}),
+    bodyStr ? Buffer.from(bodyStr) : null, null, 20000);
+  let json = null;
+  try { json = JSON.parse(r.buf.toString('utf8')); } catch (e) {}
+  return { status: r.status, json, text: r.buf.toString('utf8') };
+}
+
+async function webNoticeRead() {
+  // 公告以 JSON 形式存在仓库里；优先走 jsDelivr（raw.githubusercontent 在部分网络下 404），失败再试 GitHub 接口
+  const urls = [
+    'https://cdn.jsdelivr.net/gh/' + WEB_REPO + '@main/' + WEB_FILE + '?t=' + Date.now(),
+    'https://api.github.com/repos/' + WEB_REPO + '/contents/' + WEB_FILE,
+  ];
+  for (const u of urls) {
+    try {
+      const headers = u.indexOf('api.github.com') >= 0
+        ? { 'User-Agent': 'OVO-Web', 'Accept': 'application/vnd.github.raw' }
+        : { 'User-Agent': 'OVO-Web', 'Accept': 'application/json', 'Cache-Control': 'no-cache' };
+      const r = await once(u, 'GET', headers, null, null, 12000);
+      if (r.status !== 200) continue;
+      const j = JSON.parse(r.buf.toString('utf8'));
+      if (j && j.content) return j;
+    } catch (e) { /* 换下一个源 */ }
+  }
+  return null;
+}
+
+async function webNoticePurge() {
+  try {
+    await once('https://purge.jsdelivr.net/gh/' + WEB_REPO + '@main/' + WEB_FILE, 'GET',
+      { 'User-Agent': 'OVO-Web', 'Accept': 'application/json' }, null, null, 8000);
+  } catch (e) {}
+}
+
+async function handleWebNotice(req, res) {
+  if (req.method === 'GET') {
+    const n = await webNoticeRead();
+    return jsonOut(res, 200, { ok: true, notice: n });
+  }
+  if (req.method !== 'POST') return jsonOut(res, 405, { ok: false, error: 'Method Not Allowed' });
+
+  let body = {};
+  try { body = JSON.parse((await readBody(req)).toString('utf8') || '{}'); } catch (e) {}
+  const token = req.headers['x-token'] || body.token || '';
+  const gh = String(body.gh || '').trim();
+  const title = String(body.title || '').trim().slice(0, 80) || '官方网页公告';
+  const content = String(body.content || '').trim().slice(0, 8000);
+  if (!token) return jsonOut(res, 401, { ok: false, error: '请先登录聊天室账号' });
+  if (!content) return jsonOut(res, 400, { ok: false, error: '公告内容不能为空' });
+
+  // 身份校验：拿这个 token 去官方服务器读资料，必须是 UID 1008
+  try {
+    const pr = await once(UPSTREAM + '/api/profile?sharecode=' + SHARE_CODE, 'GET', {
+      'X-OVO-Client': CLIENT_KEY, 'X-Token': token, 'Authorization': 'Bearer ' + token,
+      'Accept': 'application/json', 'Host': HOST, 'User-Agent': 'Mozilla/5.0',
+    }, null, null, 8000);
+    const pj = JSON.parse(pr.buf.toString('utf8'));
+    const u = (pj && (pj.user || (pj.data && (pj.data.user || pj.data)))) || {};
+    const uid = Number(u.id != null ? u.id : (u.uid != null ? u.uid : 0));
+    if (uid !== WEB_ADMIN_UID) return jsonOut(res, 403, { ok: false, error: '仅 UID 1008 可以发布官方网页公告' });
+  } catch (e) {
+    return jsonOut(res, 502, { ok: false, error: '身份校验失败：' + (e.message || 'error') });
+  }
+
+  if (!gh) return jsonOut(res, 400, { ok: false, error: '还没有保存 GitHub 令牌', needGh: true });
+
+  const apiUrl = 'https://api.github.com/repos/' + WEB_REPO + '/contents/' + WEB_FILE;
+  const auth = { 'Authorization': 'Bearer ' + gh, 'Content-Type': 'application/json' };
+  let sha = '';
+  try {
+    const cur = await ghCall(apiUrl, 'GET', auth);
+    if (cur.status === 200 && cur.json && cur.json.sha) sha = cur.json.sha;
+    else if (cur.status === 401 || cur.status === 403) return jsonOut(res, 400, { ok: false, error: 'GitHub 令牌无效或权限不足', needGh: true });
+  } catch (e) { /* 文件不存在，直接新建 */ }
+
+  const payload = { title, content, time: new Date().toISOString(), by: WEB_ADMIN_UID };
+  const putBody = JSON.stringify({
+    message: 'webnotice: ' + title,
+    content: Buffer.from(JSON.stringify(payload, null, 2), 'utf8').toString('base64'),
+    branch: 'main',
+  });
+  let put;
+  try {
+    put = await ghCall(apiUrl, 'PUT', auth, putBody);
+  } catch (e) {
+    return jsonOut(res, 502, { ok: false, error: '写入失败：' + (e.message || 'error') });
+  }
+  if (put.status >= 300) {
+    // 已存在但 sha 缺失时补一次
+    try {
+      const again = await ghCall(apiUrl, 'GET', auth);
+      if (again.json && again.json.sha) {
+        put = await ghCall(apiUrl, 'PUT', auth, JSON.stringify({
+          message: 'webnotice: ' + title,
+          content: Buffer.from(JSON.stringify(payload, null, 2), 'utf8').toString('base64'),
+          branch: 'main', sha: again.json.sha,
+        }));
+      }
+    } catch (e) {}
+  }
+  if (put.status >= 300) {
+    return jsonOut(res, 502, { ok: false, error: '写入失败：' + ((put.json && put.json.message) || put.status) });
+  }
+  webNoticePurge();
+  return jsonOut(res, 200, { ok: true, notice: payload });
+}
+
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
@@ -521,6 +643,8 @@ module.exports = async function handler(req, res) {
   // 应用版信息 / 安装包下载（GitHub Releases 实时读取，单段路径，避开 /api 多级 404）
   if (parts[0] === 'ghrel') return handleGhRel(req, res, first(q.p));
   if (parts[0] === 'appdl') return handleAppDl(req, res, first(q.p));
+  // 官方网页公告：GET 读取（所有人），POST 发布（仅 UID 1008）
+  if (parts[0] === 'webnotice') return handleWebNotice(req, res);
 
   if (parts[0] === 'linkmeta') {
     return handleLinkMeta(req, res, first(q.url) || first(q.u));

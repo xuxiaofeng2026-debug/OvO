@@ -1130,3 +1130,30 @@ html[data-theme="light"] .nt-box h5 { color: #2b6ad4; }
 .ann-dl-list { margin-top: 10px; border-top: 1px dashed var(--line, rgba(255,255,255,.08)); padding-top: 6px; }
 html[data-theme="light"] .dl-chip { color: #2b6ad4; background: rgba(43,106,212,.10); border-color: rgba(43,106,212,.35); }
 html[data-theme="light"] .nt-dl-t, html[data-theme="light"] .dl-txt b { color: #0d1117; }
+
+/* ============ 官方网页公告小卡片 ============ */
+.wn-card {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(78px + env(safe-area-inset-bottom)); width: min(94vw, 420px); z-index: 4050;
+  padding: 12px 14px; border-radius: 16px;
+  background: var(--panel, #171b22); border: 1px solid var(--line2, rgba(255,255,255,.12));
+  box-shadow: 0 14px 36px rgba(0,0,0,.45); animation: wnIn .25s ease-out both;
+}
+@keyframes wnIn { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.wn-top { display: flex; align-items: center; gap: 8px; }
+.wn-tag { font-size: 10.5px; font-weight: 700; color: #ffb84d; padding: 2px 8px; border-radius: 20px;
+  background: rgba(255,184,77,.14); border: 1px solid rgba(255,184,77,.3); }
+.wn-x { margin-left: auto; background: none; border: 0; color: var(--muted2, #676c75); font-size: 18px; line-height: 1; cursor: pointer; }
+.wn-title { display: block; font-size: 13.5px; color: var(--ink, #fff); margin: 8px 0 4px; }
+.wn-prev { font-size: 12px; line-height: 1.6; color: var(--muted, #8b95a5); margin: 0; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wn-acts { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.wn-full-t { font-size: 14px; font-weight: 700; color: var(--ink, #fff); margin-bottom: 8px; }
+.wn-full-t span { font-weight: 400; font-size: 11px; color: var(--muted2, #676c75); margin-left: 8px; }
+.wn-content { font-size: 13px; line-height: 1.9; color: var(--ink2, #c8d0dd); margin-bottom: 12px; }
+.wn-admin-tag { font-size: 10px; margin-left: 6px; padding: 1px 6px; border-radius: 10px;
+  color: #ffb84d; background: rgba(255,184,77,.14); border: 1px solid rgba(255,184,77,.3); vertical-align: 1px; }
+.wn-gh-ok { font-size: 12px; color: #58d39a; display: flex; align-items: center; gap: 8px; }
+html[data-theme="light"] .wn-card { box-shadow: 0 14px 34px rgba(15,23,42,.18); }
+html[data-theme="light"] .wn-title, html[data-theme="light"] .wn-full-t { color: #0d1117; }
+html[data-theme="light"] .wn-gh-ok { color: #1f9d63; }
