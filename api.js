@@ -173,9 +173,16 @@ const API = (() => {
           const raw = await res.text();
           let j = null; try { j = JSON.parse(raw); } catch (e) {}
           if (!j) {
-            // 服务器没有返回 JSON，只返回了一段文字/HTML：把原文交给界面显示
-            LAST_FAIL = { status: res.status, url: finalUrl, body: String(raw || '').slice(0, 260), ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official' };
-            const t = serverText(raw) || ('HTTP ' + res.status);
+            const rawS = String(raw || '');
+            const isHtml = /^\s*<(!doctype|html|head|body)/i.test(rawS) || /<\/?(html|body|div|p)\b/i.test(rawS.slice(0, 400));
+            LAST_FAIL = { status: res.status, url: finalUrl, body: rawS.slice(0, 260), ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official' };
+            if (isHtml) {
+              // 平台返回的是错误页（例如 EdgeOne 的 404/401 HTML），不是官方服务器的话，别当成“服务器提示”弹整页
+              lastMsg = '站点接口暂不可用（HTTP ' + res.status + '）';
+              retryable = false;
+              continue;
+            }
+            const t = serverText(rawS) || ('HTTP ' + res.status);
             notifySrv(t);
             lastMsg = t.split('\n')[0];
             retryable = true;
