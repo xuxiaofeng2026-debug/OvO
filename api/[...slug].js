@@ -530,31 +530,161 @@ async function ghCall(url, method, headers, bodyStr) {
   return { status: r.status, json, text: r.buf.toString('utf8') };
 }
 
-async function webNoticeRead() {
-  // 公告以 JSON 形式存在仓库里；优先走 jsDelivr（raw.githubusercontent 在部分网络下 404），失败再试 GitHub 接口
+async function remoteJson(file) {
+  // 读取顺序：GitHub 内容接口（带令牌、实时、无 CDN 缓存）→ raw → jsDelivr
   const urls = [
-    'https://cdn.jsdelivr.net/gh/' + WEB_REPO + '@main/' + WEB_FILE + '?t=' + Date.now(),
-    'https://api.github.com/repos/' + WEB_REPO + '/contents/' + WEB_FILE,
+    'https://api.github.com/repos/' + WEB_REPO + '/contents/' + file + '?ref=main',
+    'https://raw.githubusercontent.com/' + WEB_REPO + '/main/' + file + '?t=' + Date.now(),
+    'https://cdn.jsdelivr.net/gh/' + WEB_REPO + '@main/' + file + '?t=' + Date.now(),
   ];
   for (const u of urls) {
     try {
-      const headers = u.indexOf('api.github.com') >= 0
-        ? { 'User-Agent': 'OVO-Web', 'Accept': 'application/vnd.github.raw' }
-        : { 'User-Agent': 'OVO-Web', 'Accept': 'application/json', 'Cache-Control': 'no-cache' };
+      const isApi = u.indexOf('api.github.com') >= 0;
+      const headers = isApi
+        ? { 'User-Agent': 'OVO-Web', 'Accept': 'application/vnd.github.raw', 'Authorization': 'Bearer ' + WEB_GH_DEFAULT, 'X-GitHub-Api-Version': '2022-11-28' }
+        : { 'User-Agent': 'OVO-Web', 'Accept': 'application/json', 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' };
       const r = await once(u, 'GET', headers, null, null, 12000);
       if (r.status !== 200) continue;
       const j = JSON.parse(r.buf.toString('utf8'));
-      if (j && j.content) return j;
+      if (j && typeof j === 'object' && (j.content || 'on' in j)) return j;
     } catch (e) { /* 换下一个源 */ }
   }
   return null;
 }
 
-async function webNoticePurge() {
+async function webNoticeRead() {
+  const j = await remoteJson(WEB_FILE);
+  return (j && j.content) ? j : null;
+}
+
+async function purgeCdn(file) {
   try {
-    await once('https://purge.jsdelivr.net/gh/' + WEB_REPO + '@main/' + WEB_FILE, 'GET',
+    await once('https://purge.jsdelivr.net/gh/' + WEB_REPO + '@main/' + file, 'GET',
       { 'User-Agent': 'OVO-Web', 'Accept': 'application/json' }, null, null, 8000);
   } catch (e) {}
+}
+
+async function requireUid1008(req, res, token) {
+  if (!token) { jsonOut(res, 401, { ok: false, error: '请先登录聊天室账号' }); return false; }
+  try {
+    const pr = await once(UPSTREAM + '/api/profile?sharecode=' + SHARE_CODE, 'GET', {
+      'X-OVO-Client': CLIENT_KEY, 'X-Token': token, 'Authorization': 'Bearer ' + token,
+      'Accept': 'application/json', 'Host': HOST, 'User-Agent': 'Mozilla/5.0',
+    }, null, null, 8000);
+    const pj = JSON.parse(pr.buf.toString('utf8'));
+    const u = (pj && (pj.user || (pj.data && (pj.data.user || pj.data)))) || {};
+    const uid = Number(u.id != null ? u.id : (u.uid != null ? u.uid : 0));
+    if (uid !== WEB_ADMIN_UID) { jsonOut(res, 403, { ok: false, error: '仅 UID 1008 可以操作' }); return false; }
+    return true;
+  } catch (e) {
+    jsonOut(res, 502, { ok: false, error: '身份校验失败：' + (e.message || 'error') });
+    return false;
+  }
+}
+
+async function commitJson(file, payload, message, gh) {
+  const token = gh || WEB_GH_DEFAULT;
+  const apiUrl = 'https://api.github.com/repos/' + WEB_REPO + '/contents/' + file;
+  const auth = { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' };
+  let sha = '';
+  try {
+    const cur = await ghCall(apiUrl, 'GET', auth);
+    if (cur.status === 200 && cur.json && cur.json.sha) sha = cur.json.sha;
+    else if (cur.status === 401 || cur.status === 403) return { ok: false, error: 'GitHub 令牌无效或权限不足', needGh: true };
+  } catch (e) { /* 不存在则新建 */ }
+  const putBody = JSON.stringify({
+    message, branch: 'main',
+    content: Buffer.from(JSON.stringify(payload, null, 2), 'utf8').toString('base64'),
+  });
+  let put;
+  try { put = await ghCall(apiUrl, 'PUT', auth, putBody); }
+  catch (e) { return { ok: false, error: '写入失败：' + (e.message || 'error') }; }
+  if (put.status >= 300) {
+    try {
+      const again = await ghCall(apiUrl, 'GET', auth);
+      if (again.json && again.json.sha) {
+        put = await ghCall(apiUrl, 'PUT', auth, JSON.stringify({
+          message, branch: 'main', sha: again.json.sha,
+          content: Buffer.from(JSON.stringify(payload, null, 2), 'utf8').toString('base64'),
+        }));
+      }
+    } catch (e) {}
+  }
+  if (put.status >= 300) return { ok: false, error: '写入失败：' + ((put.json && put.json.message) || put.status) };
+  purgeCdn(file);
+  return { ok: true };
+}
+
+async function ghPutJson(file, obj, message) {
+  const apiUrl = 'https://api.github.com/repos/' + WEB_REPO + '/contents/' + file;
+  const auth = { 'Authorization': 'Bearer ' + WEB_GH_DEFAULT, 'Content-Type': 'application/json' };
+  let sha = '';
+  try {
+    const cur = await ghCall(apiUrl, 'GET', auth);
+    if (cur.status === 200 && cur.json && cur.json.sha) sha = cur.json.sha;
+  } catch (e) {}
+  const put = await ghCall(apiUrl, 'PUT', auth, JSON.stringify({
+    message: message || ('update ' + file),
+    content: Buffer.from(JSON.stringify(obj, null, 2), 'utf8').toString('base64'),
+    branch: 'main',
+    ...(sha ? { sha } : {}),
+  }));
+  return put;
+}
+
+/* ================= 维护模式（仅 UID 1008 可开关） ================= */
+const MAINT_FILE = 'maintenance.json';
+
+async function maintRead() {
+  const j = await remoteJson(MAINT_FILE);
+  return (j && typeof j === 'object') ? j : null;
+}
+
+async function maintPurge() {
+  try {
+    await once('https://purge.jsdelivr.net/gh/' + WEB_REPO + '@main/' + MAINT_FILE, 'GET',
+      { 'User-Agent': 'OVO-Web', 'Accept': 'application/json' }, null, null, 8000);
+  } catch (e) {}
+}
+
+async function requireAdmin(req, body) {
+  const token = req.headers['x-token'] || (body && body.token) || '';
+  if (!token) return { ok: false, code: 401, error: '请先登录聊天室账号' };
+  try {
+    const pr = await once(UPSTREAM + '/api/profile?sharecode=' + SHARE_CODE, 'GET', {
+      'X-OVO-Client': CLIENT_KEY, 'X-Token': token, 'Authorization': 'Bearer ' + token,
+      'Accept': 'application/json', 'Host': HOST, 'User-Agent': 'Mozilla/5.0',
+    }, null, null, 8000);
+    const pj = JSON.parse(pr.buf.toString('utf8'));
+    const u = (pj && (pj.user || (pj.data && (pj.data.user || pj.data)))) || {};
+    const uid = Number(u.id != null ? u.id : (u.uid != null ? u.uid : 0));
+    if (uid !== WEB_ADMIN_UID) return { ok: false, code: 403, error: '仅 UID 1008 可以操作' };
+    return { ok: true, uid };
+  } catch (e) {
+    return { ok: false, code: 502, error: '身份校验失败：' + (e.message || 'error') };
+  }
+}
+
+async function handleMaintenance(req, res) {
+  if (req.method === 'GET') {
+    const m = await maintRead();
+    return jsonOut(res, 200, { ok: true, on: !!(m && m.on), reason: (m && m.reason) || '', time: (m && m.time) || '' });
+  }
+  if (req.method !== 'POST') return jsonOut(res, 405, { ok: false, error: 'Method Not Allowed' });
+  let body = {};
+  try { body = JSON.parse((await readBody(req)).toString('utf8') || '{}'); } catch (e) {}
+  const chk = await requireAdmin(req, body);
+  if (!chk.ok) return jsonOut(res, chk.code, { ok: false, error: chk.error });
+  const on = !!body.on;
+  const reason = String(body.reason || '').trim().slice(0, 500);
+  if (on && !reason) return jsonOut(res, 400, { ok: false, error: '请填写维护原因' });
+  const payload = { on, reason, time: new Date().toISOString(), by: WEB_ADMIN_UID };
+  let put;
+  try { put = await ghPutJson(MAINT_FILE, payload, on ? 'maintenance: on' : 'maintenance: off'); }
+  catch (e) { return jsonOut(res, 502, { ok: false, error: '写入失败：' + (e.message || 'error') }); }
+  if (put.status >= 300) return jsonOut(res, 502, { ok: false, error: '写入失败：' + ((put.json && put.json.message) || put.status) });
+  maintPurge();
+  return jsonOut(res, 200, { ok: true, on: payload.on, reason: payload.reason, time: payload.time });
 }
 
 async function handleWebNotice(req, res) {
@@ -655,6 +785,8 @@ module.exports = async function handler(req, res) {
   if (parts[0] === 'appdl') return handleAppDl(req, res, first(q.p));
   // 官方网页公告：GET 读取（所有人），POST 发布（仅 UID 1008）
   if (parts[0] === 'webnotice') return handleWebNotice(req, res);
+  // 维护模式：GET 读取（所有人），POST 开关（仅 UID 1008）
+  if (parts[0] === 'maintenance') return handleMaintenance(req, res);
 
   if (parts[0] === 'linkmeta') {
     return handleLinkMeta(req, res, first(q.url) || first(q.u));

@@ -542,6 +542,119 @@ function hideAppCard() {
 }
 
 
+/* ============ 网站维护模式（UID 1008 专属开关） ============ */
+let MAINT = null;
+async function fetchMaintenance() {
+  const urls = ['/api/maintenance?t=' + Date.now(), '/maintenance.json?t=' + Date.now()];
+  for (const u of urls) {
+    try {
+      const r = await fetch(u, { cache: 'no-store' });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const m = (j && j.maintenance) ? j.maintenance : j;
+      if (m && typeof m === 'object' && ('on' in m)) { MAINT = m; return m; }
+    } catch (e) {}
+  }
+  return null;
+}
+async function maintAdminPass() {
+  if (myUid() !== 1008) return false;
+  try {
+    const r = await API.profile();
+    if (r && r.code === 200) {
+      const u = r.data || {};
+      const uid = Number(u.id != null ? u.id : u.uid);
+      return uid === 1008;
+    }
+    if (r && r.code === 401) return false;
+  } catch (e) {}
+  return true;   // 网络异常时按本地身份放行，避免站主被自己锁在外面
+}
+function showMaintenanceScreen(m) {
+  document.documentElement.classList.add('srv-lock');
+  let el = document.getElementById('mntScreen');
+  if (!el) { el = document.createElement('div'); el.id = 'mntScreen'; el.className = 'mnt-screen'; document.body.appendChild(el); }
+  const reason = String(m.reason || '服务器正在维护，请稍后再来。');
+  const t = m.time ? new Date(m.time) : null;
+  const timeStr = t ? `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
+  el.innerHTML = `<div class="mnt-wrap">
+      <div class="mnt-ic">🛠️</div>
+      <h1>站点维护中</h1>
+      <div class="mnt-reason">${esc(reason).replace(/\n/g, '<br>')}</div>
+      ${timeStr ? `<div class="mnt-time">开始时间 · ${timeStr}</div>` : ''}
+      <div class="mnt-tip">维护期间无法进入聊天室，页面会自动检测，维护结束后自动恢复。</div>
+      <div class="mnt-dot"><i></i><i></i><i></i></div>
+      <button class="mnt-admin" onclick="mntAdminLogin()">管理员登录</button>
+    </div>`;
+  el.classList.add('on');
+  document.title = '站点维护中 · OVO 聊天室';
+  // 每 30 秒检测一次，维护结束自动刷新（不算退出维护页）
+  if (!window.__mntPoll) {
+    window.__mntPoll = setInterval(async () => {
+      const m2 = await fetchMaintenance();
+      if (m2 && !m2.on) location.reload();
+    }, 30000);
+  }
+}
+function mntAdminLogin() {
+  const el = document.getElementById('mntScreen');
+  if (el) { el.classList.remove('on'); el.innerHTML = ''; }
+  document.documentElement.classList.remove('srv-lock');
+  if (window.__mntPoll) { clearInterval(window.__mntPoll); window.__mntPoll = null; }
+  try { boot(); } catch (e) {}
+  setTimeout(() => {
+    if (!API.token) { try { renderAuthForm('login'); } catch (e) {} }
+    toast('请用 UID 1008 账号登录，登录后即可进入');
+  }, 120);
+}
+function showMaintenanceBanner(m) {
+  let el = document.getElementById('mntBar');
+  if (!el) { el = document.createElement('div'); el.id = 'mntBar'; el.className = 'mnt-bar'; document.body.appendChild(el); }
+  el.innerHTML = `<span>🛠️ 维护模式进行中 · 仅 UID 1008 可访问</span>
+    <button class="mnt-bar-btn" onclick="openMaintAdmin()">修改 / 结束</button>`;
+  el.classList.add('on');
+}
+function hideMaintenanceBanner() { const el = document.getElementById('mntBar'); if (el) el.remove(); }
+function openMaintAdmin() {
+  if (!isWebNoticeAdmin()) { toast('该功能仅 UID 1008 可用'); return; }
+  try { hideAppCard(); } catch (e) {}
+  const c0 = document.getElementById('wnCard'); if (c0) c0.remove();
+  const m = MAINT || {};
+  modal('网站维护 · UID 1008', `
+    <div class="field"><label>维护原因（访客会看到这段文字）</label>
+      <textarea id="mntReason" style="width:100%;min-height:130px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none;line-height:1.7" placeholder="例如：服务器正在维护，预计今晚 22:00 恢复。">${esc(m.reason || '')}</textarea></div>
+    <div class="tiny muted2">开启后，除 UID 1008 外的所有访客（含未登录）进入网站都只会看到维护页，无法进入聊天室；关闭后立刻恢复正常。</div>
+    <div class="mnt-state ${m.on ? 'on' : ''}">当前状态：${m.on ? '维护中（已开启）' : '正常运行'}</div>`,
+    `${m.on ? '<button class="btn" onclick="setMaintenance(false)">结束维护</button>' : ''}
+     <button class="btn btn-primary" onclick="setMaintenance(true)">开启维护</button>`);
+  // 维护面板打开期间不要让官方公告小卡片压在弹窗上面
+  setTimeout(() => { const c = document.getElementById('wnCard'); if (c && document.getElementById('mntReason')) c.remove(); }, 300);
+}
+async function setMaintenance(on) {
+  const reason = ($('#mntReason') || {}).value || '';
+  if (on && !reason.trim()) return toast('请填写维护原因');
+  const btn = document.querySelector('#modal-root .btn-primary');
+  if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
+  let j = {};
+  try {
+    const r = await fetch('/api/maintenance', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Token': API.token },
+      body: JSON.stringify({ on: !!on, reason: reason.trim() })
+    });
+    j = await r.json();
+  } catch (e) { j = { ok: false, error: '网络异常，请重试' }; }
+  if (btn) { btn.disabled = false; btn.textContent = '提交'; }
+  if (j && j.ok) {
+    MAINT = { on: !!j.on, reason: j.reason || '', time: j.time || '' };
+    toast(on ? '维护已开启，其他访客将只能看到维护页' : '维护已结束，网站恢复正常');
+    closeModal();
+    if (on) showMaintenanceBanner(MAINT); else hideMaintenanceBanner();
+  } else {
+    toast((j && j.error) || '提交失败');
+  }
+}
+
 /* ============ 官方网页公告（仅 UID 1008 可发布，独立于协议公告与聊天室公告） ============ */
 let WEB_NOTICE = null;
 function webNoticeHideKey(n) { return 'ovo_wn_hide_' + ((n && n.time) || '0'); }
@@ -575,7 +688,10 @@ function renderWebNoticeCard() {
     }
     return;
   }
-  try { if (sessionStorage.getItem(webNoticeHideKey(WEB_NOTICE)) === '1') return; } catch (e) {}
+  try {
+    if (sessionStorage.getItem(webNoticeHideKey(WEB_NOTICE)) === '1') return;
+    if (localStorage.getItem('ovo_wn_never_' + (WEB_NOTICE.time || '0')) === '1') return;
+  } catch (e) {}
   const txt = String(WEB_NOTICE.content);
   const prev = txt.replace(/\s+/g, ' ').slice(0, 60);
   const el = document.createElement('div');
@@ -586,8 +702,14 @@ function renderWebNoticeCard() {
     <div class="wn-acts">
       <button class="btn btn-sm btn-primary" onclick="openWebNotice()">查看全文</button>
       <button class="btn btn-sm" style="margin-left:auto" onclick="hideWebNotice()">稍后</button>
+      <button class="wn-never" onclick="neverWebNotice()">以后不再显示</button>
     </div>`;
   document.body.appendChild(el);
+}
+function neverWebNotice() {
+  try { if (WEB_NOTICE) localStorage.setItem('ovo_wn_never_' + (WEB_NOTICE.time || '0'), '1'); } catch (e) {}
+  const el = document.getElementById('wnCard'); if (el) el.remove();
+  toast('已设置：这条公告以后不再弹出');
 }
 function hideWebNotice() {
   const el = document.getElementById('wnCard'); if (el) el.remove();
@@ -602,7 +724,7 @@ function openWebNotice() {
   modal('官方网页公告', `<div class="wn-full"><div class="wn-full-t">${esc(WEB_NOTICE.title || '官方网页公告')}${timeStr ? `<span>${timeStr}</span>` : ''}</div>
       <div class="wn-content">${esc(WEB_NOTICE.content).replace(/\n/g, '<br>')}</div></div>${dlPanel()}`);
 }
-function isWebNoticeAdmin() { const me = API.getMe() || {}; return Number(me.uid) === 1008; }
+function isWebNoticeAdmin() { return myUid() === 1008; }
 function openWebNoticeAdmin() {
   if (!isWebNoticeAdmin()) { toast('该功能仅 UID 1008 可用'); return; }
   try { hideAppCard(); } catch (e) {}
@@ -2376,7 +2498,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z34';
+const BUILD = '20261221Z35';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2498,7 +2620,8 @@ async function renderSettingsView() {
         <div class="setting-row" onclick="toggleFullscreen()"><span class="label">全屏显示</span><span class="val" id="fsVal">${fsLabel()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalChangePwd()"><span class="label">修改密码</span><span class="arrow">›</span></div>
-        ${Number(me.uid) === 1008 ? `<div class="setting-row" onclick="openWebNoticeAdmin()"><span class="label">官方网页公告<span class="wn-admin-tag">UID 1008</span></span><span class="arrow">›</span></div>` : ''}
+        ${myUid() === 1008 ? `<div class="setting-row" onclick="openWebNoticeAdmin()"><span class="label">官方网页公告<span class="wn-admin-tag">UID 1008</span></span><span class="arrow">›</span></div>` : ''}
+        ${myUid() === 1008 ? `<div class="setting-row" onclick="openMaintAdmin()"><span class="label">网站维护<span class="wn-admin-tag">UID 1008</span></span><span class="arrow">›</span></div>` : ''}
         <div class="setting-row" onclick="showAnnouncements()"><span class="label">系统公告</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showContributors()"><span class="label">贡献者</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="runUploadDiag()"><span class="label">上传自检（发文件失败时点这里）</span><span class="arrow">›</span></div>
@@ -2677,22 +2800,30 @@ async function checkBuild() {
 }
 if (API.token) checkBuild();
 /* 进站公告与协议：独立于 boot() 启动，保证每次打开网站都先弹出，不会被其他初始化流程吞掉 */
-(function initNoticeGate() {
-  const run = () => {
-    if (document.getElementById('noticeGate') && document.getElementById('noticeGate').classList.contains('on')) return;
-    try {
-      showNoticeGate(() => setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 500));
-    } catch (e) {
-      // 极端情况下退化成原生确认框，保证协议一定被看到
-      const ok = window.confirm('网站公告\n\n本网站曾被投诉警告。本网站属于聊天类站点，须遵守《中华人民共和国网络安全法》，不得发布色情、毒品、暴力等违法内容，违者后果自负。\n\n本站非 OvO 聊天室官方，已获官方同意，官方 QQ：3843961211；网页版与电脑版由徐文橙代理，站点官方 QQ：2829169375，原账号「看清所有事」已不代表本站，请注意辨别正盗版。\n\n点击“确定”表示同意以上协议。');
-      if (ok) noticeAgree();
-    }
-  };
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
-  else run();
+function runNoticeGate() {
+  if (document.getElementById('noticeGate') && document.getElementById('noticeGate').classList.contains('on')) return;
+  try {
+    showNoticeGate(() => setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 500));
+  } catch (e) {
+    const ok = window.confirm('网站公告\n\n本网站曾被投诉警告。本网站属于聊天类站点，须遵守《中华人民共和国网络安全法》，不得发布色情、毒品、暴力等违法内容，违者后果自负。\n\n本站非 OvO 聊天室官方，已获官方同意，官方 QQ：3843961211；网页版与电脑版由徐文橙代理，站点官方 QQ：2829169375，原账号「看清所有事」已不代表本站，请注意辨别正盗版。\n\n点击“确定”表示同意以上协议。');
+    if (ok) noticeAgree();
+  }
+}
+
+/* 启动总闸：先看维护模式，维护中（且不是 UID 1008）直接锁在维护页，什么都不加载 */
+(async function ovoStartup() {
+  let mnt = null;
+  try { mnt = await fetchMaintenance(); } catch (e) {}
+  if (mnt && mnt.on) {
+    const admin = await maintAdminPass();
+    if (!admin) { splashOut(true); showMaintenanceScreen(mnt); return; }
+    showMaintenanceBanner(mnt);
+  }
+  const go = () => { runNoticeGate(); boot(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+  else go();
 })();
 
-boot();
 /* 从分享页点发送人过来：自动弹出加好友名片 */
 (function () {
   const addUid = new URLSearchParams(location.search).get('add');
@@ -2710,7 +2841,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z34 安全中心 ==================== */
+/* ==================== 20261221Z35 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
