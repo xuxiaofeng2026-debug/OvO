@@ -544,9 +544,20 @@ function hideAppCard() {
 
 /* ============ 网站维护模式（UID 1008 专属开关） ============ */
 let MAINT = null;
+/* 备用服务器（单文件 PHP）维护接口：填上后优先用它，官方/Vercel 连不上也不影响维护判断 */
+const MNT_BACKUP = '';   // 例：'https://bak.example.com/ovo-backup.php?p=maintenance'
+function mntSources() {
+  const list = [];
+  let custom = '';
+  try { custom = (localStorage.getItem('ovo_maint_api') || MNT_BACKUP || '').trim(); } catch (e) { custom = MNT_BACKUP || ''; }
+  const add = (u) => { u = String(u || '').trim(); if (u && list.indexOf(u) < 0) list.push(u); };
+  if (custom) add(custom + (custom.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now());
+  add('/api/maintenance?t=' + Date.now());
+  add('./ovo-backup.php?p=maintenance&t=' + Date.now());
+  return list;
+}
 async function fetchMaintenance() {
-  const urls = ['/api/maintenance?t=' + Date.now()];
-  for (const u of urls) {
+  for (const u of mntSources()) {
     try {
       const r = await fetch(u, { cache: 'no-store' });
       if (!r.ok) continue;
@@ -670,6 +681,8 @@ function openMaintAdmin() {
   modal('网站维护 · 管理员', `
     <div class="field"><label>维护原因（访客会看到这段文字）</label>
       <textarea id="mntReason" style="width:100%;min-height:130px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none;line-height:1.7" placeholder="例如：服务器正在维护，预计今晚 22:00 恢复。">${esc(m.reason || '')}</textarea></div>
+    <div class="field" style="margin-top:10px"><label>维护密钥（仅备用服务器需要，可留空）</label>
+      <input id="mntKey" type="password" value="${esc((function(){try{return localStorage.getItem('ovo_maint_key')||''}catch(e){return ''}})())}" placeholder="备用服务器的 RECOVER_KEY"></div>
     <div class="tiny muted2">开启后，除管理员（UID 1008 / 8486）外的所有访客（含未登录）进入网站都只会看到维护页，无法进入聊天室；关闭后约 5 秒内自动恢复。</div>
     <div class="mnt-state ${m.on ? 'on' : ''}">当前状态：${m.on ? '维护中（已开启）' : '正常运行'}</div>`,
     `${m.on ? '<button class="btn" onclick="setMaintenance(false)">结束维护</button>' : ''}
@@ -682,15 +695,26 @@ async function setMaintenance(on) {
   if (on && !reason.trim()) return toast('请填写维护原因');
   const btn = document.querySelector('#modal-root .btn-primary');
   if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
-  let j = {};
-  try {
-    const r = await fetch('/api/maintenance', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Token': API.token },
-      body: JSON.stringify({ on: !!on, reason: reason.trim() })
-    });
-    j = await r.json();
-  } catch (e) { j = { ok: false, error: '网络异常，请重试' }; }
+  const keyEl = document.getElementById('mntKey');
+  const mkey = keyEl ? keyEl.value.trim() : '';
+  try { if (mkey) localStorage.setItem('ovo_maint_key', mkey); } catch (e) {}
+  let custom = '';
+  try { custom = (localStorage.getItem('ovo_maint_api') || MNT_BACKUP || '').trim(); } catch (e) { custom = MNT_BACKUP || ''; }
+  const targets = [];
+  if (custom) targets.push(custom);
+  targets.push('/api/maintenance');
+  let j = { ok: false, error: '网络异常，请重试' };
+  for (const u of targets) {
+    try {
+      const h = { 'Content-Type': 'application/json' };
+      if (mkey) h['X-Maint-Key'] = mkey;
+      if (u.indexOf('ovo-backup') < 0) h['X-Token'] = API.token;
+      const r = await fetch(u, { method: 'POST', headers: h, body: JSON.stringify({ on: !!on, reason: reason.trim(), key: mkey }) });
+      const t = await r.json();
+      j = t || j;
+      if (t && t.ok) break;
+    } catch (e) { j = { ok: false, error: '网络异常，请重试' }; }
+  }
   if (btn) { btn.disabled = false; btn.textContent = '提交'; }
   if (j && j.ok) {
     MAINT = { on: !!j.on, reason: j.reason || '', time: j.time || '' };
@@ -2547,7 +2571,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z41';
+const BUILD = '20261221Z42';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
