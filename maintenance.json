@@ -1,6 +1,6 @@
 {
-  "on": false,
-  "reason": "",
-  "time": "2026-12-21T04:26:06.553Z",
-  "by": 1008
+  "on": true,
+  "reason": "恢复密钥测试",
+  "time": "2026-12-21T04:26:24.623Z",
+  "by": "recover-key"
 }
