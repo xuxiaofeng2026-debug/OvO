@@ -556,15 +556,15 @@ function showWinDownload() {
     </div>
     <div class="win-opt">
       <div class="wo-top"><b>便携版</b><span class="wo-badge">免安装</span></div>
-      <p>解压即用，随拷随用，不写注册表，适合放 U 盘。</p>
+      <p>双击即用，免安装、不写注册表，适合放 U 盘随身带走。</p>
       <a class="btn btn-primary btn-block" href="${base}-portable.exe" download="OVO聊天-便携版-${esc(v)}.exe" onclick="winDownloadStart()">下载便携版 .exe</a>
-      <div class="wo-sub">${(PORTABLE_SIZE/1048576).toFixed(1)+' MB'} · SHA-256 ${esc(PORTABLE_SHA.slice(0, 16))}…<span>·</span><a href="/dl/OVO-Chat.cer" download="OVO-Chat.cer">签名证书</a></div>
+      <div class="wo-sub">${(PORTABLE_SIZE/1048576).toFixed(1)+' MB'} · SHA-256 ${esc(PORTABLE_SHA.slice(0, 16))}…&nbsp;<span>·</span>&nbsp;<a href="/dl/OVO-Chat.cer" download="OVO-Chat.cer">签名证书</a></div>
     </div>
     <div class="win-opt">
       <div class="wo-top"><b>安装版</b><span class="wo-badge brand">推荐</span></div>
       <p>安装后常驻系统，自动创建桌面与开始菜单快捷方式，长期使用更省心。</p>
       <a class="btn btn-primary btn-block" href="${base}-setup.exe" download="OVO聊天-${esc(v)}-x64.exe" onclick="winDownloadStart()">下载安装版 .exe</a>
-      <div class="wo-sub">${(SETUP_SIZE/1048576).toFixed(1)+' MB'} · SHA-256 ${esc(SETUP_SHA.slice(0, 16))}…<span>·</span><a href="/dl/OVO-Chat.cer" download="OVO-Chat.cer">签名证书</a></div>
+      <div class="wo-sub">${(SETUP_SIZE/1048576).toFixed(1)+' MB'} · SHA-256 ${esc(SETUP_SHA.slice(0, 16))}…&nbsp;<span>·</span>&nbsp;<a href="/dl/OVO-Chat.cer" download="OVO-Chat.cer">签名证书</a></div>
     </div>
     <div class="win-faq">
       <b>下载被拦截 / 提示「通常不会下载」？</b>
