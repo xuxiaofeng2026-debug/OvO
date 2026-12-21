@@ -30,7 +30,7 @@ const API = (() => {
     const qi = rest.indexOf('?');
     const ep = qi < 0 ? rest : rest.slice(0, qi);
     const qs = qi < 0 ? '' : rest.slice(qi + 1);
-    if (BASE.indexOf('ovo-backup.php') >= 0) {
+    if (/\.php(\?|$)/.test(BASE)) {
       return BASE + (BASE.indexOf('?') >= 0 ? '&' : '?') + 'p=' + ep + (qs ? '&' + qs : '');
     }
     return BASE + '/api/' + ep + (qs ? '?' + qs : '');

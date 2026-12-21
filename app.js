@@ -287,7 +287,7 @@ function renderBusyCard() {
     </div>
     <button class="bc-btn" onclick="busyRetry()">重试</button>
     <button class="bc-btn" onclick="openSrvDiag()">检测原因</button>
-    ${onBackupServer() ? '<button class="bc-btn" onclick="openBackupSwitch()">已用备用</button>' : '<button class="bc-btn" onclick="openBackupSwitch()">用备用服务器</button>'}`;
+    ${onBackupServer() ? '<button class="bc-btn" onclick="toggleAuthServer()">切回官方</button>' : '<button class="bc-btn" onclick="toggleAuthServer()">用备用服务器</button>'}`;
   el.classList.add('on');
   // 一直连不上：自动问一次「要不要切备用服务器」，用户自己决定
   if (BUSY_LEFT > 0 && !onBackupServer()) {
@@ -563,17 +563,23 @@ function mntSources() {
   let custom = '';
   try { custom = (localStorage.getItem('ovo_maint_api') || MNT_BACKUP || '').trim(); } catch (e) { custom = MNT_BACKUP || ''; }
   const add = (u) => { u = String(u || '').trim(); if (u && list.indexOf(u) < 0) list.push(u); };
-  try { if (API.getBase()) add(API.href('/api/maintenance?t=' + Date.now())); } catch (e) {}
+  let viaBase = false;
+  try { if (API.getBase()) { add(API.href('/api/maintenance?t=' + Date.now())); viaBase = true; } } catch (e) {}
   if (custom) add(custom + (custom.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now());
   add('/api/maintenance?t=' + Date.now());
-  add('./0.php?p=maintenance&t=' + Date.now());
-  add('./ovo-backup.php?p=maintenance&t=' + Date.now());
+  if (!viaBase) {
+    add('./0.php?p=maintenance&t=' + Date.now());
+    add('./ovo-backup.php?p=maintenance&t=' + Date.now());
+  }
   return list;
 }
 async function fetchMaintenance() {
   for (const u of mntSources()) {
     try {
-      const r = await fetch(u, { cache: 'no-store' });
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 5000) : 0;
+      const r = await fetch(u, { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+      if (tid) clearTimeout(tid);
       if (!r.ok) continue;
       const j = await r.json();
       const m = (j && j.maintenance) ? j.maintenance : j;
@@ -1172,18 +1178,47 @@ function confirmBox(text, onYes) {
 }
 
 /* ============ 登录页 ============ */
+/* 备用服务器地址内置，不在界面上展示：登录/注册页「使用备用服务器」直接用它 */
+const BACKUP_BUILTIN = 'https://lumina2.gt.tc/0.php';
+function authBakRoute(on) {
+  const reg = (location.hash || '').indexOf('register') >= 0;
+  if (on) location.hash = reg ? '#register-bak' : '#login-bak';
+  else location.hash = reg ? '#register' : '#login';
+}
+function toggleAuthServer() {
+  if (onBackupServer()) {
+    API.setBase('');
+    toast('已切回官方服务器');
+    authBakRoute(false);
+    return;
+  }
+  API.setBase(BACKUP_BUILTIN);
+  toast('已切到备用服务器，登录与注册都走备用通道');
+  authBakRoute(true);
+}
+function authServerBar() {
+  const on = onBackupServer();
+  return `<div class="auth-srv${on ? ' on' : ''}">
+    <span class="auth-srv-t">${on ? '<i></i>备用服务器 · 登录与注册均走备用通道' : '官方服务器连不上？'}</span>
+    <button type="button" class="auth-srv-btn" onclick="toggleAuthServer()">${on ? '切回官方服务器' : '使用备用服务器'}</button>
+  </div>`;
+}
 function renderAuth() {
-  const mode = location.hash === '#register' ? 'register' : 'login';
+  const h = (location.hash || '').replace('#', '');
+  const isBak = /-bak$/.test(h);
+  if (isBak && !onBackupServer()) API.setBase(BACKUP_BUILTIN);   // 直接进备用登录页：自动接上备用通道
+  const mode = h.indexOf('register') >= 0 ? 'register' : 'login';
   $('#app').innerHTML = `<div class="auth">
     <div class="auth-card">
       <div class="auth-logo"><img src="/ovo-icon.png?v=20261219f" alt="OVO"></div>
       <h1>OVO 聊天室</h1>
       <p class="sub">聊天 · 视频 · 论坛 · Web 版</p>
       <div class="tabs-auth">
-        <button class="${mode === 'login' ? 'on' : ''}" onclick="location.hash='#login'">登录</button>
-        <button class="${mode === 'register' ? 'on' : ''}" onclick="location.hash='#register'">注册</button>
+        <button class="${mode === 'login' ? 'on' : ''}" onclick="location.hash='${isBak ? '#login-bak' : '#login'}'">登录</button>
+        <button class="${mode === 'register' ? 'on' : ''}" onclick="location.hash='${isBak ? '#register-bak' : '#register'}'">注册</button>
       </div>
       <div id="authForm"></div>
+      ${authServerBar()}
       <div class="auth-foot">© 2026 ovo-chatslo · Web 版</div>
     </div>
   </div>`;
@@ -1202,7 +1237,7 @@ function renderAuthForm(mode) {
       const r = await API.login($('#aUid').value.trim(), $('#aPwd').value);
       btn.disabled = false; btn.textContent = '登 录';
       if (r.code === 200) { API.setAuth(r.data.token, r.data); secMarkWebLogin(); location.hash = '#chat'; await boot(); }
-      else $('#authErr').textContent = r.msg || '登录失败';
+      else $('#authErr').textContent = (onBackupServer() ? '[备用服务器] ' : '') + (r.msg || '登录失败');
     };
     $('#aPwd').onkeydown = e => { if (e.key === 'Enter') $('#authSubmit').click(); };
   } else {
@@ -1229,7 +1264,7 @@ function renderAuthForm(mode) {
         // 注册成功后官方可能直接返回 token，否则引导登录
         if (r.data.token) { API.setAuth(r.data.token, API.normUser(r.data.user || r.data)); secMarkWebLogin(); location.hash = '#chat'; boot(); }
         else { $('#authErr').style.color = 'var(--green)'; $('#authErr').textContent = '注册成功，请切换到登录页登录'; }
-      } else $('#authErr').textContent = r.msg || '注册失败';
+      } else $('#authErr').textContent = (onBackupServer() ? '[备用服务器] ' : '') + (r.msg || '注册失败');
     };
   }
 }
@@ -2673,7 +2708,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z45';
+const BUILD = '20261221Z49';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2791,7 +2826,7 @@ async function renderSettingsView() {
       </div>
       <div class="setting-group mt16">
         <div class="setting-row sec-entry" onclick="go('security')"><span class="label"><i class="sec-entry-ic">🛡️</i>安全中心</span><span class="val" id="secEntryVal">账号与隐私</span><span class="arrow">›</span></div>
-        <div class="setting-row" onclick="openBackupSwitch()"><span class="label">备用服务器<span class="wn-admin-tag">官方连不上时</span></span><span class="val">${onBackupServer() ? '已启用' : '未启用'}</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="toggleAuthServer()"><span class="label">备用服务器<span class="wn-admin-tag">官方连不上时</span></span><span class="val">${onBackupServer() ? '已启用' : '未启用'}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="toggleTheme()"><span class="label">外观（系统 / 深色 / 浅色）</span><span class="val" id="themeVal">${themePref() === 'system' ? ('跟随系统 · ' + (sysTheme() === 'light' ? '浅色' : '深色')) : (themePref() === 'light' ? '浅色' : '深色')}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="toggleFullscreen()"><span class="label">全屏显示</span><span class="val" id="fsVal">${fsLabel()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
@@ -2926,9 +2961,11 @@ async function boot() {
   } finally { booting = false; }
 }
 window.addEventListener('hashchange', () => {
-  if (!API.token) { renderAuthForm(location.hash === '#register' ? 'register' : 'login'); return; }
-  const h = location.hash.replace('#', '');
-  if (['login','register'].includes(h)) { renderAuth(); return; }
+  const h0 = (location.hash || '').replace('#', '');
+  if (/-bak$/.test(h0)) { renderAuth(); return; }
+  if (h0 === 'login' || h0 === 'register') { renderAuth(); return; }   // 整页重绘：底部备用条也要跟着变
+  if (!API.token) { renderAuthForm('login'); return; }
+  const h = h0;
   if (['chat','friends','groups','forum','checkin','admin','settings','security'].includes(h)) go(h);
 });
 /* 外观：没手动选过就跟随手机/电脑的系统深浅色 */
@@ -2990,7 +3027,10 @@ function runNoticeGate() {
 (async function ovoStartup() {
   try { renderBackupBadge(); } catch (e) {}
   let mnt = null;
-  try { mnt = await fetchMaintenance(); } catch (e) {}
+  try {
+    // 维护检测最多等 8 秒：外部数据源再慢也不能卡住进站
+    mnt = await Promise.race([fetchMaintenance(), new Promise(r => setTimeout(() => r(null), 8000))]);
+  } catch (e) {}
   const stuck = mntSavedState();
   const state = (mnt && typeof mnt.on !== 'undefined') ? mnt : (stuck && stuck.on ? stuck : null);
   if (state && state.on) {
