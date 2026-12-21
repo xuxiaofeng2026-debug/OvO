@@ -541,7 +541,7 @@ function showAppCard(p, info, isNew) {
       </div>
       <button class="ac-x" onclick="hideAppCard()" aria-label="关闭">×</button>
       <div class="ac-btns">
-        <a class="btn btn-primary" href="${API.href('/api/appdl?p=' + p)}" download>${isIos ? '下载 IPA' : '下载安装包'}</a>
+        <a class="btn btn-primary" href="${isIos ? DL_LINKS.ios : DL_LINKS.android}" rel="noopener" download>${isIos ? '下载 IPA' : '下载安装包'}</a>
         <button class="btn" onclick="hideAppCard()">继续用网页版</button>
       </div>`;
   }
@@ -947,11 +947,20 @@ async function publishWebNotice() {
 }
 
 /* ============ 进站公告 / 使用协议 / 官方下载入口 ============ */
+/* ============ 安装包直链：全部走 GitHub Releases，本站只放按钮 ============ */
+const DL_LINKS = {
+  android: 'https://github.com/rswmovo/ovo-chatslo-android/releases/download/v3.0.55/ovo-chatslo-android-3.0.55.apk',
+  ios: 'https://github.com/rswmovo/ovo-chatslo-ios/releases/download/v3.0.55/ovo-chatslo-ios-3.0.55.ipa',
+  winPortable: 'https://github.com/xuxiaofeng2026-debug/OvO/releases/download/desktop-3.0.55/ovo-chatslo-desktop-3.0.55-portable.exe',
+  winSetup: 'https://github.com/xuxiaofeng2026-debug/OvO/releases/download/desktop-3.0.55/ovo-chatslo-desktop-3.0.55-setup.exe',
+  cer: '/dl/OVO-Chat.cer'
+};
+
 const DL_ITEMS = {
   android: { name: '安卓版聊天室', note: '最新版 · APK 直装',
-             href: API.href('/api/appdl?p=android'), dl: 'OVO聊天-安卓版.apk' },
+             href: DL_LINKS.android, dl: 'OVO聊天-安卓版.apk' },
   ios:     { name: '苹果版', note: '最新版 · IPA（需 AltStore / 自签）',
-             href: API.href('/api/appdl?p=ios'), dl: 'OVO聊天-苹果版.ipa' },
+             href: DL_LINKS.ios, dl: 'OVO聊天-苹果版.ipa' },
   win:     { name: 'Windows 电脑版', note: '便携版 · 正式版（安装版），均为修复版',
              action: 'openDlFromNotice()' }
 };
@@ -1116,7 +1125,6 @@ function showWinDownload() {
   let el = document.getElementById('winScreen');
   if (!el) { el = document.createElement('div'); el.id = 'winScreen'; el.className = 'win-screen'; document.body.appendChild(el); }
   const v = (typeof WIN_VER !== 'undefined' && WIN_VER) ? WIN_VER : '3.0.55';
-  const base = '/dl/ovo-chatslo-desktop-' + v;
   el.innerHTML = `<div class="win-head">
       <img class="win-logo" src="/ovo-icon.png" alt="OVO">
       <div><b>下载 OVO 电脑版</b><p>便携版 / 安装版 · <span>Windows x64 · 版本 ${esc(v)}</span> <span class="win-badge-sign">已签名</span></p></div>
@@ -1125,21 +1133,21 @@ function showWinDownload() {
     <div class="win-opt">
       <div class="wo-top"><b>便携版</b><span class="wo-badge">免安装</span></div>
       <p>双击即用，免安装、不写注册表，适合放 U 盘随身带走。</p>
-      <a class="btn btn-primary btn-block" href="${base}-portable.exe" download="OVO聊天-便携版-${esc(v)}.exe" onclick="winDownloadStart()">下载便携版 .exe</a>
-      <div class="wo-sub">${(PORTABLE_SIZE/1048576).toFixed(1)+' MB'} · SHA-256 ${esc(PORTABLE_SHA.slice(0, 16))}…&nbsp;<span>·</span>&nbsp;<a href="/dl/OVO-Chat.cer" download="OVO-Chat.cer">签名证书</a></div>
+      <a class="btn btn-primary btn-block" href="${DL_LINKS.winPortable}" rel="noopener" onclick="winDownloadStart()">下载便携版 .exe</a>
+      <div class="wo-sub">${(PORTABLE_SIZE/1048576).toFixed(1)+' MB'} · SHA-256 ${esc(PORTABLE_SHA.slice(0, 16))}…&nbsp;<span>·</span>&nbsp;<a href="${DL_LINKS.cer}" download="OVO-Chat.cer">签名证书</a></div>
     </div>
     <div class="win-opt">
       <div class="wo-top"><b>安装版</b><span class="wo-badge brand">推荐</span></div>
       <p>安装后常驻系统，自动创建桌面与开始菜单快捷方式，长期使用更省心。</p>
-      <a class="btn btn-primary btn-block" href="${base}-setup.exe" download="OVO聊天-${esc(v)}-x64.exe" onclick="winDownloadStart()">下载安装版 .exe</a>
-      <div class="wo-sub">${(SETUP_SIZE/1048576).toFixed(1)+' MB'} · SHA-256 ${esc(SETUP_SHA.slice(0, 16))}…&nbsp;<span>·</span>&nbsp;<a href="/dl/OVO-Chat.cer" download="OVO-Chat.cer">签名证书</a></div>
+      <a class="btn btn-primary btn-block" href="${DL_LINKS.winSetup}" rel="noopener" onclick="winDownloadStart()">下载安装版 .exe</a>
+      <div class="wo-sub">${(SETUP_SIZE/1048576).toFixed(1)+' MB'} · SHA-256 ${esc(SETUP_SHA.slice(0, 16))}…&nbsp;<span>·</span>&nbsp;<a href="${DL_LINKS.cer}" download="OVO-Chat.cer">签名证书</a></div>
     </div>
     <div class="win-faq">
       <b>下载被拦截 / 提示「通常不会下载」？</b>
       <div>1. 在下载列表里点「…」→「保留」；<br>2. 运行时若出现「Windows 已保护你的电脑」，点「更多信息」→「仍要运行」；<br>3. 想让发布者显示为「OVO Chat」：下载上面的签名证书，双击安装到「受信任的根证书颁发机构」。</div>
       <div class="faq-note">原因：未购买商业代码签名证书，SmartScreen 对新发布的程序会先拦截提示；文件本身已用 OVO Chat 证书签名（SHA-256 + 时间戳），未被篡改。</div>
     </div>
-    <div class="win-note">安装包由本站直接提供，点击即开始下载，不跳转第三方网站。</div>
+    <div class="win-note">安装包由 GitHub Releases 直链提供，点击即开始下载。</div>
     <button class="ub-link win-later" onclick="hideWinDownload()">稍后再说</button>`;
   el.classList.add('on');
   document.documentElement.classList.add('srv-lock');
@@ -1154,8 +1162,7 @@ function winDownloadStart() {
 }
 /* 兼容旧入口：直接指向本站文件，不再走跳转中转 */
 function winDownload(kind) {
-  const v = (typeof WIN_VER !== 'undefined' && WIN_VER) ? WIN_VER : '3.0.55';
-  location.href = '/dl/ovo-chatslo-desktop-' + v + (kind === 'installer' ? '-setup.exe' : '-portable.exe');
+  location.href = kind === 'installer' ? DL_LINKS.winSetup : DL_LINKS.winPortable;
 }
 
 window.__ovoBusy = (m, i) => busyCardShow(m, i);
@@ -2708,7 +2715,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z49';
+const BUILD = '20261221Z50';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
