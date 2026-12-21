@@ -507,6 +507,8 @@ async function checkAppCard(force) {
       if (j && j.ok) info = j;
     } catch (e) {}
   }
+  // 后端接口拿不到版本时，直接用直链里写死的版本号，避免一直显示“版本读取中”
+  if (!info || !info.version) info = Object.assign({}, info || {}, { version: (DL_VER[p] || WIN_VER || '') });
   const lastVer = localStorage.getItem('ovo_appver_' + p) || '';
   const isNew = !!(info && lastVer && verCmp(info.version, lastVer) > 0);
   // 每次进入网站都弹一次（不再按会话节流）
@@ -955,6 +957,9 @@ const DL_LINKS = {
   winSetup: 'https://github.com/xuxiaofeng2026-debug/OvO/releases/download/desktop-3.0.55/ovo-chatslo-desktop-3.0.55-setup.exe',
   cer: '/dl/OVO-Chat.cer'
 };
+
+function dlVer(u) { const m = /-(\d+\.\d+\.\d+)-(?:android|ios)\./.exec(String(u || '')); return m ? m[1] : ''; }
+const DL_VER = { android: dlVer(DL_LINKS.android), ios: dlVer(DL_LINKS.ios) };
 
 const DL_ITEMS = {
   android: { name: '安卓版聊天室', note: '最新版 · APK 直装',
@@ -2715,7 +2720,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z51';
+const BUILD = '20261221Z52';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
