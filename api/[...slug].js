@@ -503,6 +503,8 @@ async function forward(targetUrl, req, res, opts) {
 const WEB_REPO = 'xuxiaofeng2026-debug/OvO';
 const WEB_FILE = 'webnotice.json';
 const WEB_ADMIN_UID = 1008;
+/* 维护模式白名单：1008 为站主，8486 为备用管理员（站主被自己锁在外面时用来解除维护） */
+const MAINTAIN_ADMIN_UIDS = [1008, 8486];
 // 发布用 GitHub 令牌（细粒度，仅本仓库 Contents 读写）：异或混淆存放，运行时解出
 const WEB_GH_KEY = 'ovo-web-note';
 const WEB_GH_X = 'CB8bRQIHPV0PGytUXjU7fEIpLmxeHBY1Lg5eHyAHJ1VdMCMWJAMGdCIfAWk2BT0WGwIhVDMfFWo+IQJXIkQdTBAqBUtWFxIROhokFBUsUHwvNzU0JAYuHSBWL0kj';
@@ -658,7 +660,7 @@ async function requireAdmin(req, body) {
     const pj = JSON.parse(pr.buf.toString('utf8'));
     const u = (pj && (pj.user || (pj.data && (pj.data.user || pj.data)))) || {};
     const uid = Number(u.id != null ? u.id : (u.uid != null ? u.uid : 0));
-    if (uid !== WEB_ADMIN_UID) return { ok: false, code: 403, error: '仅 UID 1008 可以操作' };
+    if (MAINTAIN_ADMIN_UIDS.indexOf(uid) < 0) return { ok: false, code: 403, error: '仅管理员可以操作' };
     return { ok: true, uid };
   } catch (e) {
     return { ok: false, code: 502, error: '身份校验失败：' + (e.message || 'error') };
@@ -678,7 +680,7 @@ async function handleMaintenance(req, res) {
   const on = !!body.on;
   const reason = String(body.reason || '').trim().slice(0, 500);
   if (on && !reason) return jsonOut(res, 400, { ok: false, error: '请填写维护原因' });
-  const payload = { on, reason, time: new Date().toISOString(), by: WEB_ADMIN_UID };
+  const payload = { on, reason, time: new Date().toISOString(), by: chk.uid };
   let put;
   try { put = await ghPutJson(MAINT_FILE, payload, on ? 'maintenance: on' : 'maintenance: off'); }
   catch (e) { return jsonOut(res, 502, { ok: false, error: '写入失败：' + (e.message || 'error') }); }

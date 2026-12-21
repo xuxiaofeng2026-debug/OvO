@@ -557,14 +557,16 @@ async function fetchMaintenance() {
   }
   return null;
 }
+const MAINT_ADMIN_UIDS = [1008, 8486];   // 维护模式白名单：1008 站主 + 8486 备用管理员
+function isMaintAdmin() { return MAINT_ADMIN_UIDS.indexOf(myUid()) >= 0; }
 async function maintAdminPass() {
-  if (myUid() !== 1008) return false;
+  if (!isMaintAdmin()) return false;
   try {
     const r = await API.profile();
     if (r && r.code === 200) {
       const u = r.data || {};
-      const uid = Number(u.id != null ? u.id : u.uid);
-      return uid === 1008;
+      const uid = Number(u.id != null ? u.id : (u.uid != null ? u.uid : 0));
+      return MAINT_ADMIN_UIDS.indexOf(uid) >= 0;
     }
     if (r && r.code === 401) return false;
   } catch (e) {}
@@ -584,7 +586,6 @@ function showMaintenanceScreen(m) {
       ${timeStr ? `<div class="mnt-time">开始时间 · ${timeStr}</div>` : ''}
       <div class="mnt-tip">维护期间无法进入聊天室，页面会自动检测，维护结束后自动恢复。</div>
       <div class="mnt-dot"><i></i><i></i><i></i></div>
-      <button class="mnt-admin" onclick="mntAdminLogin()">管理员登录</button>
     </div>`;
   el.classList.add('on');
   document.title = '站点维护中 · OVO 聊天室';
@@ -596,27 +597,16 @@ function showMaintenanceScreen(m) {
     }, 30000);
   }
 }
-function mntAdminLogin() {
-  const el = document.getElementById('mntScreen');
-  if (el) { el.classList.remove('on'); el.innerHTML = ''; }
-  document.documentElement.classList.remove('srv-lock');
-  if (window.__mntPoll) { clearInterval(window.__mntPoll); window.__mntPoll = null; }
-  try { boot(); } catch (e) {}
-  setTimeout(() => {
-    if (!API.token) { try { renderAuthForm('login'); } catch (e) {} }
-    toast('请用 UID 1008 账号登录，登录后即可进入');
-  }, 120);
-}
 function showMaintenanceBanner(m) {
   let el = document.getElementById('mntBar');
   if (!el) { el = document.createElement('div'); el.id = 'mntBar'; el.className = 'mnt-bar'; document.body.appendChild(el); }
-  el.innerHTML = `<span>🛠️ 维护模式进行中 · 仅 UID 1008 可访问</span>
+  el.innerHTML = `<span>🛠️ 维护模式进行中 · 仅管理员可访问</span>
     <button class="mnt-bar-btn" onclick="openMaintAdmin()">修改 / 结束</button>`;
   el.classList.add('on');
 }
 function hideMaintenanceBanner() { const el = document.getElementById('mntBar'); if (el) el.remove(); }
 function openMaintAdmin() {
-  if (!isWebNoticeAdmin()) { toast('该功能仅 UID 1008 可用'); return; }
+  if (!isMaintAdmin()) { toast('该功能仅管理员可用'); return; }
   try { hideAppCard(); } catch (e) {}
   const c0 = document.getElementById('wnCard'); if (c0) c0.remove();
   const m = MAINT || {};
@@ -2498,7 +2488,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z36';
+const BUILD = '20261221Z37';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2621,7 +2611,7 @@ async function renderSettingsView() {
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalChangePwd()"><span class="label">修改密码</span><span class="arrow">›</span></div>
         ${myUid() === 1008 ? `<div class="setting-row" onclick="openWebNoticeAdmin()"><span class="label">官方网页公告<span class="wn-admin-tag">UID 1008</span></span><span class="arrow">›</span></div>` : ''}
-        ${myUid() === 1008 ? `<div class="setting-row" onclick="openMaintAdmin()"><span class="label">网站维护<span class="wn-admin-tag">UID 1008</span></span><span class="arrow">›</span></div>` : ''}
+        ${isMaintAdmin() ? `<div class="setting-row" onclick="openMaintAdmin()"><span class="label">网站维护<span class="wn-admin-tag">管理员</span></span><span class="arrow">›</span></div>` : ''}
         <div class="setting-row" onclick="showAnnouncements()"><span class="label">系统公告</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showContributors()"><span class="label">贡献者</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="runUploadDiag()"><span class="label">上传自检（发文件失败时点这里）</span><span class="arrow">›</span></div>
