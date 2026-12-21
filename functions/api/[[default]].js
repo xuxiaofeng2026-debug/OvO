@@ -135,7 +135,13 @@ async function handleMaintenance(request) {
   if (request.method === 'GET') {
     const v = await ghRead('maintenance.json');
     if (!v) return json({ ok: true, on: false, reason: '', time: '' });
-    return json({ ok: true, on: !!v.on, reason: v.reason || '', time: v.time || '' });
+    // 自动结束：维护文件里带 until 时，到点即按“已结束”返回，不需要人守着关
+    let on = !!v.on, expired = false;
+    if (on && v.until) {
+      const t = Date.parse(v.until);
+      if (!isNaN(t) && Date.now() >= t) { on = false; expired = true; }
+    }
+    return json({ ok: true, on, expired, reason: on ? (v.reason || '') : '', time: v.time || '', until: v.until || '' });
   }
   if (request.method !== 'POST') return json({ ok: false, msg: 'method not allowed' }, 405);
   const uid = await adminUid(request);
@@ -148,12 +154,16 @@ async function handleMaintenance(request) {
     time: new Date().toISOString(),
     by: uid,
   };
+  if (obj.on && body.until) {
+    const t = Date.parse(body.until);
+    if (!isNaN(t)) obj.until = new Date(t).toISOString();
+  }
   try {
     await ghWrite('maintenance.json', obj, (obj.on ? '维护开启：' : '维护关闭：') + (obj.reason || ''));
   } catch (e) {
     return json({ ok: false, code: 503, msg: String(e.message || e) }, 503);
   }
-  return json({ ok: true, on: obj.on, reason: obj.reason, time: obj.time });
+  return json({ ok: true, on: obj.on, reason: obj.reason, time: obj.time, until: obj.until || '' });
 }
 
 async function handleWebNotice(request) {

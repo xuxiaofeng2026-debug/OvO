@@ -588,6 +588,15 @@ function mntSources() {
   }
   return list;
 }
+/* 自动结束：维护文件里若带 until（ISO 时间），到点后一律按“已结束”处理，
+   不需要有人守着去点“结束维护”。服务端 GET 也做同样判断，这里再兜一层，
+   避免读到缓存或旧版接口时又把站点锁住。 */
+function mntNormalize(m) {
+  if (!m || typeof m !== 'object') return m;
+  const u = m.until ? Date.parse(m.until) : 0;
+  if (m.on && u && Date.now() >= u) return Object.assign({}, m, { on: false, expired: true });
+  return m;
+}
 async function fetchMaintenance(force) {
   // 免费主机经不起每 5 秒打一次：成功结果缓存 15 秒，期间直接用上一次的结论。
   // 失败不缓存，恢复后立即生效。
@@ -601,7 +610,10 @@ async function fetchMaintenance(force) {
       if (!r.ok) continue;
       const j = await r.json();
       const m = (j && j.maintenance) ? j.maintenance : j;
-      if (m && typeof m === 'object' && ('on' in m)) { MAINT = m; MNT_AT = Date.now(); MNT_VAL = m; return m; }
+      if (m && typeof m === 'object' && ('on' in m)) {
+        m = mntNormalize(m);
+        MAINT = m; MNT_AT = Date.now(); MNT_VAL = m; return m;
+      }
     } catch (e) {}
   }
   return null;
@@ -1114,11 +1126,14 @@ function showMaintenanceScreen(m) {
   const reason = String(m.reason || '服务器正在维护，请稍后再来。');
   const t = m.time ? new Date(m.time) : null;
   const timeStr = t ? `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()} ${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
+  const tu = m.until ? new Date(m.until) : null;
+  const untilStr = (tu && !isNaN(tu.getTime())) ? `${tu.getFullYear()}/${tu.getMonth() + 1}/${tu.getDate()} ${String(tu.getHours()).padStart(2, '0')}:${String(tu.getMinutes()).padStart(2, '0')}` : '';
   el.innerHTML = `<div class="mnt-wrap">
       <div class="mnt-ic">🛠️</div>
       <h1>站点维护中</h1>
       <div class="mnt-reason">${esc(reason).replace(/\n/g, '<br>')}</div>
       ${timeStr ? `<div class="mnt-time">开始时间 · ${timeStr}</div>` : ''}
+      ${untilStr ? `<div class="mnt-time">预计恢复 · ${untilStr}（到点自动结束，无需手动操作）</div>` : ''}
       <div class="mnt-tip">维护期间无法进入聊天室，页面会自动检测，维护结束后自动恢复。</div>
       <div class="mnt-dot"><i></i><i></i><i></i></div>
     </div>`;
@@ -1182,13 +1197,21 @@ function openMaintAdmin() {
   try { hideAppCard(); } catch (e) {}
   const c0 = document.getElementById('wnCard'); if (c0) c0.remove();
   const m = MAINT || {};
+  const untilLocal = (function () {
+    const u = m.until ? new Date(m.until) : null;
+    if (!u || isNaN(u.getTime())) return '';
+    const p = n => String(n).padStart(2, '0');
+    return `${u.getFullYear()}-${p(u.getMonth() + 1)}-${p(u.getDate())}T${p(u.getHours())}:${p(u.getMinutes())}`;
+  })();
   modal('网站维护 · 管理员', `
     <div class="field"><label>维护原因（访客会看到这段文字）</label>
       <textarea id="mntReason" style="width:100%;min-height:130px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none;line-height:1.7" placeholder="例如：服务器正在维护，预计今晚 22:00 恢复。">${esc(m.reason || '')}</textarea></div>
+    <div class="field" style="margin-top:10px"><label>自动结束时间（留空＝只能手动结束）</label>
+      <input id="mntUntil" type="datetime-local" value="${esc(untilLocal)}"></div>
     <div class="field" style="margin-top:10px"><label>维护密钥（只有备用服务器连不上官方时才需要，可留空）</label>
       <input id="mntKey" type="password" value="${esc((function(){try{return localStorage.getItem('ovo_maint_key')||''}catch(e){return ''}})())}" placeholder="备用服务器的 RECOVER_KEY"></div>
-    <div class="tiny muted2">开启后，除管理员（UID 1008 / 8486）外的所有访客（含未登录）进入网站都只会看到维护页，无法进入聊天室；关闭后约 5 秒内自动恢复。</div>
-    <div class="mnt-state ${m.on ? 'on' : ''}">当前状态：${m.on ? '维护中（已开启）' : '正常运行'}</div>`,
+    <div class="tiny muted2">开启后，除管理员（UID 1008 / 8486）外的所有访客（含未登录）进入网站都只会看到维护页，无法进入聊天室；关闭后约 5 秒内自动恢复。填了「自动结束时间」就到点自动恢复，不用守着点按钮。</div>
+    <div class="mnt-state ${m.on ? 'on' : ''}">当前状态：${m.on ? '维护中（已开启）' : '正常运行'}${m.until && m.on ? ' · 自动结束于 ' + esc(m.until.replace('T', ' ').slice(0, 16)) : ''}</div>`,
     `${m.on ? '<button class="btn" onclick="setMaintenance(false)">结束维护</button>' : ''}
      <button class="btn btn-primary" onclick="setMaintenance(true)">开启维护</button>`);
   // 维护面板打开期间不要让官方公告小卡片压在弹窗上面
@@ -1201,6 +1224,13 @@ async function setMaintenance(on) {
   if (btn) { btn.disabled = true; btn.textContent = '提交中…'; }
   const keyEl = document.getElementById('mntKey');
   const mkey = keyEl ? keyEl.value.trim() : '';
+  const untilEl = document.getElementById('mntUntil');
+  // datetime-local 的值是浏览器本地时间（中国区即北京时间），转成带时区的 ISO 再上报
+  let until = '';
+  if (on && untilEl && untilEl.value) {
+    const d = new Date(untilEl.value);
+    if (!isNaN(d.getTime())) until = d.toISOString();
+  }
   try { if (mkey) localStorage.setItem('ovo_maint_key', mkey); } catch (e) {}
   let custom = '';
   try { custom = (localStorage.getItem('ovo_maint_api') || MNT_BACKUP || '').trim(); } catch (e) { custom = MNT_BACKUP || ''; }
@@ -1213,7 +1243,7 @@ async function setMaintenance(on) {
       const h = { 'Content-Type': 'application/json' };
       if (mkey) h['X-Maint-Key'] = mkey;
       if (API.token) h['X-Token'] = API.token;
-      const r = await fetch(u, { method: 'POST', headers: h, body: JSON.stringify({ on: !!on, reason: reason.trim(), key: mkey }) });
+      const r = await fetch(u, { method: 'POST', headers: h, body: JSON.stringify({ on: !!on, reason: reason.trim(), until: until, key: mkey }) });
       const t = await r.json();
       j = t || j;
       if (t && t.ok) break;
@@ -1221,7 +1251,7 @@ async function setMaintenance(on) {
   }
   if (btn) { btn.disabled = false; btn.textContent = '提交'; }
   if (j && j.ok) {
-    MAINT = { on: !!j.on, reason: j.reason || '', time: j.time || '' };
+    MAINT = { on: !!j.on, reason: j.reason || '', time: j.time || '', until: j.until || '' };
     toast(on ? '维护已开启，其他访客将只能看到维护页' : '维护已结束，网站恢复正常');
     closeModal();
     if (on) showMaintenanceBanner(MAINT); else hideMaintenanceBanner();
