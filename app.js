@@ -295,6 +295,7 @@ function renderBusyCard() {
     if (!asked) { try { sessionStorage.setItem('ovo_bk_offered', '1'); } catch (e) {} setTimeout(() => { try { openBackupSwitch(); } catch (e) {} }, 600); }
   }
 }
+let BUSY_EVER_SHOWN = false;   // 15 次连接异常提示：一次页面加载只出现一次，刷新后才会再显示
 function busyCardShow(msg, info) {
   if (!document.body) return;
   // 已经在整页显示服务器原文，就别再叠一张小卡片
@@ -302,6 +303,9 @@ function busyCardShow(msg, info) {
   if (sn && sn.classList.contains('on')) return;
   let el = document.getElementById('busyCard');
   if (!el) { el = document.createElement('div'); el.id = 'busyCard'; el.className = 'busy-card'; document.body.appendChild(el); }
+  // 已经提示过一次：除非用户刷新页面，否则后续连接异常静默处理，不再弹窗
+  if (!el.classList.contains('on') && BUSY_EVER_SHOWN) return;
+  BUSY_EVER_SHOWN = true;
   // 自动重试阶段：只显示进度，不启动 2 分钟倒计时
   if (info && info.retry) {
     BUSY_RETRY = { msg: msg || `服务器连接失败，正在第 ${info.retry}/${info.total} 次重试…` };
@@ -779,7 +783,7 @@ function openMaintAdmin() {
   modal('网站维护 · 管理员', `
     <div class="field"><label>维护原因（访客会看到这段文字）</label>
       <textarea id="mntReason" style="width:100%;min-height:130px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none;line-height:1.7" placeholder="例如：服务器正在维护，预计今晚 22:00 恢复。">${esc(m.reason || '')}</textarea></div>
-    <div class="field" style="margin-top:10px"><label>维护密钥（仅备用服务器需要，可留空）</label>
+    <div class="field" style="margin-top:10px"><label>维护密钥（只有备用服务器连不上官方时才需要，可留空）</label>
       <input id="mntKey" type="password" value="${esc((function(){try{return localStorage.getItem('ovo_maint_key')||''}catch(e){return ''}})())}" placeholder="备用服务器的 RECOVER_KEY"></div>
     <div class="tiny muted2">开启后，除管理员（UID 1008 / 8486）外的所有访客（含未登录）进入网站都只会看到维护页，无法进入聊天室；关闭后约 5 秒内自动恢复。</div>
     <div class="mnt-state ${m.on ? 'on' : ''}">当前状态：${m.on ? '维护中（已开启）' : '正常运行'}</div>`,
@@ -806,7 +810,7 @@ async function setMaintenance(on) {
     try {
       const h = { 'Content-Type': 'application/json' };
       if (mkey) h['X-Maint-Key'] = mkey;
-      if (u.indexOf('ovo-backup') < 0) h['X-Token'] = API.token;
+      if (API.token) h['X-Token'] = API.token;
       const r = await fetch(u, { method: 'POST', headers: h, body: JSON.stringify({ on: !!on, reason: reason.trim(), key: mkey }) });
       const t = await r.json();
       j = t || j;
@@ -2669,7 +2673,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z44';
+const BUILD = '20261221Z45';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
