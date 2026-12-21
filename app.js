@@ -624,6 +624,18 @@ function openBackupSwitch() {
     <div class="row mt12"><button class="btn btn-primary" onclick="useBackupServer(document.getElementById('bkUrl').value)">保存并使用</button>
     ${cur ? '<button class="btn" onclick="backToOfficial()">切回官方</button>' : ''}</div>`);
 }
+/* 把平台错误页（EdgeOne 的 401/404/504 HTML）压成一句人话，别把整页 HTML 塞进卡片 */
+function prettyErr(v, max) {
+  let t = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  const isHtml = /^<(!doctype|html|head|body)/i.test(t) || /<\/?(html|body|style|div)\b/i.test(t);
+  if (isHtml) {
+    const ti = /<title>([^<]{0,60})<\/title>/i.exec(t);
+    const code = /\b(401|403|404|429|500|502|503|504)\b/.exec(t);
+    return (ti && ti[1].trim() ? ti[1].trim() : '平台返回错误页') + (code ? '（HTTP ' + code[1] + '）' : '') + ' · 非官方服务器响应';
+  }
+  return t.slice(0, max || 120);
+}
 function failReasonText() {
   let f = null; try { f = API.lastFail && API.lastFail(); } catch (e) {}
   if (!f) return '';
@@ -634,8 +646,8 @@ function failReasonText() {
   } else if (f.err) tip = f.err;
   else if (f.body) tip = f.body;
   else tip = 'HTTP ' + f.status;
-  tip = String(tip).replace(/\s+/g, ' ').slice(0, 150);
-  return '原因：' + tip;
+  tip = prettyErr(tip, 80);
+  return tip ? '原因：' + tip : '';
 }
 function srvDiagModal(html) {
   modal('服务器检测结果', html);
@@ -650,7 +662,7 @@ async function openSrvDiag() {
     const body = f.detail && f.detail.tries && f.detail.tries.length
       ? (f.detail.tries[f.detail.tries.length - 1].err || ('上游 HTTP ' + f.detail.tries[f.detail.tries.length - 1].status + ' ' + (f.detail.tries[f.detail.tries.length - 1].body || '')))
       : (f.err || f.body || f.msg || '');
-    if (body) rows.push(`<div class="diag-line"><b>返回原文</b><pre class="diag-pre">${esc(String(body).slice(0, 400))}</pre></div>`);
+    if (body) rows.push(`<div class="diag-line"><b>返回原文</b><div class="diag-pre">${esc(prettyErr(body, 260))}</div></div>`);
     if (f.detail && f.detail.target) rows.push(`<div class="diag-line"><b>本站转发目标</b><code>${esc(f.detail.target)}</code></div>`);
   }
   srvDiagModal(`<div class="diag"><p class="tiny muted2 mb8">正在从本站机房探测官方服务器…</p>${rows.join('')}</div>`);
@@ -2747,7 +2759,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z55';
+const BUILD = '20261221Z56';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
