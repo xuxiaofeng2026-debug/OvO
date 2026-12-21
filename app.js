@@ -783,6 +783,23 @@ function showMaintenanceBanner(m) {
   el.classList.add('on');
 }
 function hideMaintenanceBanner() { const el = document.getElementById('mntBar'); if (el) el.remove(); }
+/* ============ 专属功能三（仅 UID 1008，位置预留，能力暂未接入） ============ */
+const FEATURE3_READY = false;
+function openFeature3() {
+  if (myUid() !== 1008) { toast('该功能仅 UID 1008 可用'); return; }
+  try { hideAppCard(); } catch (e) {}
+  const c0 = document.getElementById('wnCard'); if (c0) c0.remove();
+  modal('专属功能三 · UID 1008', `
+    <div class="field"><label>功能名称</label>
+      <input id="f3Name" value="专属功能三" disabled></div>
+    <div class="field" style="margin-top:10px"><label>当前状态</label>
+      <div class="mnt-state">预留入口已就位 · 功能暂未开放</div></div>
+    <div class="field" style="margin-top:10px"><label>说明</label>
+      <div class="tiny muted2">这里只先占位：入口只在 UID 1008 登录后出现在“设置”里，其他账号看不到。具体做什么能力还没定，等确定后接进这个面板即可，不用再改菜单结构。</div></div>`,
+    `<button class="btn" onclick="closeModal()">关闭</button>
+     <button class="btn btn-primary" disabled>暂未开放</button>`);
+}
+
 function openMaintAdmin() {
   if (!isMaintAdmin()) { toast('该功能仅管理员可用'); return; }
   try { hideAppCard(); } catch (e) {}
@@ -2720,7 +2737,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z53';
+const BUILD = '20261221Z54';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2844,6 +2861,7 @@ async function renderSettingsView() {
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalChangePwd()"><span class="label">修改密码</span><span class="arrow">›</span></div>
         ${myUid() === 1008 ? `<div class="setting-row" onclick="openWebNoticeAdmin()"><span class="label">官方网页公告<span class="wn-admin-tag">UID 1008</span></span><span class="arrow">›</span></div>` : ''}
+        ${myUid() === 1008 ? `<div class="setting-row" onclick="openFeature3()"><span class="label">专属功能三<span class="wn-admin-tag">UID 1008</span></span><span class="val">预留中</span><span class="arrow">›</span></div>` : ''}
         ${isMaintAdmin() ? `<div class="setting-row" onclick="openMaintAdmin()"><span class="label">网站维护<span class="wn-admin-tag">管理员</span></span><span class="arrow">›</span></div>` : ''}
         <div class="setting-row" onclick="showAnnouncements()"><span class="label">系统公告</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="showContributors()"><span class="label">贡献者</span><span class="arrow">›</span></div>
