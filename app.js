@@ -609,9 +609,9 @@ async function fetchMaintenance(force) {
       if (tid) clearTimeout(tid);
       if (!r.ok) continue;
       const j = await r.json();
-      const m = (j && j.maintenance) ? j.maintenance : j;
-      if (m && typeof m === 'object' && ('on' in m)) {
-        m = mntNormalize(m);
+      const raw = (j && j.maintenance) ? j.maintenance : j;
+      if (raw && typeof raw === 'object' && ('on' in raw)) {
+        const m = mntNormalize(raw);
         MAINT = m; MNT_AT = Date.now(); MNT_VAL = m; return m;
       }
     } catch (e) {}
