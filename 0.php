@@ -47,6 +47,13 @@ $MAIL_FROM  = '';                 // 填邮箱地址后启用 mail() 发验证�
 $DEV_CODE   = '000000';           // 未配置邮件时使用的万能验证码
 $SITE_NAME  = 'OVO 聊天室（备用服务器）';
 
+/* 后端可能致命前先把跨域头打出去，否则浏览器会把 500 当成“被拦截” */
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type,X-Token,Authorization,X-OVO-Client,X-File-Name');
+header('X-Content-Type-Options: nosniff');
+if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { out(['ok' => true]); }
+
 /* ============ 基础设施 ============ */
 @mkdir($DATA_DIR, 0775, true);
 
@@ -83,10 +90,17 @@ function ua(): string { return substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 180)
 
 /* ============ 数据库 ============ */
 function db(): PDO {
-    global $DB_FILE;
+    global $DB_FILE, $DATA_DIR;
     static $pdo = null;
     if ($pdo) return $pdo;
-    $pdo = new PDO('sqlite:' . $DB_FILE);
+    if (!is_dir($DATA_DIR) && !@mkdir($DATA_DIR, 0775, true)) {
+        fail('数据目录不可写，请检查 ovo-data 目录权限', 500, ['code' => 500]);
+    }
+    try {
+        $pdo = new PDO('sqlite:' . $DB_FILE);
+    } catch (Throwable $e) {
+        fail('数据库初始化失败：' . $e->getMessage(), 500, ['code' => 500]);
+    }
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     $pdo->exec('PRAGMA journal_mode=WAL');
@@ -443,13 +457,14 @@ switch ($path) {
 
 /* ================= 系统 ================= */
 case '/health':
-    ok([
-        'server' => 'backup-standalone', 'version' => '3.0.55',
-        'users' => (int)(one('SELECT COUNT(*) c FROM users')['c'] ?? 0),
-        'groups' => (int)(one('SELECT COUNT(*) c FROM groups')['c'] ?? 0),
-        'messages' => (int)(one('SELECT COUNT(*) c FROM messages')['c'] ?? 0),
-        'time' => date('c'),
-    ]);
+    try {
+        $cu = (int)(one('SELECT COUNT(*) c FROM users')['c'] ?? 0);
+        $cg = (int)(one('SELECT COUNT(*) c FROM groups')['c'] ?? 0);
+        $cm = (int)(one('SELECT COUNT(*) c FROM messages')['c'] ?? 0);
+        ok(['server' => 'backup-standalone', 'version' => '3.0.55', 'users' => $cu, 'groups' => $cg, 'messages' => $cm, 'degraded' => false, 'time' => date('c')]);
+    } catch (Throwable $e) {
+        ok(['server' => 'backup-standalone', 'version' => '3.0.55', 'users' => 0, 'groups' => 0, 'messages' => 0, 'degraded' => true, 'db_error' => substr($e->getMessage(), 0, 120), 'time' => date('c')]);
+    }
 
 case '/gate': {
     $m = maint_get();
