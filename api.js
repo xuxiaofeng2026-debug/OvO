@@ -14,6 +14,27 @@ const API = (() => {
   let token = localStorage.getItem('ovo_token') || '';
   let me = null;
   let lastForumId = null;
+  /* 备用服务器：官方连不上时由用户手动切换，切换后所有 /api/* 走这台机器 */
+  let BASE = '';
+  try { BASE = (localStorage.getItem('ovo_api_base') || '').trim().replace(/\/+$/, ''); } catch (e) {}
+  function setBase(u) {
+    BASE = String(u || '').trim().replace(/\/+$/, '');
+    try { if (BASE) localStorage.setItem('ovo_api_base', BASE); else localStorage.removeItem('ovo_api_base'); } catch (e) {}
+  }
+  function getBase() { return BASE; }
+  // 把 '/api/xxx?y=1' 映射到备用地址：形如 .../ovo-backup.php 的用 ?p= 形式，其余用 /api/ 形式
+  function apiHref(path) {
+    path = String(path || '');
+    if (!BASE || /^https?:/i.test(path) || !path.startsWith('/api/')) return path;
+    const rest = path.slice(5);
+    const qi = rest.indexOf('?');
+    const ep = qi < 0 ? rest : rest.slice(0, qi);
+    const qs = qi < 0 ? '' : rest.slice(qi + 1);
+    if (BASE.indexOf('ovo-backup.php') >= 0) {
+      return BASE + (BASE.indexOf('?') >= 0 ? '&' : '?') + 'p=' + ep + (qs ? '&' + qs : '');
+    }
+    return BASE + '/api/' + ep + (qs ? '?' + qs : '');
+  }
   const POST_CACHE = {};
   // 直传用 XMLHttpRequest：在安卓浏览器上比 fetch 稳，能拿到真实状态码和进度
   function xhrUpload(url, headers, body, timeout, onprogress) {
@@ -127,6 +148,7 @@ const API = (() => {
     if (method === 'GET') payload.__method = 'GET';
     let finalUrl = url.startsWith('/api/') ? url : '/api' + url;
     if (token && !(opts && opts.noToken)) finalUrl += '?_t=' + encodeURIComponent(token);
+    finalUrl = apiHref(finalUrl);
     // 只对读请求和登录/注册做自动重试，避免重复发消息
     const canRetry = !(opts && opts.noRetry) && (method === 'GET' || RETRY_SAFE.test(url));
     // 已判定服务器离线：直接返回，避免轮询把重试流程叠成一堆
@@ -239,7 +261,7 @@ const API = (() => {
   }
 
   return {
-    setAuth, getMe, get, post, normUser, fixAvatar, normalize,
+    setAuth, getMe, get, post, normUser, fixAvatar, normalize, setBase, getBase, href: apiHref,
     get token() { return token; },
     ping: () => get('/health'),
     gate: () => req('GET', '/gate', null, { noRetry: true }),   // 进门检查只探一次，别卡 75 秒
@@ -247,7 +269,7 @@ const API = (() => {
     unbanChallenge: (account, password) => req('POST', '/unban_challenge', { account, password }, { noToken: true, noRetry: true }),
     unban: (account, password, answer, code) => req('POST', '/unban', { account, password, answer, code }, { noToken: true, noRetry: true }),
     login, register, profile, updateProfile, users, searchUser: users,
-    async linkMeta(url) { try { const r = await fetch('/api/linkmeta?url=' + encodeURIComponent(url)); return await r.json(); } catch (e) { return { ok: false, error: '网络错误' }; } },
+    async linkMeta(url) { try { const r = await fetch(apiHref('/api/linkmeta?url=' + encodeURIComponent(url))); return await r.json(); } catch (e) { return { ok: false, error: '网络错误' }; } },
 
     logout: () => post('/logout', {}),
     resetPassword: (email, code, password) => post('/reset_password', { email, code, password }),
@@ -455,7 +477,7 @@ const API = (() => {
       try {
         const headers = { 'X-File-Name': safeName, 'Content-Type': mime };
         if (token) headers['X-Token'] = token;   // 令牌走头部，别放 URL（放 URL 容易被网关判成可疑请求 403）
-        const res = await fetch('/api/upload', { method: 'POST', headers, body: payload });
+        const res = await fetch(apiHref('/api/upload'), { method: 'POST', headers, body: payload });
         const txt = await res.text();
         let j = null; try { j = JSON.parse(txt); } catch (e) {}
         if (j && (j.url || (j.data && j.data.url))) { diag.proxy = 'ok ' + res.status; return normalize(j); }

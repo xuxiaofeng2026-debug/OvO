@@ -1198,3 +1198,10 @@ html[data-theme="light"] .wn-acts { flex-wrap: wrap; }
   color: var(--muted2, #676c75); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .wn-never:hover { color: #ff8a8a; }
 html[data-theme="light"] .wn-never { color: #8b95a5; }
+
+/* 备用服务器角标（官方连不上时用户手动切换后显示） */
+.bk-badge{position:fixed;left:12px;bottom:76px;z-index:60;display:flex;align-items:center;gap:6px;
+  padding:7px 11px;border-radius:20px;background:rgba(59,130,246,.16);border:1px solid rgba(59,130,246,.45);
+  color:#bcd6ff;font-size:12px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);user-select:none}
+.bk-badge i{width:6px;height:6px;border-radius:50%;background:#5ee08a;box-shadow:0 0 6px #5ee08a}
+.bk-badge span{margin-left:2px;color:#7fb0ff}

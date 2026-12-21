@@ -284,8 +284,14 @@ function renderBusyCard() {
     <div class="bc-main"><b>服务器繁忙</b>
       <p>${BUSY_LEFT > 0 ? `官方服务器暂时连不上，请等待 <span class="bc-t">${mm}:${ss}</span> 后再试` : '等待时间到了，点「重试」再连一次'}</p>
     </div>
-    <button class="bc-btn" onclick="busyRetry()">重试</button>`;
+    <button class="bc-btn" onclick="busyRetry()">重试</button>
+    ${onBackupServer() ? '<button class="bc-btn" onclick="openBackupSwitch()">已用备用</button>' : '<button class="bc-btn" onclick="openBackupSwitch()">用备用服务器</button>'}`;
   el.classList.add('on');
+  // 一直连不上：自动问一次「要不要切备用服务器」，用户自己决定
+  if (BUSY_LEFT > 0 && !onBackupServer()) {
+    let asked = ''; try { asked = sessionStorage.getItem('ovo_bk_offered') || ''; } catch (e) {}
+    if (!asked) { try { sessionStorage.setItem('ovo_bk_offered', '1'); } catch (e) {} setTimeout(() => { try { openBackupSwitch(); } catch (e) {} }, 600); }
+  }
 }
 function busyCardShow(msg, info) {
   if (!document.body) return;
@@ -490,7 +496,7 @@ async function checkAppCard(force) {
   let info = null;
   if (p !== 'desktop') {
     try {
-      const r = await fetch('/api/ghrel?p=' + p, { cache: 'no-store' });
+      const r = await fetch(API.href('/api/ghrel?p=' + p), { cache: 'no-store' });
       const j = await r.json();
       if (j && j.ok) info = j;
     } catch (e) {}
@@ -529,7 +535,7 @@ function showAppCard(p, info, isNew) {
       </div>
       <button class="ac-x" onclick="hideAppCard()" aria-label="关闭">×</button>
       <div class="ac-btns">
-        <a class="btn btn-primary" href="/api/appdl?p=${p}" download>${isIos ? '下载 IPA' : '下载安装包'}</a>
+        <a class="btn btn-primary" href="${API.href('/api/appdl?p=' + p)}" download>${isIos ? '下载 IPA' : '下载安装包'}</a>
         <button class="btn" onclick="hideAppCard()">继续用网页版</button>
       </div>`;
   }
@@ -551,6 +557,7 @@ function mntSources() {
   let custom = '';
   try { custom = (localStorage.getItem('ovo_maint_api') || MNT_BACKUP || '').trim(); } catch (e) { custom = MNT_BACKUP || ''; }
   const add = (u) => { u = String(u || '').trim(); if (u && list.indexOf(u) < 0) list.push(u); };
+  try { if (API.getBase()) add(API.href('/api/maintenance?t=' + Date.now())); } catch (e) {}
   if (custom) add(custom + (custom.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now());
   add('/api/maintenance?t=' + Date.now());
   add('./ovo-backup.php?p=maintenance&t=' + Date.now());
@@ -568,7 +575,43 @@ async function fetchMaintenance() {
   }
   return null;
 }
-const MAINT_ADMIN_UIDS = [1008, 8486];   // 维护模式白名单：1008 站主 + 8486 备用管理员
+
+/* ============ 备用服务器（官方连不上时由用户选择是否使用） ============ */
+function onBackupServer() { try { return !!API.getBase(); } catch (e) { return false; } }
+function backupAddr() { try { return (API.getBase() || localStorage.getItem('ovo_api_base') || '').trim(); } catch (e) { return ''; } }
+function useBackupServer(u) {
+  u = String(u || '').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(u)) { toast('请填写完整地址，例如 https://bak.example.com/ovo-backup.php'); return; }
+  API.setBase(u);
+  toast('已切换到备用服务器，正在重新连接…');
+  setTimeout(() => location.reload(), 600);
+}
+function backToOfficial() {
+  API.setBase('');
+  toast('已切回官方服务器，正在重新连接…');
+  setTimeout(() => location.reload(), 600);
+}
+function openBackupSwitch() {
+  const cur = backupAddr();
+  modal('备用服务器', `<p class="tiny muted2 mb8">官方服务器连不上时，可以切到备用服务器继续聊天。备用服务器只是替你转发到同一个官方服务器，登录状态和消息都不会丢。</p>
+    <div class="field"><label>备用服务器地址</label><input id="bkUrl" placeholder="https://备用域名/ovo-backup.php" value="${esc(cur)}"></div>
+    <p class="tiny muted2 mt8">最稳的填法：<code>https://你的域名/ovo-backup.php</code>（服务器什么都不用配）。如果已经把 /api/* 指向这个文件，填 <code>https://你的域名</code> 也可以。</p>
+    <div class="row mt12"><button class="btn btn-primary" onclick="useBackupServer(document.getElementById('bkUrl').value)">保存并使用</button>
+    ${cur ? '<button class="btn" onclick="backToOfficial()">切回官方</button>' : ''}</div>`);
+}
+function renderBackupBadge() {
+  if (!onBackupServer()) return;
+  if (document.getElementById('bkBadge')) return;
+  const d = document.createElement('div');
+  d.id = 'bkBadge';
+  d.className = 'bk-badge';
+  d.innerHTML = '<i></i>备用服务器<span>切回官方</span>';
+  d.title = backupAddr();
+  d.onclick = () => confirmBox('切回官方服务器？', () => backToOfficial());
+  document.body.appendChild(d);
+}
+
+/* ==================== 20261221Z35 安全中心 ==================== */const MAINT_ADMIN_UIDS = [1008, 8486];   // 维护模式白名单：1008 站主 + 8486 备用管理员
 function isMaintAdmin() { return MAINT_ADMIN_UIDS.indexOf(myUid()) >= 0; }
 /* 身份复核：优先用本会话缓存，避免每次进站都去打扰官方服务器（官方服务器会“服务器繁忙”） */
 async function maintAdminPass() {
@@ -742,7 +785,7 @@ async function loadWebNotice(force) {
   // ② 兜底走接口（jsDelivr / GitHub 接口）
   if (!WEB_NOTICE) {
     try {
-      const r2 = await fetch('/api/webnotice?t=' + Date.now(), { cache: 'no-store' });
+      const r2 = await fetch(API.href('/api/webnotice?t=' + Date.now()), { cache: 'no-store' });
       const j2 = await r2.json();
       if (j2 && j2.ok && j2.notice && j2.notice.content) WEB_NOTICE = j2.notice;
     } catch (e) {}
@@ -819,7 +862,7 @@ async function publishWebNotice() {
   const btn = $('#wnaPub'); if (btn) { btn.disabled = true; btn.textContent = '发布中…'; }
   let j = {};
   try {
-    const r = await fetch('/api/webnotice', {
+    const r = await fetch(API.href('/api/webnotice'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Token': API.token },
       body: JSON.stringify({ title: title.trim(), content: content.trim(), gh })
@@ -841,9 +884,9 @@ async function publishWebNotice() {
 /* ============ 进站公告 / 使用协议 / 官方下载入口 ============ */
 const DL_ITEMS = {
   android: { name: '安卓版聊天室', note: '最新版 · APK 直装',
-             href: '/api/appdl?p=android', dl: 'OVO聊天-安卓版.apk' },
+             href: API.href('/api/appdl?p=android'), dl: 'OVO聊天-安卓版.apk' },
   ios:     { name: '苹果版', note: '最新版 · IPA（需 AltStore / 自签）',
-             href: '/api/appdl?p=ios', dl: 'OVO聊天-苹果版.ipa' },
+             href: API.href('/api/appdl?p=ios'), dl: 'OVO聊天-苹果版.ipa' },
   win:     { name: 'Windows 电脑版', note: '便携版 · 正式版（安装版），均为修复版',
              action: 'openDlFromNotice()' }
 };
@@ -2571,7 +2614,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z42';
+const BUILD = '20261221Z43';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2689,6 +2732,7 @@ async function renderSettingsView() {
       </div>
       <div class="setting-group mt16">
         <div class="setting-row sec-entry" onclick="go('security')"><span class="label"><i class="sec-entry-ic">🛡️</i>安全中心</span><span class="val" id="secEntryVal">账号与隐私</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="openBackupSwitch()"><span class="label">备用服务器<span class="wn-admin-tag">官方连不上时</span></span><span class="val">${onBackupServer() ? '已启用' : '未启用'}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="toggleTheme()"><span class="label">外观（系统 / 深色 / 浅色）</span><span class="val" id="themeVal">${themePref() === 'system' ? ('跟随系统 · ' + (sysTheme() === 'light' ? '浅色' : '深色')) : (themePref() === 'light' ? '浅色' : '深色')}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="toggleFullscreen()"><span class="label">全屏显示</span><span class="val" id="fsVal">${fsLabel()}</span><span class="arrow">›</span></div>
         <div class="setting-row" onclick="modalBgColor()"><span class="label">网站背景颜色</span><span class="val"><i class="bg-dot" style="background:${localStorage.getItem('ovo_bg') || '#0f1012'}"></i>${bgName()}</span><span class="arrow">›</span></div>
@@ -2885,6 +2929,7 @@ function runNoticeGate() {
 
 /* 启动总闸：先看维护模式，维护中（且不是 UID 1008）直接锁在维护页，什么都不加载 */
 (async function ovoStartup() {
+  try { renderBackupBadge(); } catch (e) {}
   let mnt = null;
   try { mnt = await fetchMaintenance(); } catch (e) {}
   const stuck = mntSavedState();
