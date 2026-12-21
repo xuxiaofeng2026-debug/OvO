@@ -1193,11 +1193,7 @@ html[data-theme="light"] .mnt-screen h1 { color: #0d1117; }
 html[data-theme="light"] .mnt-reason { color: #1c2530; background: #fff; border-color: rgba(0,0,0,.08); }
 
 /* ============ 维护页管理员入口 / 公告“以后不再显示” ============ */
-.mnt-admin { margin-top: 26px; background: none; border: none; padding: 6px 10px;
-  font-size: 11.5px; color: var(--muted2, #676c75); cursor: pointer; letter-spacing: .5px; }
-.mnt-admin:hover { color: var(--ink2, #c8d0dd); }
-html[data-theme="light"] .mnt-admin { color: #9aa4b2; }
-.wn-acts { flex-wrap: wrap; }
+html[data-theme="light"] .wn-acts { flex-wrap: wrap; }
 .wn-never { background: none; border: none; padding: 4px 2px; font-size: 11.5px;
   color: var(--muted2, #676c75); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .wn-never:hover { color: #ff8a8a; }

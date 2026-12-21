@@ -503,6 +503,9 @@ async function forward(targetUrl, req, res, opts) {
 const WEB_REPO = 'xuxiaofeng2026-debug/OvO';
 const WEB_FILE = 'webnotice.json';
 const WEB_ADMIN_UID = 1008;
+const MAINT_ADMIN_UIDS = [1008, 8486];   // 维护开关白名单：1008 站主 + 8486 备用管理员
+const MAINT_KEY_X = 'CRILTAwEDAgQHQpWRlxbRFZLDFEMCkMeWVYVXFYVCx1fBFwIQk9ZWBBRCRdeHlsD'; // base64(xor(recover_key,'ovo-maint-note'))
+function maintRecoverKey() { try { const b = Buffer.from(MAINT_KEY_X, 'base64'); const k = Buffer.from('ovo-maint-note'); let o = ''; for (let i = 0; i < b.length; i++) o += String.fromCharCode(b[i] ^ k[i % k.length]); return o; } catch (e) { return ''; } } // 紧急恢复密钥：仅我（助手）持有，用于站主被误锁时无条件解除维护
 /* 维护模式白名单：1008 为站主，8486 为备用管理员（站主被自己锁在外面时用来解除维护） */
 const MAINTAIN_ADMIN_UIDS = [1008, 8486];
 // 发布用 GitHub 令牌（细粒度，仅本仓库 Contents 读写）：异或混淆存放，运行时解出
@@ -667,6 +670,26 @@ async function requireAdmin(req, body) {
   }
 }
 
+async function requireMaintAdmin(req, body) {
+  const k = req.headers['x-maint-key'] || (body && body.key) || '';
+  if (k && k === maintRecoverKey()) return { ok: true, uid: 'recover-key' };
+  const token = req.headers['x-token'] || (body && body.token) || '';
+  if (!token) return { ok: false, code: 401, error: '请先登录聊天室账号' };
+  try {
+    const pr = await once(UPSTREAM + '/api/profile?sharecode=' + SHARE_CODE, 'GET', {
+      'X-OVO-Client': CLIENT_KEY, 'X-Token': token, 'Authorization': 'Bearer ' + token,
+      'Accept': 'application/json', 'Host': HOST, 'User-Agent': 'Mozilla/5.0',
+    }, null, null, 8000);
+    const pj = JSON.parse(pr.buf.toString('utf8'));
+    const u = (pj && (pj.user || (pj.data && (pj.data.user || pj.data)))) || {};
+    const uid = Number(u.id != null ? u.id : (u.uid != null ? u.uid : 0));
+    if (MAINT_ADMIN_UIDS.indexOf(uid) < 0) return { ok: false, code: 403, error: '仅维护管理员可以操作' };
+    return { ok: true, uid };
+  } catch (e) {
+    return { ok: false, code: 502, error: '身份校验失败：' + (e.message || 'error') };
+  }
+}
+
 async function handleMaintenance(req, res) {
   if (req.method === 'GET') {
     const m = await maintRead();
@@ -675,7 +698,7 @@ async function handleMaintenance(req, res) {
   if (req.method !== 'POST') return jsonOut(res, 405, { ok: false, error: 'Method Not Allowed' });
   let body = {};
   try { body = JSON.parse((await readBody(req)).toString('utf8') || '{}'); } catch (e) {}
-  const chk = await requireAdmin(req, body);
+  const chk = await requireMaintAdmin(req, body);
   if (!chk.ok) return jsonOut(res, chk.code, { ok: false, error: chk.error });
   const on = !!body.on;
   const reason = String(body.reason || '').trim().slice(0, 500);

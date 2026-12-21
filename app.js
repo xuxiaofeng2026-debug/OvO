@@ -572,6 +572,50 @@ async function maintAdminPass() {
   } catch (e) {}
   return true;   // 网络异常时按本地身份放行，避免站主被自己锁在外面
 }
+const MNT_LS = 'ovo_mnt_state';
+let mntBusy = false, mntOrigTitle = document.title;
+function mntSaveOn(m) { try { localStorage.setItem(MNT_LS, JSON.stringify({ on: true, reason: m.reason || '', time: m.time || '' })); } catch (e) {} }
+function mntSavedState() { try { return JSON.parse(localStorage.getItem(MNT_LS) || 'null'); } catch (e) { return null; } }
+function mntClear() { try { localStorage.removeItem(MNT_LS); } catch (e) {} }
+function mntRefreshReason(m) {
+  const r = document.querySelector('#mntScreen .mnt-reason');
+  const t = String(m.reason || '服务器正在维护，请稍后再来。');
+  if (r && r.textContent !== t) r.innerHTML = esc(t).replace(/\n/g, '<br>');
+}
+/* 每 10 秒静默检测一次：维护中被锁就保持锁定，维护结束就原地恢复（不整页刷新） */
+async function mntTick() {
+  if (mntBusy) return;
+  mntBusy = true;
+  let m = null;
+  try { m = await fetchMaintenance(); } catch (e) {}
+  mntBusy = false;
+  if (!m || typeof m.on === 'undefined') return;   // 读不到就保持现状，避免“刷新/断网”绕过维护
+  const locked = !!document.querySelector('#mntScreen.on');
+  if (m.on) {
+    if (isMaintAdmin()) { if (!document.getElementById('mntBar')) showMaintenanceBanner(m); return; }
+    if (!locked) showMaintenanceScreen(m); else mntRefreshReason(m);
+  } else if (locked) {
+    mntResume();
+  }
+}
+function startMntWatch() { if (!window.__mntPoll) window.__mntPoll = setInterval(mntTick, 10000); }
+function stopMntWatch() { if (window.__mntPoll) { clearInterval(window.__mntPoll); window.__mntPoll = null; } }
+function mntResume() {
+  stopMntWatch();
+  const el = document.getElementById('mntScreen'); if (el) { el.classList.remove('on'); el.innerHTML = ''; }
+  document.documentElement.classList.remove('srv-lock');
+  document.title = mntOrigTitle || 'OVO 聊天室';
+  mntClear();
+  toast('维护已结束，正在恢复…');
+  try { boot(); } catch (e) {}
+  // 维护期间消息轮询是停的：恢复后立刻补拉一次会话与当前聊天，再重启轮询（修复“维护结束后消息不同步”）
+  setTimeout(async () => {
+    try { await loadConversations(); } catch (e) {}
+    try { if (S.chatId && S.view === 'chat') await loadMessages(); } catch (e) {}
+    try { startPolling(); } catch (e) {}
+  }, 400);
+}
+
 function showMaintenanceScreen(m) {
   document.documentElement.classList.add('srv-lock');
   let el = document.getElementById('mntScreen');
@@ -589,13 +633,11 @@ function showMaintenanceScreen(m) {
     </div>`;
   el.classList.add('on');
   document.title = '站点维护中 · OVO 聊天室';
-  // 每 30 秒检测一次，维护结束自动刷新（不算退出维护页）
-  if (!window.__mntPoll) {
-    window.__mntPoll = setInterval(async () => {
-      const m2 = await fetchMaintenance();
-      if (m2 && !m2.on) location.reload();
-    }, 30000);
-  }
+  if (!mntOrigTitle) mntOrigTitle = document.title;
+  mntSaveOn(m);
+  // 维护期间停止消息轮询，避免无意义请求；恢复时再补拉
+  if (S.pollTimer) { clearInterval(S.pollTimer); S.pollTimer = null; }
+  startMntWatch();
 }
 function showMaintenanceBanner(m) {
   let el = document.getElementById('mntBar');
@@ -610,10 +652,10 @@ function openMaintAdmin() {
   try { hideAppCard(); } catch (e) {}
   const c0 = document.getElementById('wnCard'); if (c0) c0.remove();
   const m = MAINT || {};
-  modal('网站维护 · UID 1008', `
+  modal('网站维护 · 管理员', `
     <div class="field"><label>维护原因（访客会看到这段文字）</label>
       <textarea id="mntReason" style="width:100%;min-height:130px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none;line-height:1.7" placeholder="例如：服务器正在维护，预计今晚 22:00 恢复。">${esc(m.reason || '')}</textarea></div>
-    <div class="tiny muted2">开启后，除 UID 1008 外的所有访客（含未登录）进入网站都只会看到维护页，无法进入聊天室；关闭后立刻恢复正常。</div>
+    <div class="tiny muted2">开启后，除管理员（UID 1008 / 8486）外的所有访客（含未登录）进入网站都只会看到维护页，无法进入聊天室；关闭后约 10 秒内自动恢复。</div>
     <div class="mnt-state ${m.on ? 'on' : ''}">当前状态：${m.on ? '维护中（已开启）' : '正常运行'}</div>`,
     `${m.on ? '<button class="btn" onclick="setMaintenance(false)">结束维护</button>' : ''}
      <button class="btn btn-primary" onclick="setMaintenance(true)">开启维护</button>`);
@@ -2488,7 +2530,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z37';
+const BUILD = '20261221Z38';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2804,12 +2846,15 @@ function runNoticeGate() {
 (async function ovoStartup() {
   let mnt = null;
   try { mnt = await fetchMaintenance(); } catch (e) {}
-  if (mnt && mnt.on) {
+  const stuck = mntSavedState();
+  const state = (mnt && typeof mnt.on !== 'undefined') ? mnt : (stuck && stuck.on ? stuck : null);
+  if (state && state.on) {
     const admin = await maintAdminPass();
-    if (!admin) { splashOut(true); showMaintenanceScreen(mnt); return; }
-    showMaintenanceBanner(mnt);
-  }
-  const go = () => { runNoticeGate(); boot(); };
+    if (!admin) { splashOut(true); showMaintenanceScreen(state); return; }
+    showMaintenanceBanner(state);
+    startMntWatch();
+  } else if (mnt && !mnt.on) { mntClear(); }
+  const go = () => { runNoticeGate(); boot(); startMntWatch(); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
   else go();
 })();
