@@ -19,6 +19,20 @@ const GH_KEY = 'ovo-web-note';
 const GH_TOKEN_X = 'CB8bRQIHPV0PGytUXjU7fEIpLmxeHBY1Lg5eHyAHJ1VdMCMWJAMGdCIfAWk2BT0WGwIhVDMfFWo+IQJXIkQdTBAqBUtWFxIROhokFBUsUHwvNzU0JAYuHSBWL0kj';
 const ADMIN_UIDS = [1008, 8486];
 
+// 这些接口官方只认 GET：前端统一用 POST 发 JSON，这里要还原成 GET + query（与 Vercel 版一致）
+const GET_APIS = new Set([
+  '/api/health', '/api/email_my', '/api/users', '/api/notifications',
+  '/api/friends', '/api/friend_reqs', '/api/blocks',
+  '/api/group_list', '/api/group_info', '/api/group_qr_join',
+  '/api/vfeed', '/api/vfav_list', '/api/videos_of',
+  '/api/announcement', '/api/admin_list', '/api/admin_banned',
+  '/api/checkin_my', '/api/checkin_rank', '/api/coin_my',
+  '/api/newyear', '/api/newyear_messages', '/api/e2e_keys',
+  '/api/sticker_list', '/api/sticker_mine', '/api/sticker_pack_list', '/api/font_list',
+  '/api/history', '/api/stream', '/api/bin', '/api/contributors', '/api/forum_replies',
+  '/api/profile', '/api/me', '/api/settings', '/api/search', '/api/msg_list', '/api/group_msgs',
+]);
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
@@ -192,32 +206,56 @@ async function handleDiag() {
 
 /* ---------- 反代官方 ---------- */
 async function forward(request, path, search) {
-  const qs = search ? (search + '&sharecode=' + SHARE_CODE) : ('?sharecode=' + SHARE_CODE);
-  const target = UPSTREAM + path + qs;
+  const qsIn = new URLSearchParams(search || '');
+  // 前端把登录态放在查询参数 _t（老 Vercel 版约定）：转成 X-Token 头，再把它从查询里去掉
+  const qToken = qsIn.get('_t') || '';
+  qsIn.delete('_t');
+  const rest = qsIn.toString();
+
+  let method = (request.method || 'GET').toUpperCase();
+  let buf = null;
+  if (method !== 'GET' && method !== 'HEAD') {
+    try { buf = await request.arrayBuffer(); } catch (e) { buf = null; }
+  }
+  // __method：前端把读接口也走 POST 时带的覆盖标记（老 Vercel 版约定）
+  if (buf && buf.byteLength && /json/i.test(request.headers.get('content-type') || '')) {
+    try {
+      const j = JSON.parse(new TextDecoder().decode(buf));
+      if (j && j.__method) {
+        const m = String(j.__method).toUpperCase();
+        delete j.__method;
+        if (m === 'GET' || m === 'HEAD') { method = m; buf = null; }
+        else { method = m; buf = new TextEncoder().encode(JSON.stringify(j)).buffer; }
+      }
+    } catch (e) {}
+  }
+
+  const target = UPSTREAM + path + (rest ? ('?' + rest + '&sharecode=' + SHARE_CODE) : ('?sharecode=' + SHARE_CODE));
   const h = new Headers();
   for (const [k, v] of request.headers) {
     if (/^(content-type|accept|accept-language|x-token|authorization|range|cookie)$/i.test(k)) h.set(k, v);
   }
+  const tok = qToken || h.get('X-Token') || (h.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+  if (tok) { h.set('X-Token', tok); h.set('Authorization', 'Bearer ' + tok); }
   h.set('X-OVO-Client', CLIENT_KEY);
   h.set('User-Agent', 'Mozilla/5.0');
   h.set('Referer', UPSTREAM + '/');
-  const init = { method: request.method, headers: h, redirect: 'follow' };
-  if (!/^(GET|HEAD)$/i.test(request.method)) {
-    try { init.body = await request.arrayBuffer(); } catch (e) {}
-  }
+
+  const init = { method, headers: h, redirect: 'follow' };
+  if (buf && method !== 'GET' && method !== 'HEAD') init.body = buf;
   const ctl = new AbortController();
   const tid = setTimeout(() => ctl.abort(), 15000);
   init.signal = ctl.signal;
   try {
     const r = await fetch(target, init);
     clearTimeout(tid);
-    const buf = await r.arrayBuffer();
-    const out = new Headers(CORS);
-    ['content-type', 'content-disposition', 'cache-control', 'accept-ranges', 'content-encoding'].forEach(k => {
+    const out = await r.arrayBuffer();
+    const hs = new Headers(CORS);
+    ['content-type', 'content-disposition', 'cache-control', 'accept-ranges'].forEach(k => {
       const v = r.headers.get(k);
-      if (v && k !== 'content-encoding') out.set(k, v);
+      if (v) hs.set(k, v);
     });
-    return new Response(buf, { status: r.status, headers: out });
+    return new Response(out, { status: r.status, headers: hs });
   } catch (e) {
     clearTimeout(tid);
     return json({
