@@ -31,7 +31,9 @@ const API = (() => {
     const ep = qi < 0 ? rest : rest.slice(0, qi);
     const qs = qi < 0 ? '' : rest.slice(qi + 1);
     if (/\.php(\?|$)/.test(BASE)) {
-      return BASE + (BASE.indexOf('?') >= 0 ? '&' : '?') + 'p=' + ep + (qs ? '&' + qs : '');
+      // 单文件 PHP 服务器：统一走 /xxx.php/api/<接口>，与浏览器直接访问同一套路由
+      const b = BASE.replace(/\/+$/, '');
+      return b + '/api/' + ep + (qs ? '?' + qs : '');
     }
     return BASE + '/api/' + ep + (qs ? '?' + qs : '');
   }
