@@ -545,7 +545,7 @@ function hideAppCard() {
 /* ============ 网站维护模式（UID 1008 专属开关） ============ */
 let MAINT = null;
 async function fetchMaintenance() {
-  const urls = ['/api/maintenance?t=' + Date.now(), '/maintenance.json?t=' + Date.now()];
+  const urls = ['/api/maintenance?t=' + Date.now()];
   for (const u of urls) {
     try {
       const r = await fetch(u, { cache: 'no-store' });
@@ -2498,7 +2498,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z35';
+const BUILD = '20261221Z36';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
