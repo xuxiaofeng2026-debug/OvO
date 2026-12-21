@@ -1077,3 +1077,29 @@ html[data-theme="light"] .win-sign b { color: #1f9d63; }
 .win-badge-sign { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 20px;
   font-size: 10.5px; color: #58d39a; background: rgba(63,191,127,.14); border: 1px solid rgba(63,191,127,.28); }
 html[data-theme="light"] .win-badge-sign { color: #1f9d63; background: rgba(31,157,99,.10); border-color: rgba(31,157,99,.25); }
+
+/* ============ 进站公告 / 使用协议 ============ */
+.nt-screen {
+  position: fixed; inset: 0; z-index: 4300; display: none; flex-direction: column;
+  gap: 14px; padding: 24px 18px calc(22px + env(safe-area-inset-bottom));
+  background: var(--bg, #0e1116); overflow-y: auto;
+}
+.nt-screen.on { display: flex; }
+.nt-head { display: flex; align-items: flex-start; gap: 12px; max-width: 520px; width: 100%; margin: 6px auto 0; }
+.nt-ic { width: 46px; height: 46px; flex: 0 0 46px; display: flex; align-items: center; justify-content: center;
+  font-size: 24px; border-radius: 14px; background: rgba(255,183,77,.14); border: 1px solid rgba(255,183,77,.3); }
+.nt-head b { font-size: 18px; color: var(--ink, #fff); display: block; }
+.nt-head p { font-size: 12.5px; line-height: 1.7; color: var(--muted, #8b95a5); margin-top: 5px; }
+.nt-box {
+  width: 100%; max-width: 520px; margin: 0 auto; padding: 16px 16px 8px;
+  background: var(--panel, #171b22); border: 1px solid var(--line, rgba(255,255,255,.08));
+  border-radius: 16px; max-height: 52vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+.nt-box h4 { font-size: 14.5px; color: var(--ink, #fff); margin: 2px 0 12px; }
+.nt-box h5 { font-size: 13px; color: var(--brand, #4a9eff); margin: 14px 0 6px; }
+.nt-box p { font-size: 12.5px; line-height: 1.85; color: var(--muted, #8b95a5); margin: 0 0 6px; }
+.nt-box b { color: var(--ink, #fff); }
+.nt-btns { width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.nt-foot { max-width: 520px; margin: 0 auto; font-size: 11px; color: var(--muted2, #676c75); text-align: center; }
+html[data-theme="light"] .nt-ic { background: rgba(255,167,38,.14); border-color: rgba(230,140,20,.3); }
+html[data-theme="light"] .nt-box h5 { color: #2b6ad4; }

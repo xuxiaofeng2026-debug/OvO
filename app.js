@@ -539,6 +539,72 @@ function showAppCard(p, info, isNew) {
 function hideAppCard() { const el = document.getElementById('appCard'); if (el) el.classList.remove('on'); }
 
 
+/* ============ 进站公告 / 使用协议（先同意，再出现应用下载卡片） ============ */
+function noticeHtml() {
+  return `<div class="nt-head">
+      <div class="nt-ic">⚠️</div>
+      <div><b>网站公告</b><p>本网站曾被投诉警告。为保障大家安全使用，请先阅读并同意下面的协议。</p></div>
+    </div>
+    <div class="nt-box">
+      <h4>OVO 聊天室 · 网站版使用协议</h4>
+      <h5>一、网站性质与法律遵循</h5>
+      <p>本网站属于网络聊天类站点，提供文字、图片、文件等交流功能，内容由用户自行发布。使用本站须遵守《中华人民共和国网络安全法》《互联网信息服务管理办法》《网络信息内容生态治理规定》等法律法规，以及本协议全部条款。</p>
+      <h5>二、禁止内容（违者后果自负）</h5>
+      <p>严禁制作、复制、发布、传播：淫秽色情内容；毒品、吸毒工具与涉毒信息；暴力、血腥、恐怖主义与教唆犯罪内容；赌博、诈骗、传销与非法集资；危害国家安全、泄露国家秘密、破坏民族团结与散布谣言的内容；侵害未成年人权益的内容；侮辱诽谤他人、曝光他人隐私、恶意引战与垃圾广告。</p>
+      <p>一经发现，本站有权立即删除内容、禁言、封禁账号；情节严重的，将保存日志并配合有关部门处理，由此产生的一切法律后果由发布者本人承担。</p>
+      <h5>三、所有权与版权</h5>
+      <p>本站的站点名称、界面设计、程序代码、图标素材及站点内数据归站点所有者所有。未经书面许可，不得镜像、抓取、二次分发，或用于任何商业用途；转载他人作品须获得授权并注明来源。</p>
+      <h5>四、非官方声明</h5>
+      <p>本站由个人开发者制作与维护，<b>并非 OvO 聊天室官方客户端</b>。本站已获 OvO 聊天室官方同意使用其名称与接口，官方联系 QQ：<b>3843961211</b>。任何以“官方”名义收取费用、代充、卖号、索要密码的行为均与官方无关，请第一时间向官方核实。</p>
+      <h5>五、代理与正盗版说明</h5>
+      <p>本站的网页版与电脑版由 <b>徐文橙</b> 代理运营，站点官方联系 QQ：<b>2829169375</b>。原发布账号为「<b>看清所有事</b>」，该账号已不再代表本站。除上述渠道外，以本站名义收费、售卖账号、索取密码或提供“破解版”的，均为盗版或冒充，请勿相信，并欢迎向上述 QQ 举报。请大家认准正版，理清正盗版。</p>
+      <h5>六、账号与数据安全</h5>
+      <p>请妥善保管账号密码与验证码；本站不会以任何理由索要你的密码。你在本站发布的内容可能被其他用户看到，请勿发布身份证号、住址、联系方式等敏感个人信息。</p>
+      <h5>七、协议的接受</h5>
+      <p>点击「同意并继续」即表示你已完整阅读并接受本协议；不同意请点击「不同意」离开本站。本站可能根据法律法规或运营情况更新协议，更新后继续使用即视为接受新版协议。</p>
+    </div>
+    <div class="nt-btns">
+      <button class="btn btn-primary btn-block" onclick="noticeAgree()">同意并继续</button>
+      <button class="btn btn-block" onclick="noticeRefuse()">不同意</button>
+    </div>
+    <div class="nt-foot">依据《中华人民共和国网络安全法》等法律法规展示 · 版本 ${esc(BUILD)}</div>`;
+}
+function showNoticeGate(after) {
+  let el = document.getElementById('noticeGate');
+  if (!el) { el = document.createElement('div'); el.id = 'noticeGate'; el.className = 'nt-screen'; document.body.appendChild(el); }
+  el.innerHTML = noticeHtml();
+  el.classList.add('on');
+  document.documentElement.classList.add('srv-lock');
+  window.__noticeAfter = after || null;
+}
+function noticeAgree() {
+  const el = document.getElementById('noticeGate');
+  if (el) { el.classList.remove('on'); el.innerHTML = ''; }
+  document.documentElement.classList.remove('srv-lock');
+  try { sessionStorage.setItem('ovo_notice_agreed', '1'); } catch (e) {}
+  const after = window.__noticeAfter; window.__noticeAfter = null;
+  if (typeof after === 'function') after();
+  else setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 300);
+}
+function noticeRefuse() {
+  const el = document.getElementById('noticeGate');
+  if (!el) return;
+  el.innerHTML = `<div class="nt-head"><div class="nt-ic">🚫</div><div><b>尚未同意协议</b><p>本站需同意使用协议后才能进入，请重新阅读并选择「同意并继续」。</p></div></div>
+    <div class="nt-btns">
+      <button class="btn btn-primary btn-block" onclick="showNoticeGate(window.__noticeAfter)">重新阅读并同意</button>
+      <button class="btn btn-block" onclick="window.close();location.href='about:blank'">关闭页面</button>
+    </div>`;
+}
+function showNoticeDoc() {
+  modal('网站公告与使用协议', `<div class="policy-box"><p><b>本网站曾被投诉警告。</b>为保障大家安全使用，请阅读并遵守以下协议。</p>${noticeDocBody()}</div>`);
+}
+function noticeDocBody() {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = noticeHtml();
+  const box = tmp.querySelector('.nt-box');
+  return box ? box.innerHTML : '';
+}
+
 /* ============ 电脑版下载：便携版 / 安装版 ============ */
 const PORTABLE_SIZE = 80260144, SETUP_SIZE = 80662640;
 const PORTABLE_SHA = '4a9db3d6526a16e6eeb2483d7a56a2d57225b5d6b727d50b3721f439daa898b0';
@@ -2108,7 +2174,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z22';
+const BUILD = '20261221Z27';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2320,8 +2386,13 @@ let booting = false;
 async function boot() {
   // 每次进站先看官方大门状态：维护/封禁时立刻整页显示服务器原文
   checkGate(true);
-  // 设备检测：安卓 / iOS 推荐应用版并给下载，电脑提示暂无电脑版
-  setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 1800);
+  // 进站先出公告与使用协议；同意后再按设备推荐应用版
+  const agreed = (() => { try { return sessionStorage.getItem('ovo_notice_agreed') === '1'; } catch (e) { return false; } })();
+  if (!agreed) {
+    showNoticeGate(() => setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 500));
+  } else {
+    setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 1800);
+  }
   if (!API.token) { renderAuth(); splashOut(); return; }
   // 应用锁：本次会话没解锁过就先停在锁屏，任何视图都不渲染
   if (lockOn() && !sessionStorage.getItem('ovo_unlocked')) { splashOut(); showLockScreen(); return; }
@@ -2418,7 +2489,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z22 安全中心 ==================== */
+/* ==================== 20261221Z27 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
@@ -2509,6 +2580,7 @@ async function renderSecurityView() {
         ${secRow('🗑️', '清除本机聊天记录', '清除后本机看不到历史消息，服务器不受影响', 'secClearChats()')}
         ${secRow('📄', '隐私政策', '我们收集什么、如何使用与保护', "secPolicy('privacy')")}
         ${secRow('📃', '用户守则', '社区规范与违规处理', "secPolicy('terms')")}
+        ${secRow('📢', '网站公告与协议', '警告说明、官方与代理、正盗版辨别', 'showNoticeDoc()')}
       </div>
       <div class="sec-group">
         <div class="sec-group-t">网络与诊断</div>
