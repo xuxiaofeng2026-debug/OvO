@@ -16,6 +16,11 @@ const API = (() => {
   let lastForumId = null;
   /* 备用服务器：官方连不上时由用户手动切换，切换后所有 /api/* 走这台机器 */
   let BASE = '';
+  /* 备用服务器的接口风格：
+   *   path  → <base>/api/<接口>      （多数主机支持 PATH_INFO）
+   *   query → <base>?p=<接口>        （少数免费主机禁用 PATH_INFO 时的兜底）
+   * 第一种失败会自动切到第二种并记住。 */
+  let STYLE = 'path';
   /* 旧存地址里可能带了 /api 段或重复的 index.php，加载时先清理一遍 */
   function cleanBk(u) {
     let t = String(u || '').trim().replace(/\s+/g, '');
@@ -34,13 +39,24 @@ const API = (() => {
     else if (!/\.php$/i.test(path)) path = path + '/index.php';
     return scheme + host + path;
   }
-  try { BASE = cleanBk(localStorage.getItem('ovo_api_base') || ''); } catch (e) {}
+  try {
+    BASE = cleanBk(localStorage.getItem('ovo_api_base') || '');
+    STYLE = localStorage.getItem('ovo_api_style') === 'query' ? 'query' : 'path';
+  } catch (e) {}
   function setBase(u) {
-    BASE = cleanBk(u);
+    const nb = cleanBk(u);
+    // 换了主机就把接口风格重置回默认，避免把上一台的怪癖带过来
+    if (nb !== BASE) { try { localStorage.removeItem('ovo_api_style'); } catch (e) {} STYLE = 'path'; }
+    BASE = nb;
     try { if (BASE) localStorage.setItem('ovo_api_base', BASE); else localStorage.removeItem('ovo_api_base'); } catch (e) {}
   }
   function getBase() { return BASE; }
-  // 把 '/api/xxx?y=1' 映射到备用地址：形如 .../ovo-backup.php 的用 ?p= 形式，其余用 /api/ 形式
+  function setStyle(s) {
+    STYLE = (s === 'query') ? 'query' : 'path';
+    try { localStorage.setItem('ovo_api_style', STYLE); } catch (e) {}
+  }
+  function getStyle() { return STYLE; }
+  // 把 '/api/xxx?y=1' 映射到备用地址
   function apiHref(path) {
     path = String(path || '');
     if (!BASE || /^https?:/i.test(path) || !path.startsWith('/api/')) return path;
@@ -49,12 +65,15 @@ const API = (() => {
     const ep = qi < 0 ? rest : rest.slice(0, qi);
     const qs = qi < 0 ? '' : rest.slice(qi + 1);
     let b = BASE.replace(/\/+$/, '').replace(/\/api$/i, '');
+    const style = (arguments.length > 1 && arguments[1]) ? arguments[1] : STYLE;
+    if (style === 'query') {
+      // 主机禁用 PATH_INFO 时：/index.php?p=health&x=1
+      return b + '?p=' + ep + (qs ? '&' + qs : '');
+    }
     if (/\.php$/i.test(b)) {
       // 形如 …/0.php、…/index.php：统一走 /xxx.php/api/<接口>
       return b + '/api/' + ep + (qs ? '?' + qs : '');
     }
-    // 只填了域名或目录：先按 …/index.php/api/<接口> 走（没有伪静态也通），
-    // 主机若真做了 /api 伪静态，这个地址同样成立
     return b + '/index.php/api/' + ep + (qs ? '?' + qs : '');
   }
   const POST_CACHE = {};
@@ -166,33 +185,42 @@ const API = (() => {
   // 登录/注册：失败要快给结论，不要让用户在“登录中…”里干等一分半
   function authProg(t) { try { window.__ovoAuthProgress && window.__ovoAuthProgress(String(t)); } catch (e) {} }
   async function req(method, path, body, opts) {
-    const headers = { 'Content-Type': 'application/json' };
+    opts = opts || {};
+    /* 关键：备用服务器是跨域请求。带 Content-Type: application/json 会触发浏览器预检（OPTIONS），
+       很多免费 PHP 主机直接拦掉 OPTIONS → 表现为瞬间 "Failed to fetch"。
+       文本类型属于 CORS 安全类型，发出去不预检；服务端仍然按原始字节 JSON 解析，效果完全一样。 */
+    const ctype = BASE ? 'text/plain;charset=UTF-8' : 'application/json';
+    const headers = { 'Content-Type': ctype };
     const isHealth = /^\/(health|login|register)/.test(path.split('?')[0]);
     const isAuth = /^\/(login|register)\b/.test(path.split('?')[0]);
     const { url, query } = splitPath(path);
     const payload = Object.assign({}, query, (body && typeof body === 'object') ? body : {});
     if (method === 'GET') payload.__method = 'GET';
-    let finalUrl = url.startsWith('/api/') ? url : '/api' + url;
-    if (token && !(opts && opts.noToken)) finalUrl += '?_t=' + encodeURIComponent(token);
-    finalUrl = apiHref(finalUrl);
+    let basePath = url.startsWith('/api/') ? url : '/api' + url;
+    if (token && !(opts && opts.noToken)) basePath += '?_t=' + encodeURIComponent(token);
+    let finalUrl = apiHref(basePath);
     // 只对读请求和登录/注册做自动重试，避免重复发消息
     const canRetry = !(opts && opts.noRetry) && (method === 'GET' || RETRY_SAFE.test(url));
     // 已判定服务器离线：直接返回，避免轮询把重试流程叠成一堆
     if (canRetry && !isHealth && Date.now() < DOWN_UNTIL) return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };
-    const maxTry = canRetry ? (isAuth ? 2 : RETRY_MAX) : 1;
-    if (isAuth) authProg('正在连接官方服务器…');
+    // 备用服务器是免费主机，重试要克制：2 次、间隔 0.8s；官方仍按原策略
+    const tryMax = BASE ? 2 : RETRY_MAX;
+    const gap = BASE ? 800 : RETRY_GAP;
+    const maxTry = canRetry ? (isAuth ? (BASE ? 2 : 2) : tryMax) : 1;
+    if (isAuth) authProg(BASE ? '正在连接备用服务器…' : '正在连接官方服务器…');
     let lastMsg = '';
+    let switchedStyle = false;
     for (let attempt = 1; attempt <= maxTry; attempt++) {
       const tReq = Date.now();
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 12000) : 0;
       let retryable = false;
       try {
-        const res = await fetch(finalUrl, { method: 'POST', headers, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined });
+        const res = await fetch(finalUrl, { method: 'POST', headers, body: JSON.stringify(payload), credentials: BASE ? 'include' : 'same-origin', signal: ctl ? ctl.signal : undefined });
         if (tid) clearTimeout(tid);
         if (res.status === 502 || res.status === 503 || res.status === 504) {
           let eb = ''; try { eb = (await res.text()).slice(0, 260); } catch (e2) {}
-          LAST_FAIL = { status: res.status, url: finalUrl, body: eb, ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official' };
+          LAST_FAIL = { status: res.status, url: finalUrl, body: eb, ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official', style: BASE ? STYLE : '' };
           retryable = true;
         }
         else {
@@ -201,23 +229,33 @@ const API = (() => {
           if (!j) {
             const rawS = String(raw || '');
             const isHtml = /^\s*<(!doctype|html|head|body)/i.test(rawS) || /<\/?(html|body|div|p)\b/i.test(rawS.slice(0, 400));
-            LAST_FAIL = { status: res.status, url: finalUrl, body: rawS.slice(0, 260), ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official' };
-            if (isHtml) {
+            LAST_FAIL = { status: res.status, url: finalUrl, body: rawS.slice(0, 260), ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official', style: BASE ? STYLE : '' };
+            if (isHtml || res.status === 404 || res.status === 405 || res.status === 403) {
+              // 备用服务器 + PATH_INFO 风格 → 多半是主机不认 /index.php/api/xxx，换 ?p= 风格再试一次
+              if (BASE && !switchedStyle && STYLE === 'path') {
+                switchedStyle = true;
+                setStyle('query');
+                finalUrl = apiHref(basePath, 'query');
+                attempt--;
+                continue;
+              }
               // 平台返回的是错误页（例如 EdgeOne 的 404/401 HTML），不是官方服务器的话，别当成“服务器提示”弹整页
-              lastMsg = '站点接口暂不可用（HTTP ' + res.status + '）';
+              const who = BASE ? ('备用服务器接口地址不对（HTTP ' + res.status + '）') : ('站点接口暂不可用（HTTP ' + res.status + '）');
+              lastMsg = who;
               retryable = false;
-              continue;
+            } else {
+              const t = serverText(rawS) || ('HTTP ' + res.status);
+              notifySrv(t);
+              lastMsg = t.split('\n')[0];
+              retryable = true;
             }
-            const t = serverText(rawS) || ('HTTP ' + res.status);
-            notifySrv(t);
-            lastMsg = t.split('\n')[0];
-            retryable = true;
+            if (!retryable) return { code: -2, msg: lastMsg, data: {}, raw: rawS.slice(0, 400) };
             continue;
           }
           const out = normalize(j);
           if (j && (j.locked === 1 || j.locked === true) && j.text) notifySrv(String(j.text));
           if (out.code === 502 || out.code === 503 || BUSY_RE.test(String(out.msg || ''))) {
-            LAST_FAIL = { status: res.status, url: finalUrl, body: JSON.stringify(out).slice(0, 320), msg: out.msg || '', detail: out.detail || null, ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official' };
+            LAST_FAIL = { status: res.status, url: finalUrl, body: JSON.stringify(out).slice(0, 320), msg: out.msg || '', detail: out.detail || null, ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official', style: BASE ? STYLE : '' };
             retryable = true;
           }
           else {
@@ -232,17 +270,25 @@ const API = (() => {
         if (tid) clearTimeout(tid);
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return { code: -1, msg: '网络已断开，请检查网络', data: {} };
         const em = String((e && e.name === 'AbortError') ? '请求超时（20 秒没有响应）' : ((e && e.message) || e));
-        LAST_FAIL = { status: 0, url: finalUrl, err: em, ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official' };
+        LAST_FAIL = { status: 0, url: finalUrl, err: em, ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official', style: BASE ? STYLE : '' };
+        // 备用服务器：极快失败（<800ms 且状态 0）基本是被拦/预检失败，换 ?p= 风格再试
+        if (BASE && !switchedStyle && STYLE === 'path' && (Date.now() - tReq) < 1500) {
+          switchedStyle = true;
+          setStyle('query');
+          finalUrl = apiHref(basePath, 'query');
+          attempt--;
+          continue;
+        }
         retryable = true;
       }
       if (!retryable) return { code: -2, msg: lastMsg || '服务器繁忙，请等待 2 分钟', data: {} };
       // 别的请求已经把服务器判定为离线：本循环静默退出，不要去覆盖“等待 2 分钟”的卡片
-      if (Date.now() < DOWN_UNTIL) return { code: 502, msg: '服务器繁忙，请等待 2 分钟', data: {} };
+      if (Date.now() < DOWN_UNTIL) return { code: 502, msg: BASE ? '备用服务器暂时没有响应，请稍后再试' : '服务器繁忙，请等待 2 分钟', data: {} };
       if (attempt < maxTry) {
-        if (isAuth) { authProg(`没连上，正在重试（${attempt}/${maxTry - 1}）…`); await sleep(1200); }
+        if (isAuth) { authProg(`没连上，正在重试（${attempt}/${maxTry - 1}）…`); await sleep(BASE ? 800 : 1200); }
         else {
-          markBusy(`连接失败，正在第 ${attempt}/${RETRY_MAX} 次重试…`, { retry: attempt, total: RETRY_MAX });
-          await sleep(RETRY_GAP);
+          markBusy(`连接失败，正在第 ${attempt}/${maxTry} 次重试…`, { retry: attempt, total: maxTry });
+          await sleep(gap);
         }
       }
     }
@@ -250,17 +296,22 @@ const API = (() => {
       // 登录/注册：不当成“全局断网”，只回报这一条请求的真实原因
       authProg('');
       const f = LAST_FAIL || {};
-      let why = '官方服务器连不上';
+      let why = BASE ? '备用服务器连不上' : '官方服务器连不上';
       if (f.status === 0) {
         why = (f.ms != null && f.ms < 1200)
-          ? '请求被浏览器直接拦截（多为站点证书不受信任，或本机网络拦截）'
-          : '网络到不了官方服务器（超时）';
+          ? '请求被浏览器直接拦截（多为站点证书不受信任、主机拦了跨域预检，或本机网络拦截）'
+          : '网络到不了服务器（超时）';
       } else if (f.status === 502 || f.status === 503 || f.status === 504) {
-        why = `中转节点连不上官方服务器（HTTP ${f.status}）`;
+        why = `中转节点连不上服务器（HTTP ${f.status}）`;
       } else if (f.status) {
-        why = `官方服务器返回 HTTP ${f.status}`;
+        why = `服务器返回 HTTP ${f.status}`;
       }
       return { code: 502, msg: '登录失败：' + why, data: {} };
+    }
+    if (BASE) {
+      DOWN_UNTIL = Date.now() + 20000;   // 免费主机别动不动锁两分钟
+      markBusy('备用服务器暂时没有响应，20 秒后可再试');
+      return { code: 502, msg: '备用服务器暂时没有响应，请稍后再试', data: {} };
     }
     DOWN_UNTIL = Date.now() + 120000;
     markBusy('官方服务器暂时连不上，请等待 2 分钟后再试');
@@ -325,6 +376,7 @@ const API = (() => {
 
   return {
     setAuth, getMe, get, post, normUser, fixAvatar, normalize, setBase, getBase, href: apiHref,
+    setStyle, getStyle,
     lastFail: () => LAST_FAIL, clearFail: () => { LAST_FAIL = null; },
     get token() { return token; },
     ping: () => get('/health'),
@@ -537,11 +589,21 @@ const API = (() => {
         await new Promise(r => setTimeout(r, 600));
       }
 
-      // 2) 回退：本站代理（≤4MB 小文件可用）
+      // 2) 回退：本站代理（备用服务器模式走这里；官方模式 ≤4MB 小文件可用）
       try {
-        const headers = { 'X-File-Name': safeName, 'Content-Type': mime };
-        if (token) headers['X-Token'] = token;   // 令牌走头部，别放 URL（放 URL 容易被网关判成可疑请求 403）
-        const res = await fetch(apiHref('/api/upload'), { method: 'POST', headers, body: payload });
+        let upUrl, headers;
+        if (BASE) {
+          // 备用服务器：文件名/类型走查询串、令牌走 _t、正文用 text/plain —— 全程不带自定义头，
+          // 浏览器就不会发 OPTIONS 预检，免费主机的跨域拦截基本都能绕过。
+          upUrl = apiHref('/api/upload?name=' + encodeURIComponent(safeName) + '&mime=' + encodeURIComponent(mime) +
+                          (token ? '&_t=' + encodeURIComponent(token) : ''));
+          headers = { 'Content-Type': 'text/plain;charset=UTF-8' };
+        } else {
+          upUrl = apiHref('/api/upload');
+          headers = { 'X-File-Name': safeName, 'Content-Type': mime };
+          if (token) headers['X-Token'] = token;   // 令牌走头部，别放 URL（放 URL 容易被网关判成可疑请求 403）
+        }
+        const res = await fetch(upUrl, { method: 'POST', headers, body: payload, credentials: BASE ? 'include' : 'same-origin' });
         const txt = await res.text();
         let j = null; try { j = JSON.parse(txt); } catch (e) {}
         if (j && (j.url || (j.data && j.data.url))) { diag.proxy = 'ok ' + res.status; return normalize(j); }
@@ -564,7 +626,7 @@ const API = (() => {
 
     // 把站内文件地址还原成官方可直连的地址（下载大文件用，绕开函数时长限制）
     directUrl(u) {
-      if (BASE) return '';   // 备用服务器：地址本来就是本站绝对地址，不需要再拼官方
+      if (BASE) return String(u || '');   // 备用服务器：地址本来就是本站绝对地址，直接用它
       const m = String(u || '').match(/^\/data\/uploads\/([^?#]+)/);
       if (!m) return '';
       return OVO_DIRECT + '/data/uploads/' + m[1] + '?sharecode=' + OVO_SHARE;

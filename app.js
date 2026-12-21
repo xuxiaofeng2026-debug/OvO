@@ -588,7 +588,10 @@ function mntSources() {
   }
   return list;
 }
-async function fetchMaintenance() {
+async function fetchMaintenance(force) {
+  // 免费主机经不起每 5 秒打一次：成功结果缓存 15 秒，期间直接用上一次的结论。
+  // 失败不缓存，恢复后立即生效。
+  if (!force && MNT_AT && Date.now() - MNT_AT < 15000) return MNT_VAL;
   for (const u of mntSources()) {
     try {
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -598,11 +601,12 @@ async function fetchMaintenance() {
       if (!r.ok) continue;
       const j = await r.json();
       const m = (j && j.maintenance) ? j.maintenance : j;
-      if (m && typeof m === 'object' && ('on' in m)) { MAINT = m; return m; }
+      if (m && typeof m === 'object' && ('on' in m)) { MAINT = m; MNT_AT = Date.now(); MNT_VAL = m; return m; }
     } catch (e) {}
   }
   return null;
 }
+let MNT_AT = 0, MNT_VAL = null;
 
 /* ============ 备用服务器（官方连不上时由用户选择是否使用） ============ */
 function escapeless(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -644,11 +648,14 @@ function bkPreview(v, fixId) {
   if (!raw) { box.innerHTML = '<span class="bk-tip">填一个地址，这里会显示补齐后的结果</span>'; return fixed; }
   const hadScheme = /^https?:\/\//i.test(raw);
   const hadSuffix = /\.php([?#]|$)/i.test(raw);
+  const st = (function () { try { return API.getStyle ? API.getStyle() : 'path'; } catch (e) { return 'path'; } })();
+  const probe = st === 'query' ? (fixed + '?p=health') : (fixed + '/api/health');
   box.innerHTML =
     '<span class="bk-tip">开头 ' + (hadScheme ? '<b class="bk-ok">✔</b>' : '已补 <b class="bk-ok">https://</b>') + '</span> · ' +
     '<span class="bk-tip">后缀 ' + (hadSuffix ? '<b class="bk-ok">✔</b>' : '已补 <b class="bk-ok">/index.php</b>') + '</span><br>' +
     '<span class="bk-tip">实际地址：</span><code class="bk-code">' + escapeless(fixed) + '</code><br>' +
-    '<span class="bk-tip">测试会请求：</span><code class="bk-code">' + escapeless(fixed + '/api/health') + '</code>';
+    '<span class="bk-tip">测试会请求：</span><code class="bk-code">' + escapeless(probe) + '</code>' +
+    (st === 'query' ? '<br><span class="bk-tip">（这台主机不支持路径式接口，已自动改用 <code class="bk-code">?p=</code> 形式）</span>' : '');
   return fixed;
 }
 /* 失焦时把输入框直接改成补齐后的样子 */
@@ -674,88 +681,144 @@ function useBackupServer(u) {
   toast('已切换到备用服务器，正在重新连接…');
   setTimeout(() => location.reload(), 600);
 }
-/* 逐步测试一个备用地址：只探测 /api/health，不改变当前使用的服务器 */
+/* 逐步测试一个备用地址：不改变当前正在使用的服务器，只做探测
+ * 探测三件事：① 能否读到 /api/health（path 风格） ② 读不到时试 ?p=health（query 风格）
+ *            ③ 能不能 POST（真正的业务请求要写入，只读通不代表能用） */
+function bkProbe(url, ms) {
+  return new Promise((resolve) => {
+    let ctl = null;
+    try { ctl = new AbortController(); } catch (e) {}
+    const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, ms || 8000) : 0;
+    const t0 = Date.now();
+    fetch(url, { method: 'GET', cache: 'no-store', credentials: 'include', headers: { 'Accept': 'application/json' }, signal: ctl ? ctl.signal : undefined })
+      .then(async res => {
+        const raw = (await res.text()).slice(0, 4000);
+        if (tid) clearTimeout(tid);
+        let j = null; try { j = JSON.parse(raw); } catch (e) {}
+        resolve({ ok: true, status: res.status, json: j, raw, ms: Date.now() - t0, url });
+      })
+      .catch(e => { if (tid) clearTimeout(tid); resolve({ ok: false, err: e, ms: Date.now() - t0, url }); });
+  });
+}
+function bkIsInterstitial(raw) {
+  const t = String(raw || '');
+  return /security check|checking your browser|just a moment|__cf_chl|i=1|__test|Enable JavaScript and cookies/i.test(t);
+}
+async function bkPostProbe(url, ms) {
+  let ctl = null;
+  try { ctl = new AbortController(); } catch (e) {}
+  const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, ms || 8000) : 0;
+  const t0 = Date.now();
+  try {
+    const res = await fetch(url, { method: 'POST', cache: 'no-store', credentials: 'include', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: '{}', signal: ctl ? ctl.signal : undefined });
+    const raw = (await res.text()).slice(0, 3000);
+    clearTimeout(tid);
+    let j = null; try { j = JSON.parse(raw); } catch (e) {}
+    return { ok: true, status: res.status, json: j, raw, ms: Date.now() - t0, url };
+  } catch (e) { clearTimeout(tid); return { ok: false, err: e, ms: Date.now() - t0, url }; }
+}
 async function testBackup(addr, outId, btn) {
   const u = normalizeBkAddr(addr);
   const box = document.getElementById(outId || 'bkOut');
   const say = html => { if (box) box.innerHTML = html; };
   if (!u) { say('<span class="bk-bad">先填一个地址</span>'); return; }
-  if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = '测试中…'; }
-  // index.php 与 0.php 互为备选：哪个存在用哪个，省得用户自己猜文件名
-  const cands = [u];
-  if (/\/index\.php$/i.test(u)) cands.push(u.replace(/\/index\.php$/i, '/0.php'));
-  else if (/\/0\.php$/i.test(u)) cands.push(u.replace(/\/0\.php$/i, '/index.php'));
-  const url = cands[0] + '/api/health';
+  if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = '测试中…'; btn.style.pointerEvents = 'none'; }
   const t0 = Date.now();
-  say('<span class="bk-wait">正在请求 ' + escapeless(url) + ' …</span>');
-  let ctl = null;
-  try { ctl = new AbortController(); } catch (e) {}
-  const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 8000) : 0;
+  say('<span class="bk-wait">正在测试 ' + escapeless(u) + ' …</span>');
   try {
-    let res = null, hit = cands[0], usedAlt = false, lastErr = null;
-    for (let ci = 0; ci < cands.length; ci++) {
-      hit = cands[ci];
-      try {
-        res = await fetch(hit + '/api/health', { method: 'GET', cache: 'no-store', signal: ctl ? ctl.signal : undefined });
-        lastErr = null;
-        if (res.ok) { usedAlt = ci > 0; break; }
-      } catch (e) {
-        lastErr = e; res = null;
-      }
+    // ① 两种接口风格轮流读 health
+    const hp = await bkProbe(u + '/api/health');
+    let style = 'path', health = hp;
+    let hq = null;
+    if (!(hp.ok && hp.json && (hp.json.ok || hp.json.server || hp.json.users !== undefined))) {
+      hq = await bkProbe(u + '?p=health');
+      if (hq.ok && hq.json && (hq.json.ok || hq.json.server || hq.json.users !== undefined)) { style = 'query'; health = hq; }
     }
-    if (!res && lastErr) throw lastErr;
-    if (tid) clearTimeout(tid);
+    const good = health.ok && health.json && (health.json.ok || health.json.server !== undefined || health.json.users !== undefined);
+
+    if (!good) {
+      // 读都不通：把最直观的原因说清楚
+      const r = health;
+      if (!r.ok) {
+        const e = r.err;
+        let why = (e && e.name === 'AbortError') ? '超时（8 秒没有任何响应，主机可能挂着或很慢）' : ((e && e.message) || '未知错误');
+        let extra = '';
+        if (e && e.name === 'TypeError') {
+          let reached = false;
+          try { await fetch(u + '/api/health', { method: 'GET', mode: 'no-cors', cache: 'no-store' }); reached = true; } catch (e2) { reached = false; }
+          if (reached) {
+            why = '能连上，但服务器没给跨域(CORS)响应头，浏览器拦下了这次读取';
+            extra = '在浏览器里直接打开这个地址能看到 JSON，但网页读不到 —— 说明文件是旧版本（没带跨域头），换成新版 index.php 即可。';
+          } else {
+            why = '根本没有连上（域名解析不到 / 证书不对 / 主机返回了断连 / https 与 http 不匹配）';
+            extra = '常见原因：主机整站 503、域名还没解析、https 证书无效。' +
+              (location.protocol === 'https:' ? ' 页面是 https，备用地址也必须是 https。' : '');
+          }
+        }
+        say('<span class="bk-bad">❌ 连不上</span>（' + r.ms + 'ms）<br><span class="bk-tip">' + escapeless(why) + '</span>' +
+            (extra ? '<br><span class="bk-tip">' + escapeless(extra) + '</span>' : '') +
+            '<br><span class="bk-tip">先点下面按钮在新标签直接打开这个地址：能看到深色状态页＝文件没问题，问题在跨域/证书。</span>' +
+            '<br><a class="btn btn-block mt8" href="' + escapeless(u) + '" target="_blank" rel="noopener">在浏览器里打开 ' + escapeless(u) + '</a>');
+        return;
+      }
+      // 有响应但不是 JSON
+      const raw = r.raw || '';
+      if (bkIsInterstitial(raw)) {
+        say('<span class="bk-bad">⚠️ 主机反爬校验页</span>（HTTP ' + r.status + ' · ' + r.ms + 'ms）<br>' +
+            '<span class="bk-tip">这台免费主机对陌生请求弹了「安全检查」页（常见于 InfinityFree / ByetHost）。' +
+            '先点下面按钮用浏览器打开一次、等它自动跳转完，再回来重新测。</span>' +
+            '<br><a class="btn btn-block mt8" href="' + escapeless(u) + '" target="_blank" rel="noopener">先打开一次通过校验</a>');
+      } else if (r.status >= 500) {
+        say('<span class="bk-bad">❌ 主机自己出错了</span>（HTTP ' + r.status + ' · ' + r.ms + 'ms）<br>' +
+            '<span class="bk-tip">' + escapeless((raw || '').replace(/\s+/g, ' ').slice(0, 160) || '服务器没有返回内容') + '</span><br>' +
+            '<span class="bk-tip">这是主机的故障页（和文件无关），换台主机或等它恢复。</span>');
+      } else if (r.status === 404 || r.status === 403) {
+        say('<span class="bk-bad">⚠️ 路径不对</span>（HTTP ' + r.status + ' · ' + r.ms + 'ms）<br>' +
+            '<span class="bk-tip">主机上找不到 <code class="bk-code">' + escapeless(u) + '</code>。确认文件已传到这个目录（多数主机是 <code>htdocs</code>），文件名大小写一致。</span>');
+      } else {
+        say('<span class="bk-bad">⚠️ 有响应但不是备用服务器</span>（HTTP ' + r.status + ' · ' + r.ms + 'ms）<br>' +
+            '<span class="bk-tip">' + escapeless(prettyErr(raw, 200) || '返回内容无法识别') + '</span><br>' +
+            '<span class="bk-tip">多半是地址写到别的页面了，或上传的是旧文件。</span>');
+      }
+      return;
+    }
+
+    // ② 读通了：再验证 POST 通道（真正的登录/发消息都走 POST）
+    const postUrl = style === 'query' ? (u + '?p=gate') : (u + '/api/gate');
+    const pp = await bkPostProbe(postUrl);
+    const postGood = pp.ok && pp.json && (pp.json.ok !== undefined || pp.json.code !== undefined);
     const ms = Date.now() - t0;
-    const raw = (await res.text()).slice(0, 2000);
-    let j = null; try { j = JSON.parse(raw); } catch (e) {}
-    if (j && (j.ok || j.server || j.users !== undefined)) {
-      const parts = [];
-      if (j.server) parts.push('标识 ' + escapeless(j.server));
-      if (j.users !== undefined) parts.push('用户 ' + j.users);
-      if (j.groups !== undefined) parts.push('群 ' + j.groups);
-      if (j.messages !== undefined) parts.push('消息 ' + j.messages);
-      if (j.version) parts.push('版本 ' + escapeless(j.version));
-      const el = document.getElementById('bkUrl');
-      if (el && usedAlt) { el.value = hit; try { saveBkAddr(hit); } catch (e) {} }
-      say('<span class="bk-ok">✅ 可用</span>（HTTP ' + res.status + ' · ' + ms + 'ms）' + (parts.length ? '<br>' + parts.join(' · ') : '') +
-          (usedAlt ? '<br><span class="bk-tip">注意：这个站点里文件名是 <code class="bk-code">' + escapeless(hit.split('/').pop()) + '</code>，已自动填回输入框。</span>' : '') +
-          '<br><span class="bk-tip">可以直接点「用这个地址登录」。</span>');
-    } else if (res.status >= 500) {
-      say('<span class="bk-bad">❌ 主机自己出错了</span>（HTTP ' + res.status + ' · ' + ms + 'ms）<br>' +
-          '<span class="bk-tip">' + escapeless(raw.replace(/\s+/g, ' ').slice(0, 160) || '服务器没有返回内容') + '</span>' +
-          '<br><span class="bk-tip">这是主机的故障页（和环境变量无关），换台主机或等它恢复；文件传得对不对都不影响这个 5xx。</span>');
-    } else {
-      say('<span class="bk-bad">⚠️ 有响应但不是备用服务器</span>（HTTP ' + res.status + ' · ' + ms + 'ms）<br>' +
-          '<span class="bk-tip">' + escapeless(prettyErr(raw, 160) || '返回内容无法识别') + '</span><br>' +
-          '<span class="bk-tip">多半是地址写错、文件没上传，或主机把请求转到了别的页面。</span>');
+    const j = health.json || {};
+    const parts = [];
+    if (j.server) parts.push('标识 ' + escapeless(j.server));
+    if (j.users !== undefined) parts.push('用户 ' + j.users);
+    if (j.groups !== undefined) parts.push('群 ' + j.groups);
+    if (j.messages !== undefined) parts.push('消息 ' + j.messages);
+    if (j.version) parts.push('版本 ' + escapeless(j.version));
+    if (j.degraded) parts.push('<b class="bk-bad">数据库异常</b>' + (j.db_error ? '（' + escapeless(j.db_error) + '）' : ''));
+
+    // 记下这台主机认的接口风格，切过去以后不会再走错路
+    try { API.setStyle(style); } catch (e) {}
+    const el = document.getElementById('bkUrl');
+    if (el) { el.value = u; try { saveBkAddr(u); } catch (e) {} }
+
+    say('<span class="bk-ok">✅ 可用</span>（HTTP ' + health.status + ' · ' + ms + 'ms · 接口风格 ' +
+        (style === 'query' ? 'query（该主机不支持路径式接口，已自动记住）' : 'path') + '）' +
+        (parts.length ? '<br>' + parts.join(' · ') : '') +
+        (postGood ? '<br><span class="bk-tip">写入通道正常（POST 通了），登录、发消息都能用。</span>'
+          : '<br><span class="bk-bad">⚠️ 只读可用、写入被拦</span><span class="bk-tip">（POST ' +
+            (pp.ok ? 'HTTP ' + pp.status : '失败 ' + pp.ms + 'ms') + '）—— 主机或防火墙拦了 POST，登录会失败。' +
+            '先在浏览器打开一次该地址过掉主机校验，或换一台主机。</span>') +
+        '<br><span class="bk-tip">可以直接点「用这个地址登录」。</span>');
+    if (hq && style === 'query') {
+      // 顺带说明为什么换了风格，避免用户以为地址填错
+      try { console.info('[OVO] path 风格失败，已切 query 风格', hp); } catch (e) {}
     }
   } catch (e) {
-    if (tid) clearTimeout(tid);
-    const ms = Date.now() - t0;
-    let why = (e && e.name === 'AbortError') ? '超时（8 秒没有任何响应，主机可能挂着或很慢）'
-      : (e && e.message) || '未知错误';
-    let extra = '';
-    if (e && e.name === 'TypeError') {
-      // 再探一次：不带跨域限制地敲门，用来区分“根本连不上”和“连上了但没给 CORS 头”
-      let reached = false;
-      try {
-        await fetch(url, { method: 'GET', mode: 'no-cors', cache: 'no-store' });
-        reached = true;
-      } catch (e2) { reached = false; }
-      if (reached) {
-        why = '能连上，但服务器没给跨域(CORS)响应头，浏览器拦下了这次读取';
-        extra = '这个地址在浏览器里直接打开应该能看到 JSON；如果是老版本文件，换成新版 index.php 即可。';
-      } else {
-        why = '根本没有连上（域名解析不到 / 证书不对 / 主机返回了断连）';
-        extra = '常见情况：主机整站 503、域名没解析、或 https 证书无效。' +
-          (location.protocol === 'https:' ? ' 页面是 https，备用地址也必须 https（http 会被浏览器当混合内容拦掉）。' : '');
-      }
-    }
-    say('<span class="bk-bad">❌ 连不上</span>（' + ms + 'ms）<br><span class="bk-tip">' + escapeless(why) + '</span>' +
-        (extra ? '<br><span class="bk-tip">' + escapeless(extra) + '</span>' : '') +
-        '<br><span class="bk-tip">先在新标签直接打开 <a href="' + escapeless(u) + '" target="_blank" rel="noopener">' + escapeless(u) + '</a> —— 能看到深色状态页说明文件没问题，那问题就在跨域或证书。</span>');
+    say('<span class="bk-bad">❌ 测试中断</span>（' + (Date.now() - t0) + 'ms）<br><span class="bk-tip">' +
+        escapeless((e && e.message) || '未知错误') + '</span>');
   } finally {
-    if (btn) { btn.disabled = false; if (btn.dataset.t) btn.textContent = btn.dataset.t; }
+    if (btn) { btn.disabled = false; btn.style.pointerEvents = ''; if (btn.dataset.t) btn.textContent = btn.dataset.t; }
   }
 }
 function applyBackup(addr) {
@@ -815,7 +878,56 @@ function failReasonText() {
 function srvDiagModal(html) {
   modal('服务器检测结果', html);
 }
+/* 备用服务器自检：直接对填的地址做 GET / POST 两项实测，不经过任何中转 */
+async function openBkDiag() {
+  const u = backupAddr() || backupSaved();
+  const st = (function () { try { return API.getStyle ? API.getStyle() : 'path'; } catch (e) { return 'path'; } })();
+  const rows = [];
+  rows.push(`<div class="diag-line"><b>备用服务器</b><code>${esc(u || '未填写')}</code></div>`);
+  rows.push(`<div class="diag-line"><b>接口风格</b>${st === 'query' ? '<code>?p=</code>（该主机不认路径式接口）' : '<code>/api/</code>（路径式）'}</div>`);
+  srvDiagModal(`<div class="diag"><p class="tiny muted2 mb8">正在直连备用服务器自检…</p>${rows.join('')}</div>`);
+  if (!u) { srvDiagModal('<div class="diag">还没填备用服务器地址。</div>'); return; }
+  const hp = await bkProbe(u + '/api/health');
+  const hq = (hp.ok && hp.json) ? null : await bkProbe(u + '?p=health');
+  const pick = (hp.ok && hp.json) ? hp : ((hq && hq.json) ? hq : hp);
+  const usedStyle = (pick === hp) ? 'path' : 'query';
+  const good = !!(pick.ok && pick.json && (pick.json.ok || pick.json.server !== undefined));
+  const pp = good ? await bkPostProbe(usedStyle === 'query' ? (u + '?p=gate') : (u + '/api/gate')) : null;
+  const line = (label, r) => `<div class="diag-line"><b>${label}</b>${r
+    ? (r.ok ? ('HTTP ' + r.status + ' · ' + r.ms + ' ms' + (r.json ? '' : ' · 返回不是 JSON'))
+            : ('连接失败 · ' + r.ms + ' ms · ' + esc((r.err && r.err.name) || (r.err && r.err.message) || '')))
+    : '未执行'}</div>`;
+  rows.push(line('读通道（GET health）', pick));
+  rows.push(line('写通道（POST gate）', pp));
+  if (good && pick.json && pick.json.degraded) {
+    rows.push(`<div class="diag-line"><b>数据库</b><span class="bk-bad">异常：${esc(pick.json.db_error || '未知')}</span></div>`);
+  }
+  if (!good) {
+    const raw = (pick && pick.raw) ? pick.raw : '';
+    if (bkIsInterstitial(raw)) rows.push('<div class="diag-line"><b>判断</b>主机弹了反爬校验页，先在浏览器打开一次该地址再回来自检。</div>');
+    else if (pick && !pick.ok) rows.push('<div class="diag-line"><b>判断</b>根本连不上：域名/证书/主机宕机，或 https 被拦。</div>');
+    else rows.push('<div class="diag-line"><b>判断</b>有响应但不是本服务器（地址写错 / 上传了别的文件 / 旧版本）。</div>');
+    if (raw) rows.push(`<div class="diag-line"><b>返回原文</b><div class="diag-pre">${esc(prettyErr(raw, 260))}</div></div>`);
+  } else if (pp && (!pp.ok || !pp.json)) {
+    rows.push('<div class="diag-line"><b>判断</b>只读通、写入被拦（登录会失败）。先浏览器打开一次该地址，仍不行就换主机。</div>');
+  } else {
+    rows.push('<div class="diag-line"><b>判断</b>读写都正常，可以直接用。</div>');
+  }
+  rows.push(`<div class="row mt12"><button class="btn" onclick="toggleApiStyle()">改用另一种接口风格</button>
+    <button class="btn" onclick="closeModal();openBackupSwitch()">换个地址</button></div>
+    <p class="tiny muted2 mt8">两种风格：<code>地址/api/接口</code> 与 <code>地址?p=接口</code>，都是同一个文件在应答，内容一样。</p>`);
+  srvDiagModal(`<div class="diag">${rows.join('')}</div>`);
+}
+function toggleApiStyle() {
+  let st = 'path'; try { st = API.getStyle ? API.getStyle() : 'path'; } catch (e) {}
+  const next = st === 'query' ? 'path' : 'query';
+  try { API.setStyle(next); } catch (e) {}
+  toast(next === 'query' ? '已改用 ?p= 接口风格' : '已改回 /api/ 接口风格');
+  setTimeout(() => { try { closeModal(); openSrvDiag(); } catch (e) {} }, 120);
+}
 async function openSrvDiag() {
+  // 备用服务器模式下没有 /api/srvdiag（那是 EdgeOne 边缘函数的功能），改为直接自检备用链路
+  if (onBackupServer()) return openBkDiag();
   let f = null; try { f = API.lastFail && API.lastFail(); } catch (e) {}
   const rows = [];
   rows.push(`<div class="diag-line"><b>当前接口地址</b><code>${esc(API.getBase() || '本站 /api（官方 Vercel 代理）')}</code></div>`);

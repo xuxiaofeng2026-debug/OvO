@@ -221,20 +221,30 @@ async function forward(request, path, search) {
     try { buf = await request.arrayBuffer(); } catch (e) { buf = null; }
   }
   // __method：前端把读接口也走 POST 时带的覆盖标记（老 Vercel 版约定）
-  if (buf && buf.byteLength && /json/i.test(request.headers.get('content-type') || '')) {
+  // 注意：不能只认 application/json —— 前端在部分场景会发 text/plain（避免跨域预检），
+  // 这里按「能解析成 JSON 就算」来判断，否则 __method 会被丢掉。
+  if (buf && buf.byteLength) {
     try {
       const j = JSON.parse(new TextDecoder().decode(buf));
       if (j && j.__method) {
         const m = String(j.__method).toUpperCase();
         delete j.__method;
-        if (m === 'GET' || m === 'HEAD') { method = m; buf = null; }
-        else { method = m; buf = new TextEncoder().encode(JSON.stringify(j)).buffer; }
+        if (m === 'GET' || m === 'HEAD') {
+          method = m;
+          buf = null;
+          // 参数改走查询串，否则 GET 会被当成无参请求（老实现把参数直接丢了）
+          for (const k of Object.keys(j)) {
+            if (j[k] === undefined || j[k] === null) continue;
+            qsIn.set(k, typeof j[k] === 'object' ? JSON.stringify(j[k]) : String(j[k]));
+          }
+        } else { method = m; buf = new TextEncoder().encode(JSON.stringify(j)).buffer; }
       }
     } catch (e) {}
   }
+  const rest2 = qsIn.toString();
 
   if (DOWN_UNTIL > Date.now()) return upstreamFail('刚刚连不上，60 秒内直接快速失败');
-  const target = UPSTREAM + path + (rest ? ('?' + rest + '&sharecode=' + SHARE_CODE) : ('?sharecode=' + SHARE_CODE));
+  const target = UPSTREAM + path + (rest2 ? ('?' + rest2 + '&sharecode=' + SHARE_CODE) : ('?sharecode=' + SHARE_CODE));
   const h = new Headers();
   for (const [k, v] of request.headers) {
     if (/^(content-type|accept|accept-language|x-token|authorization|range|cookie)$/i.test(k)) h.set(k, v);
