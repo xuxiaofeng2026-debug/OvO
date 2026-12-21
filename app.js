@@ -272,7 +272,8 @@ let BUSY_TIMER = null, BUSY_LEFT = 0, BUSY_RETRY = null;
 function renderBusyCard() {
   const el = document.getElementById('busyCard'); if (!el) return;
   if (BUSY_RETRY) {
-    el.innerHTML = `<div class="bc-ic bc-spin">⏳</div>
+    el.innerHTML = `<button class="bc-x" onclick="busyCardClose()" aria-label="关闭">×</button>
+      <div class="bc-ic bc-spin">⏳</div>
       <div class="bc-main"><b>正在重新连接</b>
         <p>${esc(BUSY_RETRY.msg || '服务器暂时连不上，正在自动重试…')}</p>
       </div>`;
@@ -280,18 +281,22 @@ function renderBusyCard() {
     return;
   }
   const mm = Math.floor(BUSY_LEFT / 60), ss = String(BUSY_LEFT % 60).padStart(2, '0');
-  el.innerHTML = `<div class="bc-ic">⚠</div>
+  el.innerHTML = `<button class="bc-x" onclick="busyCardClose()" aria-label="关闭">×</button>
+    <div class="bc-ic">⚠</div>
     <div class="bc-main"><b>服务器繁忙</b>
       <p>${BUSY_LEFT > 0 ? `官方服务器暂时连不上，请等待 <span class="bc-t">${mm}:${ss}</span> 后再试` : '等待时间到了，点「重试」再连一次'}</p>
       ${failReasonText() ? `<p class="bc-reason">${esc(failReasonText())}</p>` : ''}
     </div>
-    <button class="bc-btn" onclick="busyRetry()">重试</button>
-    <button class="bc-btn" onclick="openSrvDiag()">检测原因</button>
-    ${onBackupServer() ? '<button class="bc-btn" onclick="toggleAuthServer()">切回官方</button>' : '<button class="bc-btn" onclick="toggleAuthServer()">用备用服务器</button>'}`;
+    <div class="bc-acts">
+      <button class="bc-btn" onclick="busyRetry()">重试</button>
+      <button class="bc-btn" onclick="openSrvDiag()">检测原因</button>
+      ${onBackupServer() ? '<button class="bc-btn" onclick="toggleAuthServer()">切回官方</button>' : '<button class="bc-btn" onclick="toggleAuthServer()">用备用服务器</button>'}
+    </div>`;
   el.classList.add('on');
   // 一直连不上：自动问一次「要不要切备用服务器」，用户自己决定
   if (BUSY_LEFT > 0 && !onBackupServer()) {
     let asked = ''; try { asked = sessionStorage.getItem('ovo_bk_offered') || ''; } catch (e) {}
+    if (asked === 'off') return;
     if (!asked) { try { sessionStorage.setItem('ovo_bk_offered', '1'); } catch (e) {} setTimeout(() => { try { openBackupSwitch(); } catch (e) {} }, 600); }
   }
 }
@@ -327,6 +332,11 @@ function busyCardShow(msg, info) {
       API.ping().then(r => { if (r.code === 200) { busyCardHide(); toast('服务器已恢复连接'); } }).catch(() => {});
     }
   }, 1000);
+}
+function busyCardClose() {
+  BUSY_EVER_SHOWN = true;
+  busyCardHide();
+  try { sessionStorage.setItem('ovo_bk_offered', 'off'); } catch (e) {}
 }
 function busyCardHide() {
   const el = document.getElementById('busyCard'); if (el) el.classList.remove('on');
@@ -2737,7 +2747,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z54';
+const BUILD = '20261221Z55';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;

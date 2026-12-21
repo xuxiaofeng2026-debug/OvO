@@ -823,19 +823,24 @@ html.fs-native .list-pane,html.fs-mode .list-pane{border-right:1px solid var(--l
 
 /* ==================== 20261220Z4 服务器繁忙卡片 ==================== */
 .busy-card{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translate(-50%,-140%);
-  z-index:9995;display:flex;align-items:center;gap:10px;width:min(92vw,400px);padding:10px 12px;border-radius:14px;
-  background:color-mix(in srgb,var(--panel) 92%,transparent);border:1px solid rgba(240,170,60,.45);
-  box-shadow:0 14px 34px rgba(0,0,0,.4);backdrop-filter:blur(16px) saturate(160%);
+  z-index:9995;display:flex;align-items:center;flex-wrap:wrap;gap:8px;width:min(94vw,330px);padding:8px 10px;border-radius:13px;
+  background:color-mix(in srgb,var(--panel) 94%,transparent);border:1px solid rgba(240,170,60,.45);
+  box-shadow:0 12px 28px rgba(0,0,0,.38);backdrop-filter:blur(16px) saturate(160%);
   transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .28s;opacity:0}
+.busy-card .bc-close{display:none}
 .busy-card.on{transform:translate(-50%,0);opacity:1}
-.busy-card .bc-ic{width:30px;height:30px;flex:none;border-radius:50%;display:grid;place-items:center;
+.busy-card .bc-ic{width:26px;height:26px;flex:none;border-radius:50%;display:grid;place-items:center;
   background:rgba(240,170,60,.16);color:#f0aa3c;font-size:15px}
 .busy-card .bc-main{flex:1;min-width:0;line-height:1.35}
-.busy-card .bc-main b{display:block;font-size:13px;color:var(--ink);font-weight:800}
-.busy-card .bc-main p{margin:2px 0 0;font-size:11.5px;color:var(--muted)}
+.busy-card .bc-main b{display:block;font-size:12.5px;color:var(--ink);font-weight:800}
+.busy-card .bc-main p{margin:2px 0 0;font-size:11px;color:var(--muted)}
 .busy-card .bc-t{font-variant-numeric:tabular-nums;color:#f0aa3c;font-weight:700}
-.busy-card .bc-btn{flex:none;height:30px;padding:0 12px;border-radius:10px;border:1px solid rgba(240,170,60,.5);
-  background:rgba(240,170,60,.14);color:#f3b656;font-size:12px;font-weight:700;cursor:pointer}
+.busy-card .bc-x{position:absolute;top:4px;right:4px;width:20px;height:20px;border-radius:50%;border:none;
+  background:rgba(255,255,255,.08);color:var(--muted);font-size:13px;line-height:1;cursor:pointer;padding:0}
+.busy-card .bc-x:active{transform:scale(.94)}
+.busy-card .bc-acts{display:flex;gap:6px;width:100%;justify-content:flex-end;flex-wrap:wrap}
+.busy-card .bc-btn{flex:none;height:26px;padding:0 9px;border-radius:9px;border:1px solid rgba(240,170,60,.5);
+  background:rgba(240,170,60,.14);color:#f3b656;font-size:11.5px;font-weight:700;cursor:pointer}
 .busy-card .bc-btn:active{transform:scale(.96)}
 
 /* ==================== 20261220Z5 引用加深 / 转发分享 ==================== */
