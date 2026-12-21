@@ -569,7 +569,9 @@ function noticeHtml() {
     </div>
     <div class="nt-foot">依据《中华人民共和国网络安全法》等法律法规展示 · 版本 ${esc(BUILD)}</div>`;
 }
+let noticeGateShown = false;
 function showNoticeGate(after) {
+  noticeGateShown = true;
   let el = document.getElementById('noticeGate');
   if (!el) { el = document.createElement('div'); el.id = 'noticeGate'; el.className = 'nt-screen'; document.body.appendChild(el); }
   el.innerHTML = noticeHtml();
@@ -581,7 +583,7 @@ function noticeAgree() {
   const el = document.getElementById('noticeGate');
   if (el) { el.classList.remove('on'); el.innerHTML = ''; }
   document.documentElement.classList.remove('srv-lock');
-  try { sessionStorage.setItem('ovo_notice_agreed', '1'); } catch (e) {}
+  noticeGateShown = false;
   const after = window.__noticeAfter; window.__noticeAfter = null;
   if (typeof after === 'function') after();
   else setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 300);
@@ -2174,7 +2176,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z27';
+const BUILD = '20261221Z28';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2386,13 +2388,9 @@ let booting = false;
 async function boot() {
   // 每次进站先看官方大门状态：维护/封禁时立刻整页显示服务器原文
   checkGate(true);
-  // 进站先出公告与使用协议；同意后再按设备推荐应用版
-  const agreed = (() => { try { return sessionStorage.getItem('ovo_notice_agreed') === '1'; } catch (e) { return false; } })();
-  if (!agreed) {
-    showNoticeGate(() => setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 500));
-  } else {
-    setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 1800);
-  }
+  // 设备检测：安卓 / iOS 推荐应用版并给下载，电脑提示下载电脑版
+  // 公告门存在时由「同意并继续」回调触发，避免被盖住或重复弹
+  if (!noticeGateShown) setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 1800);
   if (!API.token) { renderAuth(); splashOut(); return; }
   // 应用锁：本次会话没解锁过就先停在锁屏，任何视图都不渲染
   if (lockOn() && !sessionStorage.getItem('ovo_unlocked')) { splashOut(); showLockScreen(); return; }
@@ -2471,6 +2469,22 @@ async function checkBuild() {
   } catch (e) {}
 }
 if (API.token) checkBuild();
+/* 进站公告与协议：独立于 boot() 启动，保证每次打开网站都先弹出，不会被其他初始化流程吞掉 */
+(function initNoticeGate() {
+  const run = () => {
+    if (document.getElementById('noticeGate') && document.getElementById('noticeGate').classList.contains('on')) return;
+    try {
+      showNoticeGate(() => setTimeout(() => { try { checkAppCard(); } catch (e) {} }, 500));
+    } catch (e) {
+      // 极端情况下退化成原生确认框，保证协议一定被看到
+      const ok = window.confirm('网站公告\n\n本网站曾被投诉警告。本网站属于聊天类站点，须遵守《中华人民共和国网络安全法》，不得发布色情、毒品、暴力等违法内容，违者后果自负。\n\n本站非 OvO 聊天室官方，已获官方同意，官方 QQ：3843961211；网页版与电脑版由徐文橙代理，站点官方 QQ：2829169375，原账号「看清所有事」已不代表本站，请注意辨别正盗版。\n\n点击“确定”表示同意以上协议。');
+      if (ok) noticeAgree();
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+  else run();
+})();
+
 boot();
 /* 从分享页点发送人过来：自动弹出加好友名片 */
 (function () {
@@ -2489,7 +2503,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z27 安全中心 ==================== */
+/* ==================== 20261221Z28 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }

@@ -1080,7 +1080,7 @@ html[data-theme="light"] .win-badge-sign { color: #1f9d63; background: rgba(31,1
 
 /* ============ 进站公告 / 使用协议 ============ */
 .nt-screen {
-  position: fixed; inset: 0; z-index: 4300; display: none; flex-direction: column;
+  position: fixed; inset: 0; z-index: 99999; display: none; flex-direction: column;
   gap: 14px; padding: 24px 18px calc(22px + env(safe-area-inset-bottom));
   background: var(--bg, #0e1116); overflow-y: auto;
 }
