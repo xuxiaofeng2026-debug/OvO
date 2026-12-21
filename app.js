@@ -709,7 +709,6 @@ function noticeHtml(agreed) {
     </div>
     <div class="nt-bar"><i></i></div>
     ${noticeBody()}
-    ${dlPanel()}
     <div class="nt-btns">
       ${agreed
         ? `<button class="btn btn-primary btn-block" onclick="noticeEnter()">立即进入主界面</button>
@@ -773,7 +772,7 @@ function noticeRefuse() {
     </div>`;
 }
 function showNoticeDoc() {
-  modal('网站公告与使用协议', `<div class="policy-box">${noticeBody()}</div>${dlPanel()}`);
+  modal('网站公告与使用协议', `<div class="policy-box">${noticeBody()}</div>`);
 }
 
 /* 系统公告里的下载链接：全部换成本站直链 + 小按钮 */
@@ -2384,7 +2383,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z31';
+const BUILD = '20261221Z32';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2718,7 +2717,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z31 安全中心 ==================== */
+/* ==================== 20261221Z32 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }
