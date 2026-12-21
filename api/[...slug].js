@@ -418,9 +418,11 @@ async function forward(targetUrl, req, res, opts) {
   if (bodyBuf && req.headers['content-type']) headers['Content-Type'] = req.headers['content-type'];
 
   let lastErr = null, result = null;
+  const diag = [];
   const attempts = Math.max(1, retryCount);
   for (let i = 0; i < attempts; i++) {
     const useIp = i === 0 ? null : BACKUP_IPS[(i - 1) % BACKUP_IPS.length];
+    const tStart = Date.now();
     try {
       result = await once(targetUrl, forwardMethod, headers, bodyBuf, useIp, BIN_TIMEOUT);
       const txt = result.buf.toString('utf8');
@@ -432,12 +434,16 @@ async function forward(targetUrl, req, res, opts) {
         if (i < attempts - 1) continue;
       }
       if (result.status >= 500 || /"error"\s*:\s*"[^"]*(超时|频繁|稍后|限流|繁忙)/.test(txt)) {
-        throw new Error('上游返回异常: ' + result.status);
+        diag.push({ try: i + 1, ip: useIp || 'default', status: result.status, ms: Date.now() - tStart, body: txt.slice(0, 220) });
+        throw new Error('上游返回 HTTP ' + result.status + (txt ? '：' + txt.replace(/\s+/g, ' ').slice(0, 120) : ''));
       }
       lastErr = null;
       break;
     } catch (e) {
       lastErr = e; result = null;
+      if (!diag.length || diag[diag.length - 1].try !== i + 1) {
+        diag.push({ try: i + 1, ip: useIp || 'default', status: 0, ms: Date.now() - tStart, err: String(e.message || e).slice(0, 220) });
+      }
       if (i < attempts - 1) await sleep(200);
     }
   }
@@ -446,7 +452,18 @@ async function forward(targetUrl, req, res, opts) {
     res.statusCode = 502;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Access-Control-Allow-Origin', '*');
-    return res.end(JSON.stringify({ ok: false, code: 502, error: '官方服务器暂时无法连接：' + (lastErr && lastErr.message ? lastErr.message : '未知原因') + '，请稍后重试' }));
+    const t0 = Date.now();
+    return res.end(JSON.stringify({
+      ok: false,
+      code: 502,
+      error: '官方服务器暂时无法连接：' + (lastErr && lastErr.message ? lastErr.message : '未知原因'),
+      reason: (lastErr && lastErr.message) ? String(lastErr.message) : '未知原因',
+      detail: {
+        target: targetUrl,
+        tries: diag.slice(-6),
+        at: new Date().toISOString(),
+      }
+    }));
   }
 
   let { buf, ct, status } = result;
@@ -902,6 +919,39 @@ async function handleWebNotice(req, res) {
   return jsonOut(res, 200, { ok: true, notice: payload });
 }
 
+/* 服务器连通性自检：从本站所在机房直接探官方上游，把真实原因（状态码/耗时/返回原文）交给前端 */
+async function handleSrvDiag(req, res) {
+  const probes = [];
+  const list = ['/api/gate', '/api/health'];
+  for (const t of list) {
+    const url = UPSTREAM + t + '?sharecode=' + SHARE_CODE;
+    const t0 = Date.now();
+    try {
+      const r = await once(url, 'GET', {
+        'Accept': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36',
+        'Referer': UPSTREAM + '/',
+        'X-OVO-Client': CLIENT_KEY,
+        'Host': HOST,
+      }, null, null, 9000);
+      probes.push({ target: url, status: r.status, ms: Date.now() - t0, body: r.buf.toString('utf8').replace(/\s+/g, ' ').slice(0, 220) });
+    } catch (e) {
+      probes.push({ target: url, status: 0, ms: Date.now() - t0, err: String((e && e.message) || e).slice(0, 220) });
+    }
+  }
+  const reachable = probes.length > 0 && probes.every(p => p.status === 200);
+  const firstBad = probes.find(p => p.status !== 200);
+  jsonOut(res, 200, {
+    ok: true,
+    reachable: reachable,
+    reason: reachable ? '官方服务器可以正常访问' : ('探测失败：' + ((firstBad && (firstBad.err || ('HTTP ' + firstBad.status))) || '未知')),
+    upstream: UPSTREAM,
+    region: process.env.VERCEL_REGION || '',
+    probes: probes,
+    at: new Date().toISOString(),
+  });
+}
+
 module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
@@ -935,6 +985,7 @@ module.exports = async function handler(req, res) {
   } catch (e) { /* 限流本身出错时放行，不影响正常访问 */ }
 
   // 应用版信息 / 安装包下载（GitHub Releases 实时读取，单段路径，避开 /api 多级 404）
+  if (parts[0] === 'srvdiag') return handleSrvDiag(req, res);
   if (parts[0] === 'ghrel') return handleGhRel(req, res, first(q.p));
   if (parts[0] === 'appdl') return handleAppDl(req, res, first(q.p));
   // 官方网页公告：GET 读取（所有人），POST 发布（仅 UID 1008）

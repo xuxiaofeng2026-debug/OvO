@@ -140,6 +140,7 @@ const API = (() => {
   const RETRY_SAFE = /^\/(login|register|profile|users|friends|friend_reqs|blocks|group_list|group_info|history|stream|coin_my|checkin|announcement|login_logs|email_my|email_code|vfeed|sticker|newyear|contributors|forum_replies)/;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let DOWN_UNTIL = 0;   // 15 次重试都失败后，2 分钟内不再重复发起整套重试
+  let LAST_FAIL = null; // 最近一次失败的真实原因（状态码 / 返回原文 / 请求地址），给「检测原因」用
   async function req(method, path, body, opts) {
     const headers = { 'Content-Type': 'application/json' };
     const isHealth = /^\/(health|login|register)/.test(path.split('?')[0]);
@@ -156,18 +157,24 @@ const API = (() => {
     const maxTry = canRetry ? RETRY_MAX : 1;
     let lastMsg = '';
     for (let attempt = 1; attempt <= maxTry; attempt++) {
+      const tReq = Date.now();
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 20000) : 0;
       let retryable = false;
       try {
         const res = await fetch(finalUrl, { method: 'POST', headers, body: JSON.stringify(payload), signal: ctl ? ctl.signal : undefined });
         if (tid) clearTimeout(tid);
-        if (res.status === 502 || res.status === 503 || res.status === 504) retryable = true;
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          let eb = ''; try { eb = (await res.text()).slice(0, 260); } catch (e2) {}
+          LAST_FAIL = { status: res.status, url: finalUrl, body: eb, ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official' };
+          retryable = true;
+        }
         else {
           const raw = await res.text();
           let j = null; try { j = JSON.parse(raw); } catch (e) {}
           if (!j) {
             // 服务器没有返回 JSON，只返回了一段文字/HTML：把原文交给界面显示
+            LAST_FAIL = { status: res.status, url: finalUrl, body: String(raw || '').slice(0, 260), ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official' };
             const t = serverText(raw) || ('HTTP ' + res.status);
             notifySrv(t);
             lastMsg = t.split('\n')[0];
@@ -176,7 +183,10 @@ const API = (() => {
           }
           const out = normalize(j);
           if (j && (j.locked === 1 || j.locked === true) && j.text) notifySrv(String(j.text));
-          if (out.code === 502 || out.code === 503 || BUSY_RE.test(String(out.msg || ''))) retryable = true;
+          if (out.code === 502 || out.code === 503 || BUSY_RE.test(String(out.msg || ''))) {
+            LAST_FAIL = { status: res.status, url: finalUrl, body: JSON.stringify(out).slice(0, 320), msg: out.msg || '', detail: out.detail || null, ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official' };
+            retryable = true;
+          }
           else {
             if (out.code === 200) { DOWN_UNTIL = 0; markOk(); }
             if (out.code !== 200) notifyRestricted(out.msg || '');
@@ -188,6 +198,8 @@ const API = (() => {
       } catch (e) {
         if (tid) clearTimeout(tid);
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return { code: -1, msg: '网络已断开，请检查网络', data: {} };
+        const em = String((e && e.name === 'AbortError') ? '请求超时（20 秒没有响应）' : ((e && e.message) || e));
+        LAST_FAIL = { status: 0, url: finalUrl, err: em, ms: Date.now() - tReq, at: Date.now(), via: BASE ? 'backup' : 'official' };
         retryable = true;
       }
       if (!retryable) return { code: -2, msg: lastMsg || '服务器繁忙，请等待 2 分钟', data: {} };
@@ -262,6 +274,7 @@ const API = (() => {
 
   return {
     setAuth, getMe, get, post, normUser, fixAvatar, normalize, setBase, getBase, href: apiHref,
+    lastFail: () => LAST_FAIL, clearFail: () => { LAST_FAIL = null; },
     get token() { return token; },
     ping: () => get('/health'),
     gate: () => req('GET', '/gate', null, { noRetry: true }),   // 进门检查只探一次，别卡 75 秒

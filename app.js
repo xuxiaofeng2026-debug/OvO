@@ -283,8 +283,10 @@ function renderBusyCard() {
   el.innerHTML = `<div class="bc-ic">⚠</div>
     <div class="bc-main"><b>服务器繁忙</b>
       <p>${BUSY_LEFT > 0 ? `官方服务器暂时连不上，请等待 <span class="bc-t">${mm}:${ss}</span> 后再试` : '等待时间到了，点「重试」再连一次'}</p>
+      ${failReasonText() ? `<p class="bc-reason">${esc(failReasonText())}</p>` : ''}
     </div>
     <button class="bc-btn" onclick="busyRetry()">重试</button>
+    <button class="bc-btn" onclick="openSrvDiag()">检测原因</button>
     ${onBackupServer() ? '<button class="bc-btn" onclick="openBackupSwitch()">已用备用</button>' : '<button class="bc-btn" onclick="openBackupSwitch()">用备用服务器</button>'}`;
   el.classList.add('on');
   // 一直连不上：自动问一次「要不要切备用服务器」，用户自己决定
@@ -560,6 +562,7 @@ function mntSources() {
   try { if (API.getBase()) add(API.href('/api/maintenance?t=' + Date.now())); } catch (e) {}
   if (custom) add(custom + (custom.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now());
   add('/api/maintenance?t=' + Date.now());
+  add('./0.php?p=maintenance&t=' + Date.now());
   add('./ovo-backup.php?p=maintenance&t=' + Date.now());
   return list;
 }
@@ -598,6 +601,58 @@ function openBackupSwitch() {
     <p class="tiny muted2 mt8">最稳的填法：<code>https://你的域名/ovo-backup.php</code>（服务器什么都不用配）。如果已经把 /api/* 指向这个文件，填 <code>https://你的域名</code> 也可以。</p>
     <div class="row mt12"><button class="btn btn-primary" onclick="useBackupServer(document.getElementById('bkUrl').value)">保存并使用</button>
     ${cur ? '<button class="btn" onclick="backToOfficial()">切回官方</button>' : ''}</div>`);
+}
+function failReasonText() {
+  let f = null; try { f = API.lastFail && API.lastFail(); } catch (e) {}
+  if (!f) return '';
+  let tip = '';
+  if (f.detail && f.detail.tries && f.detail.tries.length) {
+    const t = f.detail.tries[f.detail.tries.length - 1];
+    tip = t.err ? t.err : ('上游 HTTP ' + t.status + (t.body ? '：' + t.body : ''));
+  } else if (f.err) tip = f.err;
+  else if (f.body) tip = f.body;
+  else tip = 'HTTP ' + f.status;
+  tip = String(tip).replace(/\s+/g, ' ').slice(0, 150);
+  return '原因：' + tip;
+}
+function srvDiagModal(html) {
+  modal('服务器检测结果', html);
+}
+async function openSrvDiag() {
+  let f = null; try { f = API.lastFail && API.lastFail(); } catch (e) {}
+  const rows = [];
+  rows.push(`<div class="diag-line"><b>当前接口地址</b><code>${esc(API.getBase() || '本站 /api（官方 Vercel 代理）')}</code></div>`);
+  if (f) {
+    rows.push(`<div class="diag-line"><b>最后一次失败</b><code>${esc(f.url || '')}</code></div>`);
+    rows.push(`<div class="diag-line"><b>时间 / 状态</b>${f.status ? ('HTTP ' + f.status) : '未拿到状态码（超时或被拦截）'} · ${f.ms ? f.ms + ' ms' : ''}</div>`);
+    const body = f.detail && f.detail.tries && f.detail.tries.length
+      ? (f.detail.tries[f.detail.tries.length - 1].err || ('上游 HTTP ' + f.detail.tries[f.detail.tries.length - 1].status + ' ' + (f.detail.tries[f.detail.tries.length - 1].body || '')))
+      : (f.err || f.body || f.msg || '');
+    if (body) rows.push(`<div class="diag-line"><b>返回原文</b><pre class="diag-pre">${esc(String(body).slice(0, 400))}</pre></div>`);
+    if (f.detail && f.detail.target) rows.push(`<div class="diag-line"><b>本站转发目标</b><code>${esc(f.detail.target)}</code></div>`);
+  }
+  srvDiagModal(`<div class="diag"><p class="tiny muted2 mb8">正在从本站机房探测官方服务器…</p>${rows.join('')}</div>`);
+  let d = null;
+  try {
+    const r = await fetch(API.href('/api/srvdiag?t=' + Date.now()), { cache: 'no-store' });
+    d = await r.json();
+  } catch (e) { d = null; }
+  if (!d || !d.ok) {
+    rows.push('<div class="diag-line"><b>机房探测</b>失败（连本站的 /api/srvdiag 也没通，说明是本站代理这一层的问题）</div>');
+    srvDiagModal(`<div class="diag">${rows.join('')}</div>`);
+    return;
+  }
+  const list = (d.probes || []).map(p => `<div class="diag-p"><div class="diag-u">${esc(p.target)}</div>
+    <div class="diag-s ${p.status === 200 ? 'ok' : 'bad'}">${p.status ? ('HTTP ' + p.status) : '连接失败'} · ${p.ms} ms</div>
+    <pre class="diag-pre">${esc((p.err || p.body || '').slice(0, 240))}</pre></div>`).join('');
+  srvDiagModal(`<div class="diag">
+    <div class="diag-line"><b>结论</b>${d.reachable ? '官方服务器可以正常访问（刚才大概率是短时抖动或限流）' : esc(d.reason || '官方服务器当前不可达')}</div>
+    <div class="diag-line"><b>官方源地址</b><code>${esc(d.upstream || '')}</code></div>
+    <div class="diag-line"><b>探测机房</b>${esc(d.region || '未知')} · ${esc(d.at || '')}</div>
+    ${rows.join('')}
+    <div class="mt8">${list}</div>
+    <p class="tiny muted2 mt8">如果这里显示官方正常，但聊天还是连不上，点「用备用服务器」换成你自己的备用服务器。</p>
+  </div>`);
 }
 function renderBackupBadge() {
   if (!onBackupServer()) return;
@@ -2614,7 +2669,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z43';
+const BUILD = '20261221Z44';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
