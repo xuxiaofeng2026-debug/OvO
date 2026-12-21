@@ -826,28 +826,84 @@ function applyBackup(addr) {
   if (!/^https?:\/\//i.test(u)) { toast('请填写完整地址'); return; }
   saveBkAddr(u);
   API.setBase(u);
+  try { sessionStorage.removeItem('ovo_force_official'); } catch (e) {}
+  try { const b = document.getElementById('bkBadge'); if (b) b.remove(); } catch (e) {}
   toast('已切到备用服务器，登录与注册都走这台');
   try { closeModal(); } catch (e) {}
+  if (API.token) {
+    // 官方令牌在备用服务器上无效：切过去就按“未登录”重新走，避免一直报登录失效
+    API.setAuth('', null);
+    location.hash = '#login-bak';
+    setTimeout(() => { try { location.reload(); } catch (e) {} }, 200);
+    return;
+  }
   authBakRoute(true);
   setTimeout(() => { try { renderAuth(); } catch (e) {} }, 60);
 }
 function backToOfficial() {
+  const hadToken = !!API.token;
   API.setBase('');
-  toast('已切回官方服务器，正在重新连接…');
-  setTimeout(() => location.reload(), 600);
+  try { localStorage.removeItem('ovo_api_style'); } catch (e) {}
+  try { const b = document.getElementById('bkBadge'); if (b) b.remove(); } catch (e) {}
+  try { closeModal(); } catch (e) {}
+  toast('已切回官方服务器');
+  // 把地址里的 -bak 去掉；备用服务器的令牌在官方这边无效，直接当成未登录
+  const h = (location.hash || '').replace('#', '');
+  const clean = h.replace(/-bak$/, '') || 'login';
+  const authPage = /^(login|register)/.test(clean) || !clean;
+  if (hadToken) {
+    API.setAuth('', null);
+    location.hash = '#login';
+    setTimeout(() => { try { location.reload(); } catch (e) {} }, 200);
+    return;
+  }
+  if (authPage) {
+    location.hash = '#' + clean;
+    setTimeout(() => { try { renderAuth(); } catch (e) {} }, 60);
+  } else {
+    setTimeout(() => location.reload(), 300);
+  }
 }
+/* 一个入口、一个弹窗：官方 / 备用都在这里切，登录页上只保留这一个按钮 */
 function openBackupSwitch() {
+  const on = onBackupServer();
   const cur = backupAddr() || backupSaved();
-  modal('备用服务器地址', `<p class="tiny muted2 mb8">填你自己那台备用服务器的地址，可以反复点「测试连接」，确认能用再切过去。没填 http 前缀会自动补 https。三种写法都行：<code>https://你的域名</code>（根目录已放 index.php）、<code>https://你的域名/index.php</code>、<code>https://你的域名/0.php</code>。</p>
+  const hasSaved = !!backupAddr();
+  modal('切换服务器', `
+    <div class="srv-cur">
+      <span class="srv-dot ${on ? 'bak' : 'off'}"></span>
+      <div><b>当前：${on ? '备用服务器' : '官方服务器'}</b>
+        <div class="tiny muted2">${on ? esc(backupAddr() || '') : '走本站 /api 中转官方服务器'}</div></div>
+    </div>
+    <div class="srv-seg">
+      <button class="btn ${on ? '' : 'btn-primary'}" onclick="${on ? 'backToOfficial()' : 'toast(\'当前就是官方服务器\')'}">使用官方服务器</button>
+      <button class="btn ${on ? 'btn-primary' : ''}" onclick="useBackupQuick()">使用备用服务器</button>
+    </div>
+    <p class="tiny muted2 mb8" style="margin-top:14px">备用服务器是独立的一套账号，和官方不互通。填地址后可以先点「测试连接」确认能用，再点「用这个地址登录」。开头会自动补 <code>https://</code>，结尾会补 <code>/index.php</code>。</p>
     <div class="field"><label>备用服务器地址</label><input id="bkUrl" placeholder="https://你的域名/index.php" value="${esc(cur)}" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" oninput="bkPreview(this.value)" onblur="bkFixInput()" onchange="bkPreview(this.value)"></div>
     <div id="bkFix" class="bk-fix"></div>
     <div id="bkOut" class="bk-out"></div>
+    <div class="row mt12">
+      <button class="btn" onclick="testBackup(document.getElementById('bkUrl').value,'bkOut',this)">测试连接</button>
+      <button class="btn btn-primary" onclick="applyBackup(document.getElementById('bkUrl').value)">用这个地址登录</button>
+    </div>
     <button class="btn btn-block mt8" onclick="window.open(normalizeBkAddr(document.getElementById('bkUrl').value)||'about:blank','_blank','noopener')">在浏览器里直接打开看看</button>
-    <div class="row mt12"><button class="btn" onclick="testBackup(document.getElementById('bkUrl').value,'bkOut',this)">测试连接</button>
-      <button class="btn btn-primary" onclick="applyBackup(document.getElementById('bkUrl').value)">用这个地址登录</button></div>
-    ${onBackupServer() ? '<button class="btn btn-block mt8" onclick="backToOfficial()">切回官方服务器</button>' : ''}
-    <p class="tiny muted2 mt8">小提示：以前填过的地址会记住。备用服务器是独立的一套账号，和官方不互通。</p>`);
+    <p class="tiny muted2 mt8">${hasSaved ? '上面填的地址会记住。' : '没填过地址时，「使用备用服务器」会提示你先填一个。'}测试通过后点「用这个地址登录」才会真的切过去。</p>`);
   setTimeout(() => { try { bkPreview(document.getElementById('bkUrl').value); } catch (e) {} }, 30);
+}
+/* 弹窗里的「使用备用服务器」：有存过的地址就直接切，没有就把光标放到输入框 */
+function useBackupQuick() {
+  let saved = '';
+  try { saved = normalizeBkAddr(localStorage.getItem('ovo_bk_url') || ''); } catch (e) {}
+  const input = document.getElementById('bkUrl');
+  const typed = normalizeBkAddr(input ? input.value : '');
+  const target = typed || saved;
+  if (!target) {
+    toast('先填一个备用服务器地址');
+    if (input) { try { input.focus(); } catch (e) {} }
+    return;
+  }
+  applyBackup(target);
 }
 
 /* 把平台错误页（EdgeOne 的 401/404/504 HTML）压成一句人话，别把整页 HTML 塞进卡片 */
@@ -965,6 +1021,8 @@ async function openSrvDiag() {
 }
 function renderBackupBadge() {
   if (!onBackupServer()) return;
+  // 登录/注册页已经有唯一的「切换」入口，这里不再重复显示
+  try { if (document.querySelector('#app .auth')) return; } catch (e) {}
   if (document.getElementById('bkBadge')) return;
   const d = document.createElement('div');
   d.id = 'bkBadge';
@@ -1510,6 +1568,9 @@ window.__ovoBusy = (m, i) => busyCardShow(m, i);
 window.__ovoOk = () => busyCardHide();
 function modal(title, bodyHtml, footHtml) {
   closeModal();
+  // 下载卡是浮在最上层的，会盖住弹窗底部的按钮：弹窗期间先收起来，关掉再放回
+  const ac = document.getElementById('appCard');
+  if (ac) { try { ac.dataset.prevDisplay = ac.style.display || ''; ac.style.display = 'none'; } catch (e) {} }
   const m = document.createElement('div'); m.className = 'mask';
   m.innerHTML = `<div class="modal"><h3>${title}</h3><div class="modal-body">${bodyHtml}</div><div class="modal-foot">${footHtml || '<button class="btn" onclick="closeModal()">关闭</button>'}</div></div>`;
   m.id = 'modal-root'; m.onclick = e => { if (e.target === m) closeModal(); };
@@ -1517,6 +1578,10 @@ function modal(title, bodyHtml, footHtml) {
 }
 function closeModal() {
   const m = $('#modal-root'); if (m) m.remove();
+  const ac = document.getElementById('appCard');
+  if (ac && ac.dataset && ac.dataset.prevDisplay !== undefined) {
+    try { ac.style.display = ac.dataset.prevDisplay; delete ac.dataset.prevDisplay; } catch (e) {}
+  }
   if (typeof WEB_NOTICE !== 'undefined' && WEB_NOTICE) setTimeout(() => { try { renderWebNoticeCard(); } catch (e) {} }, 250);
 }
 function confirmBox(text, onYes) {
@@ -1526,44 +1591,54 @@ function confirmBox(text, onYes) {
 }
 
 /* ============ 登录页 ============ */
-/* 备用服务器地址内置，不在界面上展示：登录/注册页「使用备用服务器」直接用它 */
-const BACKUP_BUILTIN = 'https://lumina2.gt.tc/index.php';
+/* 内置备用地址留空：旧的那台（lumina2.gt.tc）已整站宕机，填进去只会让人白等。
+   现在只认用户自己填过、并测试通过的地址。 */
+const BACKUP_BUILTIN = '';
 function authBakRoute(on) {
   const reg = (location.hash || '').indexOf('register') >= 0;
   if (on) location.hash = reg ? '#register-bak' : '#login-bak';
   else location.hash = reg ? '#register' : '#login';
 }
 function toggleAuthServer() {
-  if (onBackupServer()) {
-    API.setBase('');
-    toast('已切回官方服务器');
-    authBakRoute(false);
-    return;
-  }
-  openBackupSwitch();   // 先让人填/测地址，不盲切
+  // 统一入口：不管当前在哪台，都打开同一个「切换服务器」弹窗，避免页面上出现好几个开关
+  openBackupSwitch();
 }
+/* 登录页只留这一个入口：显示当前在用哪台，点一下弹出切换面板 */
 function authServerBar() {
   const on = onBackupServer();
   let host = '';
   try { host = on ? (new URL(backupAddr())).host : ''; } catch (e) { host = backupAddr(); }
   return `<div class="auth-srv${on ? ' on' : ''}">
-    <span class="auth-srv-t">${on ? '<i></i>备用服务器 · ' + escapeless(host) : '官方服务器连不上？'}</span>
-    <button type="button" class="auth-srv-btn" onclick="${on ? 'openBackupSwitch()' : 'openBackupSwitch()'}">${on ? '换地址 / 切回官方' : '使用备用服务器'}</button>
+    <span class="auth-srv-t">${on ? '<i></i>备用服务器 · ' + escapeless(host) : '官方服务器'}</span>
+    <button type="button" class="auth-srv-btn" onclick="openBackupSwitch()">切换</button>
   </div>`;
 }
 function renderAuth() {
-  const h = (location.hash || '').replace('#', '');
-  const isBak = /-bak$/.test(h);
-  if (isBak && !onBackupServer()) API.setBase(backupSaved());   // 直接进备用登录页：自动接上备用通道
-  const mode = h.indexOf('register') >= 0 ? 'register' : 'login';
+  const h0 = (location.hash || '').replace('#', '');
+  const isBak = /-bak$/.test(h0);
+  // 手机直接打开 #login-bak 且以前配过备用地址：接上备用通道（没配过就按官方走）
+  if (isBak && !onBackupServer()) {
+    let saved = '';
+    try { saved = localStorage.getItem('ovo_bk_url') || ''; } catch (e) {}
+    if (saved) API.setBase(backupSaved());
+  }
+  /* 以“实际在用哪台”为准校正地址栏：表单标注和真正发出的请求必须是同一台，
+     否则会出现“界面写着官方服务器，登录却发到备用服务器” */
+  const baseOn = onBackupServer();
+  const wantReg = h0.indexOf('register') >= 0;
+  const want = baseOn ? (wantReg ? 'register-bak' : 'login-bak') : (wantReg ? 'register' : 'login');
+  if (h0 !== want) { location.replace('#' + want); return; }
+  // 登录页只留一个服务器入口：悬浮的「备用服务器」徽标在这里不显示
+  try { const bb = document.getElementById('bkBadge'); if (bb) bb.remove(); } catch (e) {}
+  const mode = wantReg ? 'register' : 'login';
   $('#app').innerHTML = `<div class="auth">
     <div class="auth-card">
       <div class="auth-logo"><img src="/ovo-icon.png?v=20261219f" alt="OVO"></div>
       <h1>OVO 聊天室</h1>
       <p class="sub">聊天 · 视频 · 论坛 · Web 版</p>
       <div class="tabs-auth">
-        <button class="${mode === 'login' ? 'on' : ''}" onclick="location.hash='${isBak ? '#login-bak' : '#login'}'">登录</button>
-        <button class="${mode === 'register' ? 'on' : ''}" onclick="location.hash='${isBak ? '#register-bak' : '#register'}'">注册</button>
+        <button class="${mode === 'login' ? 'on' : ''}" onclick="location.hash='${baseOn ? '#login-bak' : '#login'}'">登录</button>
+        <button class="${mode === 'register' ? 'on' : ''}" onclick="location.hash='${baseOn ? '#register-bak' : '#register'}'">注册</button>
       </div>
       <div id="authForm"></div>
       ${authServerBar()}
@@ -1575,11 +1650,12 @@ function renderAuth() {
 function renderAuthForm(mode) {
   const box = $('#authForm'); if (!box) return;
   if (mode === 'login') {
-    box.innerHTML = `<div class="field"><label>账号 ID / 邮箱</label><input id="aUid" placeholder="输入官方账号 ID 或邮箱" value=""></div>
+    const bakNow = onBackupServer();
+    box.innerHTML = `<div class="field"><label>${bakNow ? '备用服务器账号' : '账号 ID / 邮箱'}</label><input id="aUid" placeholder="${bakNow ? '昵称或 UUID' : '输入官方账号 ID 或邮箱'}" value=""></div>
       <div class="field"><label>密码</label><input id="aPwd" type="password" placeholder="输入密码" value=""></div>
       <div class="auth-err" id="authErr">${(() => { const t = Number(localStorage.getItem('ovo_kick_at') || 0); return (t && Date.now() - t < 10 * 60 * 1000) ? '登录状态刚刚失效（可能在其他设备登录），请重新登录' : ''; })()}</div>
       <button class="btn btn-primary btn-block" id="authSubmit">登 录</button>
-      <div class="demo-tip">使用你的 <b>OVO 官方账号</b> 登录（与安卓 App 同一账号体系）</div>`;
+      <div class="demo-tip">${bakNow ? '正在用 <b>备用服务器</b> 登录（独立账号，与官方不互通）' : '使用你的 <b>OVO 官方账号</b> 登录（与安卓 App 同一账号体系）'}</div>`;
     $('#authSubmit').onclick = async () => {
       const btn = $('#authSubmit'); btn.disabled = true; btn.textContent = '登录中…';
       window.__ovoAuthProgress = t => { try { if (btn && btn.disabled) btn.textContent = t || '登录中…'; } catch (e) {} };
@@ -1591,8 +1667,7 @@ function renderAuthForm(mode) {
         const msg = (onBackupServer() ? '[备用服务器] ' : '') + (r.msg || '登录失败');
         const cert = /证书|拦截|拒绝/.test(String(r.msg || ''));
         $('#authErr').innerHTML = escapeless(msg)
-          + (cert ? '<div class="auth-err-sub">地址栏若提示「证书不安全」，说明这个域名还没配好有效证书；也可先用备用服务器登录。</div>' : '')
-          + ((!onBackupServer()) ? '<div class="auth-err-sub"><a href="javascript:void 0" onclick="toggleAuthServer()">改用备用服务器登录 ›</a></div>' : '');
+          + (cert ? '<div class="auth-err-sub">地址栏若提示「证书不安全」，说明这个域名还没配好有效证书；也可以点下面的「切换」改用备用服务器。</div>' : '');
       }
     };
     $('#aPwd').onkeydown = e => { if (e.key === 'Enter') $('#authSubmit').click(); };
@@ -3310,6 +3385,8 @@ async function boot() {
   // 官方网页公告：进入主界面后加载小卡片
   setTimeout(() => { if (API.token) { try { loadWebNotice(); } catch (e) {} } }, 2600);
   if (!API.token) { renderAuth(); splashOut(); return; }
+  // 有登录态时才显示「备用服务器」悬浮徽标（登录页不显示，避免和切换入口重复）
+  try { renderBackupBadge(); } catch (e) {}
   // 应用锁：本次会话没解锁过就先停在锁屏，任何视图都不渲染
   if (lockOn() && !sessionStorage.getItem('ovo_unlocked')) { splashOut(); showLockScreen(); return; }
   if (booting) return;
