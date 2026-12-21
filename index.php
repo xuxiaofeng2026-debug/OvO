@@ -47,12 +47,28 @@ $MAIL_FROM  = '';                 // 填邮箱地址后启用 mail() 发验证�
 $DEV_CODE   = '000000';           // 未配置邮件时使用的万能验证码
 $SITE_NAME  = 'OVO 聊天室（备用服务器）';
 
-/* 后端可能致命前先把跨域头打出去，否则浏览器会把 500 当成“被拦截” */
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type,X-Token,Authorization,X-OVO-Client,X-File-Name');
+/* 跨域：必须在任何业务逻辑之前打出去，否则后端一出错浏览器就报“被拦截”
+ * 注意：Allow-Headers 必须一次列全（含 X-File-Name），多次 header() 会互相覆盖，旧版就是这样丢了 X-File-Name */
+$CORS_ALLOW_HEADERS = 'Content-Type, X-Token, Authorization, X-OVO-Client, X-File-Name, X-Requested-With, Accept';
+function cors_send(): void {
+    global $CORS_ALLOW_HEADERS;
+    $origin = (string)($_SERVER['HTTP_ORIGIN'] ?? '');
+    if ($origin !== '') {
+        // 回显来源并允许携带 cookie：有些免费主机先给浏览器塞一个“安全检查”cookie，
+        // 只有带 cookie 的后续请求才不会被反复打回校验页（用 * 通配时浏览器禁止带 cookie）
+        header('Access-Control-Allow-Origin: ' . $origin);
+        header('Access-Control-Allow-Credentials: true');
+        header('Vary: Origin');
+    } else {
+        header('Access-Control-Allow-Origin: *');
+    }
+    header('Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    header('Access-Control-Allow-Headers: ' . $CORS_ALLOW_HEADERS);
+    header('Access-Control-Max-Age: 86400');
+}
+cors_send();
 header('X-Content-Type-Options: nosniff');
-if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { out(['ok' => true]); }
+if (strtoupper($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') { out(['ok' => true, 'preflight' => true]); }
 
 /* ============ 基础设施 ============ */
 @mkdir($DATA_DIR, 0775, true);
@@ -61,9 +77,7 @@ function out($data, int $status = 200): void {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
-    header('Access-Control-Allow-Origin: *');
-    header('Access-Control-Allow-Methods: GET,POST,PUT,PATCH,DELETE,OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type,X-Token,Authorization,X-OVO-Client');
+    cors_send();
     echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -103,8 +117,16 @@ function db(): PDO {
     }
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
-    $pdo->exec('PRAGMA journal_mode=WAL');
-    $pdo->exec('PRAGMA busy_timeout=5000');
+    // 免费主机的存储常是网络盘/只读元数据，WAL 模式会失败（报 disk I/O error、database is locked），
+    // 这时退回传统 DELETE 日志模式，功能不受影响，只是并发弱一点。
+    $journal = 'WAL';
+    try {
+        $pdo->exec('PRAGMA journal_mode=WAL');
+    } catch (Throwable $e) {
+        try { $pdo->exec('PRAGMA journal_mode=DELETE'); $journal = 'DELETE'; } catch (Throwable $e2) { $journal = 'unknown'; }
+    }
+    try { $pdo->exec('PRAGMA busy_timeout=5000'); } catch (Throwable $e) {}
+    try { $pdo->exec('PRAGMA synchronous=NORMAL'); } catch (Throwable $e) {}
     $pdo->exec("CREATE TABLE IF NOT EXISTS users(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT UNIQUE NOT NULL,
@@ -370,34 +392,37 @@ function maint_set(bool $on, string $reason, int $by): array {
 }
 
 /* ============ 路由 ============ */
-$uri  = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
-$pos  = strpos($uri, '/api/');
-if ($pos !== false) {
-    $path = '/' . trim(substr($uri, $pos + 4), '/');
+$uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+/* 主机可能把本文件挂在子目录、也可能带 PATH_INFO（/index.php/api/xxx）；
+ * 有些免费主机禁用 PATH_INFO，前端会改用 ?p=xxx —— 两种都必须能进同一个路由表。 */
+$apiPos = preg_match('#/api(/|$)#i', $uri, $mm, PREG_OFFSET_CAPTURE) ? $mm[0][1] : false;
+if ($apiPos !== false) {
+    $path = '/' . trim(substr($uri, $apiPos + 4), '/');
+    if ($path === '/') $path = '/';
+} elseif (preg_match('#/ovo-data/uploads/[^/]+$#', $uri)) {
+    $path = '/ovo-data/uploads/' . basename($uri);   // 上传文件：只留相对路径，交给静态直出
 } else {
     // 直接访问 / 或 /index.php（含主机把默认文档改写成本文件名的情况）都当成根
     $base = basename($uri);
-    if (preg_match('#/ovo-data/uploads/[^/]+$#', $uri)) {
-        $path = $uri;                     // 上传文件保持完整路径，交给后面的静态直出
-    } else {
-        $path = ($uri === '/' || $uri === '' || $base === '' || preg_match('/\.php$/i', $base)) ? '/' : '/' . trim($base, '/');
-    }
+    if ($uri === '/' || $uri === '' || $base === '' || $base === '.' || preg_match('/\.php$/i', $base)) $path = '/';
+    else $path = '/' . trim($base, '/');             // /index.php/health 这种也能路由
 }
 $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $in = array_merge($_GET, body()); unset($in['__method']);
-if ($method === 'OPTIONS') out(['ok' => true]);
+if ($method === 'OPTIONS') out(['ok' => true, 'preflight' => true]);
 
-/* ---------- 兼容老入口：?p=health / ?p=maintenance / ?p=webnotice ---------- */
-if (isset($_GET['p'])) {
-    $p = trim(qs('p'), '/');
-    if ($p === 'health') ok(['server' => 'backup-standalone', 'version' => '3.0.55', 'time' => date('c')]);
-    if ($p === 'maintenance') ok(maint_get());
-    // 兼容老前端：?p=login / ?p=send … 直接映射成接口路径
-    if ($p !== '' && $p !== 'webnotice' && $path === '/') $path = '/' . $p;
-    if ($p === 'webnotice') {
+/* ---------- 兼容老入口 / PATH_INFO 被禁用时的 ?p= 入口 ---------- */
+$pParam = '';
+foreach (['p', 'api', '_p'] as $pk) {
+    if (isset($_GET[$pk]) && is_string($_GET[$pk]) && $_GET[$pk] !== '') { $pParam = trim($_GET[$pk], '/ '); break; }
+}
+if ($pParam !== '') {
+    if ($pParam === 'webnotice') {
         $n = one('SELECT * FROM notices ORDER BY id DESC LIMIT 1');
         ok(['notice' => $n ? ['title' => $n['title'], 'content' => $n['content'], 'time' => date('c', (int)$n['created_at'])] : null]);
     }
+    // 只在没走 PATH_INFO 时才用查询串里的接口名（避免两个入口互相覆盖）
+    if ($path === '/') $path = '/' . $pParam;
 }
 if ($path === '/') {
     $stat = [
@@ -427,9 +452,11 @@ if ($path === '/') {
        . '<div class="row"><span>注册用户</span><span>' . $stat['users'] . '</span></div>'
        . '<div class="row"><span>群聊</span><span>' . $stat['groups'] . '</span></div>'
        . '<div class="row"><span>消息</span><span>' . $stat['messages'] . '</span></div>'
-       . '<div class="row"><span>接口地址</span><span>本文件 + /api/*</span></div>'
+       . '<div class="row"><span>接口地址</span><span>本文件 + /api/* 或 ?p=*</span></div>'
        . '<div class="row"><span>版本</span><span>' . $stat['version'] . '</span></div>'
-       . '<p class="mut" style="margin:16px 0 0">在 OVO 网页版登录页点「使用备用服务器」并填入本页地址即可。</p>'
+       . '<p class="mut" style="margin:16px 0 0">在 OVO 网页版登录页点「使用备用服务器」并填入本页地址即可。'
+       . '<br>自检：<a style="color:#7ab8ff" href="?p=health">?p=health</a> · '
+       . '<a style="color:#7ab8ff" href="' . htmlspecialchars(rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/api/health') . '">/api/health</a></p>'
        . '</div></body></html>';
     exit;
 }
@@ -446,7 +473,8 @@ if (preg_match('#^/ovo-data/uploads/([A-Za-z0-9._\-\x{4e00}-\x{9fa5}]+)$#u', $pa
         header('Content-Type: ' . ($types[$ext] ?? 'application/octet-stream'));
         header('Content-Length: ' . filesize($f));
         header('Cache-Control: public, max-age=31536000, immutable');
-        header('Access-Control-Allow-Origin: *');
+        if (($_SERVER['HTTP_ORIGIN'] ?? '') !== '') cors_send();
+        else header('Access-Control-Allow-Origin: *');
         readfile($f);
         exit;
     }
@@ -461,9 +489,12 @@ case '/health':
         $cu = (int)(one('SELECT COUNT(*) c FROM users')['c'] ?? 0);
         $cg = (int)(one('SELECT COUNT(*) c FROM groups')['c'] ?? 0);
         $cm = (int)(one('SELECT COUNT(*) c FROM messages')['c'] ?? 0);
-        ok(['server' => 'backup-standalone', 'version' => '3.0.55', 'users' => $cu, 'groups' => $cg, 'messages' => $cm, 'degraded' => false, 'time' => date('c')]);
+        ok(['server' => 'backup-standalone', 'version' => '3.0.55', 'users' => $cu, 'groups' => $cg, 'messages' => $cm,
+            'degraded' => false, 'cors' => true, 'php' => PHP_VERSION, 'sqlite' => extension_loaded('pdo_sqlite'), 'time' => date('c')]);
     } catch (Throwable $e) {
-        ok(['server' => 'backup-standalone', 'version' => '3.0.55', 'users' => 0, 'groups' => 0, 'messages' => 0, 'degraded' => true, 'db_error' => substr($e->getMessage(), 0, 120), 'time' => date('c')]);
+        ok(['server' => 'backup-standalone', 'version' => '3.0.55', 'users' => 0, 'groups' => 0, 'messages' => 0,
+            'degraded' => true, 'cors' => true, 'php' => PHP_VERSION, 'sqlite' => extension_loaded('pdo_sqlite'),
+            'db_error' => substr($e->getMessage(), 0, 160), 'time' => date('c')]);
     }
 
 case '/gate': {
@@ -1371,6 +1402,7 @@ case '/upload': {
     $raw = file_get_contents('php://input');
     if ($raw === '' || $raw === false) fail('没有收到文件内容');
     if (strlen($raw) > 25 * 1024 * 1024) fail('文件太大（备用服务器上限 25MB）');
+    // 文件名优先级：X-File-Name 头（同源/允许自定义头时）→ ?name=（跨域免预检时）→ 默认
     $name = (string)($_SERVER['HTTP_X_FILE_NAME'] ?? ($in['name'] ?? ''));
     $name = preg_replace('/[^\w.\-\x{4e00}-\x{9fa5}]+/u', '_', $name);
     if ($name === '' || $name === null) $name = 'file-' . time() . '.bin';
@@ -1379,11 +1411,25 @@ case '/upload': {
     $stored = date('Ymd') . '-' . bin2hex(random_bytes(5)) . '-' . $name;
     $ok = @file_put_contents($dir . '/' . $stored, $raw);
     if ($ok === false) fail('保存失败，检查 ovo-data/uploads 是否可写');
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    // 站点根路径：SCRIPT_NAME 在 PATH_INFO 模式下可能带 /api/xxx，先截掉再取目录，
+    // 否则会拼出 …/index.php/api/ovo-data/uploads/xxx 这种不存在的地址
+    $sn = (string)($_SERVER['SCRIPT_NAME'] ?? '/index.php');
+    $ai = stripos($sn, '/api/');
+    if ($ai !== false) $sn = substr($sn, 0, $ai);
+    $base = rtrim(str_replace('\\', '/', dirname($sn)), '/');
+    if ($base === '.' || $base === '/') $base = '';
+    // https 判断：主机常把 TLS 终止在反代上，此时 $_SERVER['HTTPS'] 是空的
+    $proto = '';
+    if (!empty($_SERVER['HTTP_X_FORWARDED_PROTO'])) $proto = strtolower(trim(explode(',', (string)$_SERVER['HTTP_X_FORWARDED_PROTO'])[0]));
+    if ($proto !== 'https' && $proto !== 'http') {
+        $https = (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off')
+              || (($_SERVER['SERVER_PORT'] ?? '') == 443)
+              || (strtolower((string)($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https');
+        $proto = $https ? 'https' : 'http';
+    }
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
-    $base = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/');
-    $url = $scheme . '://' . $host . ($base === '' ? '' : $base) . '/ovo-data/uploads/' . $stored;
-    ok(['url' => $url, 'name' => $name, 'size' => strlen($raw), 'path' => '/ovo-data/uploads/' . $stored]);
+    $url = $proto . '://' . $host . $base . '/ovo-data/uploads/' . $stored;
+    ok(['url' => $url, 'name' => $name, 'size' => strlen($raw), 'path' => $base . '/ovo-data/uploads/' . $stored]);
 }
 
 case '/linkmeta': {
