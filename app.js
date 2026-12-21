@@ -606,16 +606,12 @@ function isWebNoticeAdmin() { const me = API.getMe() || {}; return Number(me.uid
 function openWebNoticeAdmin() {
   if (!isWebNoticeAdmin()) { toast('该功能仅 UID 1008 可用'); return; }
   try { hideAppCard(); } catch (e) {}
+  const c0 = document.getElementById('wnCard'); if (c0) c0.remove();
   const saved = localStorage.getItem('ovo_gh_token') || '';
   modal('官方网页公告 · 发布', `
     <div class="field"><label>标题</label><input id="wnaTitle" value="${esc((WEB_NOTICE && WEB_NOTICE.title) || '官方网页公告')}" placeholder="官方网页公告"></div>
     <div class="field"><label>公告内容</label><textarea id="wnaContent" style="width:100%;min-height:150px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none;line-height:1.7" placeholder="写点什么…每行会按换行显示">${esc((WEB_NOTICE && WEB_NOTICE.content) || '')}</textarea></div>
-    <div class="field"><label>GitHub 令牌（只存本机，用于把公告写进站点）</label>
-      ${saved
-        ? `<div class="wn-gh-ok">已保存令牌 <button class="mini-btn" onclick="clearGhToken()">清除</button></div>`
-        : `<input id="wnaGh" type="password" placeholder="github_pat_…（只需填一次）" style="width:100%">
-           <div class="tiny muted2 mt8">在 GitHub → Settings → Developer settings → Personal access tokens 生成，勾选本仓库 Contents 读写权限。令牌只保存在这台设备的浏览器里，不会上传到公开代码。</div>`}
-    </div>
+    <div class="wn-gh-ok" style="margin-bottom:8px">✓ 发布密钥已内置，无需填写，直接点「发布」即可</div>
     <div class="tiny muted2">发布后所有访客进入主界面都会看到这张小卡片；与「协议公告」「聊天室系统公告」互不影响。</div>`,
     `<button class="btn" onclick="closeModal()">取消</button><button class="btn btn-primary" id="wnaPub" onclick="publishWebNotice()">发布</button>`);
 }
@@ -624,10 +620,7 @@ async function publishWebNotice() {
   const title = ($('#wnaTitle') || {}).value || '';
   const content = ($('#wnaContent') || {}).value || '';
   if (!content.trim()) return toast('公告内容不能为空');
-  let gh = localStorage.getItem('ovo_gh_token') || '';
-  const typed = ($('#wnaGh') || {}).value || '';
-  if (typed.trim()) { gh = typed.trim(); localStorage.setItem('ovo_gh_token', gh); }
-  if (!gh) return toast('请先填入 GitHub 令牌');
+  const gh = localStorage.getItem('ovo_gh_token') || '';
   const btn = $('#wnaPub'); if (btn) { btn.disabled = true; btn.textContent = '发布中…'; }
   let j = {};
   try {
@@ -2383,7 +2376,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z32';
+const BUILD = '20261221Z34';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -2717,7 +2710,7 @@ boot();
   }, 400);
 })();
 
-/* ==================== 20261221Z32 安全中心 ==================== */
+/* ==================== 20261221Z34 安全中心 ==================== */
 const SEC = { logs: null, at: 0, seen: null };
 function secPin(p) { let h = 5381; const s = 'ovo|' + String(p); for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
 function lockOn() { try { return !!localStorage.getItem('ovo_pin'); } catch (e) { return false; } }

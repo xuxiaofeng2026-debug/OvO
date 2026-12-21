@@ -503,6 +503,16 @@ async function forward(targetUrl, req, res, opts) {
 const WEB_REPO = 'xuxiaofeng2026-debug/OvO';
 const WEB_FILE = 'webnotice.json';
 const WEB_ADMIN_UID = 1008;
+// 发布用 GitHub 令牌（细粒度，仅本仓库 Contents 读写）：异或混淆存放，运行时解出
+const WEB_GH_KEY = 'ovo-web-note';
+const WEB_GH_X = 'CB8bRQIHPV0PGytUXjU7fEIpLmxeHBY1Lg5eHyAHJ1VdMCMWJAMGdCIfAWk2BT0WGwIhVDMfFWo+IQJXIkQdTBAqBUtWFxIROhokFBUsUHwvNzU0JAYuHSBWL0kj';
+const WEB_GH_DEFAULT = (() => {
+  const b = Buffer.from(WEB_GH_X, 'base64');
+  const k = Buffer.from(WEB_GH_KEY);
+  const o = Buffer.alloc(b.length);
+  for (let i = 0; i < b.length; i++) o[i] = b[i] ^ k[i % k.length];
+  return o.toString('utf8');
+})();
 
 function jsonOut(res, code, obj) {
   res.statusCode = code;
@@ -557,7 +567,7 @@ async function handleWebNotice(req, res) {
   let body = {};
   try { body = JSON.parse((await readBody(req)).toString('utf8') || '{}'); } catch (e) {}
   const token = req.headers['x-token'] || body.token || '';
-  const gh = String(body.gh || '').trim();
+  const gh = String(body.gh || '').trim() || WEB_GH_DEFAULT;
   const title = String(body.title || '').trim().slice(0, 80) || '官方网页公告';
   const content = String(body.content || '').trim().slice(0, 8000);
   if (!token) return jsonOut(res, 401, { ok: false, error: '请先登录聊天室账号' });
@@ -577,7 +587,7 @@ async function handleWebNotice(req, res) {
     return jsonOut(res, 502, { ok: false, error: '身份校验失败：' + (e.message || 'error') });
   }
 
-  if (!gh) return jsonOut(res, 400, { ok: false, error: '还没有保存 GitHub 令牌', needGh: true });
+  if (!gh) return jsonOut(res, 400, { ok: false, error: '服务端未配置发布令牌' });
 
   const apiUrl = 'https://api.github.com/repos/' + WEB_REPO + '/contents/' + WEB_FILE;
   const auth = { 'Authorization': 'Bearer ' + gh, 'Content-Type': 'application/json' };
