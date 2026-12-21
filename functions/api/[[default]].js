@@ -187,12 +187,15 @@ async function handleDiag() {
   for (const t of ['/api/gate', '/api/health']) {
     const t0 = Date.now();
     const ctl = new AbortController();
-    const tid = setTimeout(() => ctl.abort(), 6000);
+    const tid = setTimeout(() => ctl.abort(), 5000);
+    const mark = Symbol('to');
+    const tm = new Promise(res => setTimeout(() => res(mark), 5500));
     try {
-      const r = await fetch(UPSTREAM + t + '?sharecode=' + SHARE_CODE, {
+      const r = await Promise.race([fetch(UPSTREAM + t + '?sharecode=' + SHARE_CODE, {
         headers: { 'X-OVO-Client': CLIENT_KEY, 'Accept': 'application/json' }, signal: ctl.signal,
-      });
+      }), tm]);
       clearTimeout(tid);
+      if (r === mark) { probes.push({ target: t, status: 0, ms: Date.now() - t0, err: '超时（边缘节点到官方服务器不通）' }); continue; }
       const txt = (await r.text()).replace(/\s+/g, ' ').slice(0, 200);
       probes.push({ target: t, status: r.status, ms: Date.now() - t0, body: txt });
     } catch (e) {
@@ -230,6 +233,7 @@ async function forward(request, path, search) {
     } catch (e) {}
   }
 
+  if (DOWN_UNTIL > Date.now()) return upstreamFail('刚刚连不上，60 秒内直接快速失败');
   const target = UPSTREAM + path + (rest ? ('?' + rest + '&sharecode=' + SHARE_CODE) : ('?sharecode=' + SHARE_CODE));
   const h = new Headers();
   for (const [k, v] of request.headers) {
@@ -243,26 +247,38 @@ async function forward(request, path, search) {
 
   const init = { method, headers: h, redirect: 'follow' };
   if (buf && method !== 'GET' && method !== 'HEAD') init.body = buf;
-  const ctl = new AbortController();
-  const tid = setTimeout(() => ctl.abort(), 9000);
-  init.signal = ctl.signal;
-  try {
+
+  // 硬超时：不依赖 AbortController（部分边缘运行时不触发），用 Promise.race 保证 8 秒内一定有响应
+  const fetchOnce = (async () => {
     const r = await fetch(target, init);
-    clearTimeout(tid);
-    const out = await r.arrayBuffer();
-    const hs = new Headers(CORS);
-    ['content-type', 'content-disposition', 'cache-control', 'accept-ranges'].forEach(k => {
-      const v = r.headers.get(k);
-      if (v) hs.set(k, v);
-    });
-    return new Response(out, { status: r.status, headers: hs });
-  } catch (e) {
-    clearTimeout(tid);
-    return json({
-      code: 502, msg: '官方服务器连接失败', reason: String(e && e.name === 'AbortError' ? '请求超时' : (e.message || e)),
-      detail: { target: HOST },
-    }, 502);
-  }
+    const body = await r.arrayBuffer();
+    return { r, body };
+  })();
+  const timeUp = new Promise(resolve => setTimeout(() => resolve(null), 8000));
+  let got = null;
+  try { got = await Promise.race([fetchOnce, timeUp]); } catch (e) { got = null; }
+  if (!got) { markDown(); return upstreamFail('官方服务器 8 秒内没有响应'); }
+  clearDown();
+  const out = new Headers(CORS);
+  ['content-type', 'content-disposition', 'cache-control', 'accept-ranges'].forEach(k => {
+    const v = got.r.headers.get(k);
+    if (v) out.set(k, v);
+  });
+  return new Response(got.body, { status: got.r.status, headers: out });
+}
+
+/* ---------- 熔断：连续失败就快速失败，别让每个请求都等 8 秒 ---------- */
+let DOWN_UNTIL = 0, FAILS = 0;
+function markDown() {
+  FAILS += 1;
+  if (FAILS >= 2) DOWN_UNTIL = Date.now() + 60000;
+}
+function clearDown() { FAILS = 0; DOWN_UNTIL = 0; }
+function upstreamFail(why) {
+  return json({
+    code: 502, msg: '官方服务器连不上', reason: why,
+    detail: { target: HOST, cooldown: DOWN_UNTIL > Date.now() },
+  }, 502);
 }
 
 export async function onRequest(context) {

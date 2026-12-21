@@ -579,6 +579,8 @@ function mntSources() {
   try { if (API.getBase()) { add(API.href('/api/maintenance?t=' + Date.now())); viaBase = true; } } catch (e) {}
   if (custom) add(custom + (custom.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now());
   add('/api/maintenance?t=' + Date.now());
+  // 接口层整个挂掉（站点 504）时，直接读仓库里的 maintenance.json，维护开关照样生效
+  add('https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/maintenance.json?t=' + Date.now());
   if (!viaBase) {
     add('./0.php?p=maintenance&t=' + Date.now());
     add('./ovo-backup.php?p=maintenance&t=' + Date.now());
@@ -2759,7 +2761,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z57';
+const BUILD = '20261221Z58';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
