@@ -713,6 +713,8 @@ async function loadWebNotice(force) {
 function renderWebNoticeCard() {
   const old = document.getElementById('wnCard'); if (old) old.remove();
   if (!WEB_NOTICE || !WEB_NOTICE.content) return;
+  // 任何弹窗（维护面板 / 发布面板 / 全文）打开时都不要覆盖在弹窗上
+  if (document.querySelector('#modal-root .modal, #modal-root .modal-box, #modal-root .modal-backdrop') || document.getElementById('mntReason')) return;
   // 应用下载卡片正开着时先让位，等它关掉再出公告卡片
   if (document.querySelector('#appCard.on')) {
     if (!renderWebNoticeCard._t) {
@@ -2530,7 +2532,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z38';
+const BUILD = '20261221Z39';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
