@@ -715,7 +715,33 @@ async function ghPutJson(file, obj, message) {
 /* ================= 维护模式（仅 UID 1008 可开关） ================= */
 const MAINT_FILE = 'maintenance.json';
 
+/* 维护状态优先存 Upstash Redis（切换不写仓库、不触发重新部署）；没配就退回仓库 JSON */
+function kvCfg() {
+  return { url: process.env.UPSTASH_REDIS_REST_URL || '', tok: process.env.UPSTASH_REDIS_REST_TOKEN || '' };
+}
+async function kvGet(key) {
+  const c = kvCfg();
+  if (!c.url || !c.tok) return null;
+  try {
+    const r = await once(c.url + '/get/' + encodeURIComponent(key), 'GET',
+      { 'Authorization': 'Bearer ' + c.tok, 'Accept': 'application/json' }, null, null, 4000);
+    const j = JSON.parse(r.buf.toString('utf8'));
+    return (j && typeof j.result === 'string') ? j.result : null;
+  } catch (e) { return null; }
+}
+async function kvSet(key, val) {
+  const c = kvCfg();
+  if (!c.url || !c.tok) return false;
+  try {
+    const r = await once(c.url + '/pipeline', 'POST',
+      { 'Authorization': 'Bearer ' + c.tok, 'Content-Type': 'application/json' },
+      Buffer.from(JSON.stringify([['SET', key, val], ['EXPIRE', key, '2592000']])), null, 4000);
+    return r.status === 200;
+  } catch (e) { return false; }
+}
 async function maintRead() {
+  const raw = await kvGet('ovo:maint');
+  if (raw) { try { const j = JSON.parse(raw); if (j && typeof j === 'object') return j; } catch (e) {} }
   const j = await remoteJson(MAINT_FILE);
   return (j && typeof j === 'object') ? j : null;
 }
@@ -780,11 +806,15 @@ async function handleMaintenance(req, res) {
   const reason = String(body.reason || '').trim().slice(0, 500);
   if (on && !reason) return jsonOut(res, 400, { ok: false, error: '请填写维护原因' });
   const payload = { on, reason, time: new Date().toISOString(), by: chk.uid };
-  let put;
-  try { put = await ghPutJson(MAINT_FILE, payload, on ? 'maintenance: on' : 'maintenance: off'); }
-  catch (e) { return jsonOut(res, 502, { ok: false, error: '写入失败：' + (e.message || 'error') }); }
-  if (put.status >= 300) return jsonOut(res, 502, { ok: false, error: '写入失败：' + ((put.json && put.json.message) || put.status) });
-  maintPurge();
+  // 有 Redis 就直接写 Redis（不产生提交、不触发重新部署）；没有才写仓库 JSON
+  const saved = await kvSet('ovo:maint', JSON.stringify(payload));
+  if (!saved) {
+    let put;
+    try { put = await ghPutJson(MAINT_FILE, payload, on ? 'maintenance: on' : 'maintenance: off'); }
+    catch (e) { return jsonOut(res, 502, { ok: false, error: '写入失败：' + (e.message || 'error') }); }
+    if (put.status >= 300) return jsonOut(res, 502, { ok: false, error: '写入失败：' + ((put.json && put.json.message) || put.status) });
+    maintPurge();
+  }
   return jsonOut(res, 200, { ok: true, on: payload.on, reason: payload.reason, time: payload.time });
 }
 
