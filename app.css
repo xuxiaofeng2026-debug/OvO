@@ -1244,3 +1244,6 @@ html[data-theme="light"] .wn-never { color: #8b95a5; }
 .bk-out .bk-bad { color: #f87171; font-weight: 600; }
 .bk-out .bk-wait { color: var(--muted); }
 .bk-out .bk-tip { color: var(--muted); font-size: 12px; }
+
+.bk-fix { margin-top: 8px; font-size: 12px; line-height: 1.8; color: var(--muted); }
+.bk-fix .bk-code { display: inline-block; padding: 1px 6px; border-radius: 6px; background: rgba(255,255,255,.06); color: #9ec1ff; word-break: break-all; font-size: 11.5px; }

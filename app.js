@@ -582,6 +582,7 @@ function mntSources() {
   // 接口层整个挂掉（站点 504）时，直接读仓库里的 maintenance.json，维护开关照样生效
   add('https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/maintenance.json?t=' + Date.now());
   if (!viaBase) {
+    add('./index.php?p=maintenance&t=' + Date.now());
     add('./0.php?p=maintenance&t=' + Date.now());
     add('./ovo-backup.php?p=maintenance&t=' + Date.now());
   }
@@ -607,11 +608,49 @@ async function fetchMaintenance() {
 function escapeless(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function onBackupServer() { try { return !!API.getBase(); } catch (e) { return false; } }
 function backupAddr() { try { return (API.getBase() || localStorage.getItem('ovo_api_base') || '').trim(); } catch (e) { return ''; } }
+/* 备用地址规范化：必须有开头（http/https）和结尾（.php，默认 index.php）
+ *   lumina2.gt.tc            → https://lumina2.gt.tc/index.php
+ *   lumina2.gt.tc/           → https://lumina2.gt.tc/index.php
+ *   lumina2.gt.tc/sub        → https://lumina2.gt.tc/sub/index.php
+ *   https://x/0.php          → 原样保留（用户明确指定文件名）
+ *   带 ?a=1 #x               → 丢掉查询串和锚点
+ */
 function normalizeBkAddr(u) {
-  u = String(u || '').trim();
-  if (!u) return '';
-  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
-  return u.replace(/\/+$/, '');
+  let t = String(u == null ? '' : u).trim().replace(/\s+/g, '');
+  if (!t) return '';
+  t = t.replace(/[?#].*$/, '');
+  const m = /^(?:(https?):\/\/)?([^/]+)([^?#]*)/i.exec(t);
+  if (!m) return '';
+  const scheme = (m[1] && m[1].toLowerCase() === 'http') ? 'http://' : 'https://';
+  const host = m[2].replace(/\/+$/, '');
+  let path = (m[3] || '').replace(/\/+$/, '');
+  if (!path) path = '/index.php';
+  else if (!/\.php$/i.test(path)) path = path + '/index.php';
+  return scheme + host + path;
+}
+/* 实时提示：开头/后缀是否已自动补齐，以及实际会请求哪个地址 */
+function bkPreview(v, fixId) {
+  const box = document.getElementById(fixId || 'bkFix');
+  const raw = String(v == null ? '' : v).trim();
+  const fixed = normalizeBkAddr(raw);
+  if (!box) return fixed;
+  if (!raw) { box.innerHTML = '<span class="bk-tip">填一个地址，这里会显示补齐后的结果</span>'; return fixed; }
+  const hadScheme = /^https?:\/\//i.test(raw);
+  const hadSuffix = /\.php([?#]|$)/i.test(raw);
+  box.innerHTML =
+    '<span class="bk-tip">开头 ' + (hadScheme ? '<b class="bk-ok">✔</b>' : '已补 <b class="bk-ok">https://</b>') + '</span> · ' +
+    '<span class="bk-tip">后缀 ' + (hadSuffix ? '<b class="bk-ok">✔</b>' : '已补 <b class="bk-ok">/index.php</b>') + '</span><br>' +
+    '<span class="bk-tip">实际地址：</span><code class="bk-code">' + escapeless(fixed) + '</code><br>' +
+    '<span class="bk-tip">测试会请求：</span><code class="bk-code">' + escapeless(fixed + '/api/health') + '</code>';
+  return fixed;
+}
+/* 失焦时把输入框直接改成补齐后的样子 */
+function bkFixInput(id) {
+  const el = document.getElementById(id || 'bkUrl');
+  if (!el) return;
+  const fixed = normalizeBkAddr(el.value);
+  if (fixed) el.value = fixed;
+  bkPreview(el.value);
 }
 function saveBkAddr(u) { try { localStorage.setItem('ovo_bk_url', normalizeBkAddr(u)); } catch (e) {} }
 /* 当前要用的备用地址：用户自己填过的优先，没填过就用内置那个 */
@@ -622,7 +661,7 @@ function backupSaved() {
 }
 function useBackupServer(u) {
   u = normalizeBkAddr(u);
-  if (!/^https?:\/\//i.test(u)) { toast('请填写完整地址，例如 https://bak.example.com/0.php'); return; }
+  if (!/^https?:\/\//i.test(u)) { toast('请填写完整地址，例如 https://bak.example.com/index.php'); return; }
   saveBkAddr(u);
   API.setBase(u);
   toast('已切换到备用服务器，正在重新连接…');
@@ -635,14 +674,29 @@ async function testBackup(addr, outId, btn) {
   const say = html => { if (box) box.innerHTML = html; };
   if (!u) { say('<span class="bk-bad">先填一个地址</span>'); return; }
   if (btn) { btn.disabled = true; btn.dataset.t = btn.textContent; btn.textContent = '测试中…'; }
-  const url = u + '/api/health';
+  // index.php 与 0.php 互为备选：哪个存在用哪个，省得用户自己猜文件名
+  const cands = [u];
+  if (/\/index\.php$/i.test(u)) cands.push(u.replace(/\/index\.php$/i, '/0.php'));
+  else if (/\/0\.php$/i.test(u)) cands.push(u.replace(/\/0\.php$/i, '/index.php'));
+  const url = cands[0] + '/api/health';
   const t0 = Date.now();
   say('<span class="bk-wait">正在请求 ' + escapeless(url) + ' …</span>');
   let ctl = null;
   try { ctl = new AbortController(); } catch (e) {}
   const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 8000) : 0;
   try {
-    const res = await fetch(url, { method: 'GET', cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+    let res = null, hit = cands[0], usedAlt = false, lastErr = null;
+    for (let ci = 0; ci < cands.length; ci++) {
+      hit = cands[ci];
+      try {
+        res = await fetch(hit + '/api/health', { method: 'GET', cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+        lastErr = null;
+        if (res.ok) { usedAlt = ci > 0; break; }
+      } catch (e) {
+        lastErr = e; res = null;
+      }
+    }
+    if (!res && lastErr) throw lastErr;
     if (tid) clearTimeout(tid);
     const ms = Date.now() - t0;
     const raw = (await res.text()).slice(0, 2000);
@@ -654,8 +708,15 @@ async function testBackup(addr, outId, btn) {
       if (j.groups !== undefined) parts.push('群 ' + j.groups);
       if (j.messages !== undefined) parts.push('消息 ' + j.messages);
       if (j.version) parts.push('版本 ' + escapeless(j.version));
+      const el = document.getElementById('bkUrl');
+      if (el && usedAlt) { el.value = hit; try { saveBkAddr(hit); } catch (e) {} }
       say('<span class="bk-ok">✅ 可用</span>（HTTP ' + res.status + ' · ' + ms + 'ms）' + (parts.length ? '<br>' + parts.join(' · ') : '') +
+          (usedAlt ? '<br><span class="bk-tip">注意：这个站点里文件名是 <code class="bk-code">' + escapeless(hit.split('/').pop()) + '</code>，已自动填回输入框。</span>' : '') +
           '<br><span class="bk-tip">可以直接点「用这个地址登录」。</span>');
+    } else if (res.status >= 500) {
+      say('<span class="bk-bad">❌ 主机自己出错了</span>（HTTP ' + res.status + ' · ' + ms + 'ms）<br>' +
+          '<span class="bk-tip">' + escapeless(raw.replace(/\s+/g, ' ').slice(0, 160) || '服务器没有返回内容') + '</span>' +
+          '<br><span class="bk-tip">这是主机的故障页（和环境变量无关），换台主机或等它恢复；文件传得对不对都不影响这个 5xx。</span>');
     } else {
       say('<span class="bk-bad">⚠️ 有响应但不是备用服务器</span>（HTTP ' + res.status + ' · ' + ms + 'ms）<br>' +
           '<span class="bk-tip">' + escapeless(prettyErr(raw, 160) || '返回内容无法识别') + '</span><br>' +
@@ -664,11 +725,28 @@ async function testBackup(addr, outId, btn) {
   } catch (e) {
     if (tid) clearTimeout(tid);
     const ms = Date.now() - t0;
-    const why = (e && e.name === 'AbortError') ? '超时（8 秒没有任何响应）'
-      : (e && e.name === 'TypeError') ? '连接被拒绝 / 被浏览器拦截（域名解析不到、证书不对，或跨域被拒）'
-      : ((e && e.message) || '未知错误');
+    let why = (e && e.name === 'AbortError') ? '超时（8 秒没有任何响应，主机可能挂着或很慢）'
+      : (e && e.message) || '未知错误';
+    let extra = '';
+    if (e && e.name === 'TypeError') {
+      // 再探一次：不带跨域限制地敲门，用来区分“根本连不上”和“连上了但没给 CORS 头”
+      let reached = false;
+      try {
+        await fetch(url, { method: 'GET', mode: 'no-cors', cache: 'no-store' });
+        reached = true;
+      } catch (e2) { reached = false; }
+      if (reached) {
+        why = '能连上，但服务器没给跨域(CORS)响应头，浏览器拦下了这次读取';
+        extra = '这个地址在浏览器里直接打开应该能看到 JSON；如果是老版本文件，换成新版 index.php 即可。';
+      } else {
+        why = '根本没有连上（域名解析不到 / 证书不对 / 主机返回了断连）';
+        extra = '常见情况：主机整站 503、域名没解析、或 https 证书无效。' +
+          (location.protocol === 'https:' ? ' 页面是 https，备用地址也必须 https（http 会被浏览器当混合内容拦掉）。' : '');
+      }
+    }
     say('<span class="bk-bad">❌ 连不上</span>（' + ms + 'ms）<br><span class="bk-tip">' + escapeless(why) + '</span>' +
-        '<br><span class="bk-tip">可以先在浏览器直接打开 ' + escapeless(u) + ' 看能不能看到状态页。</span>');
+        (extra ? '<br><span class="bk-tip">' + escapeless(extra) + '</span>' : '') +
+        '<br><span class="bk-tip">先在新标签直接打开 <a href="' + escapeless(u) + '" target="_blank" rel="noopener">' + escapeless(u) + '</a> —— 能看到深色状态页说明文件没问题，那问题就在跨域或证书。</span>');
   } finally {
     if (btn) { btn.disabled = false; if (btn.dataset.t) btn.textContent = btn.dataset.t; }
   }
@@ -691,12 +769,15 @@ function backToOfficial() {
 function openBackupSwitch() {
   const cur = backupAddr() || backupSaved();
   modal('备用服务器地址', `<p class="tiny muted2 mb8">填你自己那台备用服务器的地址，可以反复点「测试连接」，确认能用再切过去。没填 http 前缀会自动补 https。三种写法都行：<code>https://你的域名</code>（根目录已放 index.php）、<code>https://你的域名/index.php</code>、<code>https://你的域名/0.php</code>。</p>
-    <div class="field"><label>备用服务器地址</label><input id="bkUrl" placeholder="https://你的域名/0.php" value="${esc(cur)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    <div class="field"><label>备用服务器地址</label><input id="bkUrl" placeholder="https://你的域名/index.php" value="${esc(cur)}" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="url" oninput="bkPreview(this.value)" onblur="bkFixInput()" onchange="bkPreview(this.value)"></div>
+    <div id="bkFix" class="bk-fix"></div>
     <div id="bkOut" class="bk-out"></div>
+    <button class="btn btn-block mt8" onclick="window.open(normalizeBkAddr(document.getElementById('bkUrl').value)||'about:blank','_blank','noopener')">在浏览器里直接打开看看</button>
     <div class="row mt12"><button class="btn" onclick="testBackup(document.getElementById('bkUrl').value,'bkOut',this)">测试连接</button>
       <button class="btn btn-primary" onclick="applyBackup(document.getElementById('bkUrl').value)">用这个地址登录</button></div>
     ${onBackupServer() ? '<button class="btn btn-block mt8" onclick="backToOfficial()">切回官方服务器</button>' : ''}
     <p class="tiny muted2 mt8">小提示：以前填过的地址会记住。备用服务器是独立的一套账号，和官方不互通。</p>`);
+  setTimeout(() => { try { bkPreview(document.getElementById('bkUrl').value); } catch (e) {} }, 30);
 }
 
 /* 把平台错误页（EdgeOne 的 401/404/504 HTML）压成一句人话，别把整页 HTML 塞进卡片 */
@@ -1327,7 +1408,7 @@ function confirmBox(text, onYes) {
 
 /* ============ 登录页 ============ */
 /* 备用服务器地址内置，不在界面上展示：登录/注册页「使用备用服务器」直接用它 */
-const BACKUP_BUILTIN = 'https://lumina2.gt.tc/0.php';
+const BACKUP_BUILTIN = 'https://lumina2.gt.tc/index.php';
 function authBakRoute(on) {
   const reg = (location.hash || '').indexOf('register') >= 0;
   if (on) location.hash = reg ? '#register-bak' : '#login-bak';
