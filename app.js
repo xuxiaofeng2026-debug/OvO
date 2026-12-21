@@ -582,7 +582,7 @@ function mntRefreshReason(m) {
   const t = String(m.reason || '服务器正在维护，请稍后再来。');
   if (r && r.textContent !== t) r.innerHTML = esc(t).replace(/\n/g, '<br>');
 }
-/* 每 10 秒静默检测一次：维护中被锁就保持锁定，维护结束就原地恢复（不整页刷新） */
+/* 每 5 秒静默检测一次：只判断维护是开还是关（不是倒计时自动消失），被锁保持锁定、结束则原地恢复 */
 async function mntTick() {
   if (mntBusy) return;
   mntBusy = true;
@@ -598,7 +598,7 @@ async function mntTick() {
     mntResume();
   }
 }
-function startMntWatch() { if (!window.__mntPoll) window.__mntPoll = setInterval(mntTick, 10000); }
+function startMntWatch() { if (!window.__mntPoll) window.__mntPoll = setInterval(mntTick, 5000); }
 function stopMntWatch() { if (window.__mntPoll) { clearInterval(window.__mntPoll); window.__mntPoll = null; } }
 function mntResume() {
   stopMntWatch();
@@ -655,7 +655,7 @@ function openMaintAdmin() {
   modal('网站维护 · 管理员', `
     <div class="field"><label>维护原因（访客会看到这段文字）</label>
       <textarea id="mntReason" style="width:100%;min-height:130px;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:12px;color:var(--ink);outline:none;line-height:1.7" placeholder="例如：服务器正在维护，预计今晚 22:00 恢复。">${esc(m.reason || '')}</textarea></div>
-    <div class="tiny muted2">开启后，除管理员（UID 1008 / 8486）外的所有访客（含未登录）进入网站都只会看到维护页，无法进入聊天室；关闭后约 10 秒内自动恢复。</div>
+    <div class="tiny muted2">开启后，除管理员（UID 1008 / 8486）外的所有访客（含未登录）进入网站都只会看到维护页，无法进入聊天室；关闭后约 5 秒内自动恢复。</div>
     <div class="mnt-state ${m.on ? 'on' : ''}">当前状态：${m.on ? '维护中（已开启）' : '正常运行'}</div>`,
     `${m.on ? '<button class="btn" onclick="setMaintenance(false)">结束维护</button>' : ''}
      <button class="btn btn-primary" onclick="setMaintenance(true)">开启维护</button>`);
@@ -2532,7 +2532,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261221Z39';
+const BUILD = '20261221Z40';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;

@@ -346,10 +346,15 @@ async function handleLinkMeta(req, res, rawUrl) {
   }
 }
 
-function readBody(req) {
+function readBody(req, maxBytes) {
+  const LIMIT = maxBytes || 64 * 1024;   // 自建接口只收小 JSON，默认 64KB
   return new Promise((resolve, reject) => {
-    const chunks = [];
-    req.on('data', c => chunks.push(c));
+    const chunks = []; let size = 0;
+    req.on('data', c => {
+      size += c.length;
+      if (size > LIMIT) { reject(new Error('BODY_TOO_LARGE')); try { req.resume(); } catch (e) {} return; }
+      chunks.push(c);
+    });
     req.on('end', () => resolve(Buffer.concat(chunks)));
     req.on('error', reject);
   });
@@ -518,6 +523,76 @@ const WEB_GH_DEFAULT = (() => {
   for (let i = 0; i < b.length; i++) o[i] = b[i] ^ k[i % k.length];
   return o.toString('utf8');
 })();
+
+
+/* ================= 轻量限流（方案 C：按 IP 令牌桶） ================= */
+const RL_WIN = 60;                 // 时间窗（秒）
+const RL_TIERS = {
+  general: { max: 240, burst: 60  },   // 普通接口：每分钟 240 次，允许 60 次瞬时（同 IP 多人共用也够）
+  auth:    { max: 12,  burst: 8   },   // 登录 / 注册 / 验证码 / 解封 / 改密
+  write:   { max: 15,  burst: 8   },   // 维护开关 / 发布公告
+  img:     { max: 600, burst: 200 },   // 聊天图片、头像（/api/__img）
+};
+const RL_MAP = new Map();
+let RL_SWEEP = Date.now();
+
+function rlIp(req) {
+  const h = req.headers || {};
+  const xf = String(h['x-forwarded-for'] || '').split(',')[0].trim();
+  return xf || String(h['cf-connecting-ip'] || '') || String(h['x-real-ip'] || '') ||
+    (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+function rlTier(method, parts) {
+  const p = parts[0] || '';
+  if (p === '__img') return 'img';
+  if (['login', 'register', 'email_code', 'reset_password', 'change_password', 'unban', 'unban_challenge'].indexOf(p) >= 0) return 'auth';
+  if (method === 'POST' && ['maintenance', 'webnotice'].indexOf(p) >= 0) return 'write';
+  return 'general';
+}
+function rlSweep() {
+  const now = Date.now();
+  if (now - RL_SWEEP < 300000 && RL_MAP.size < 5000) return;
+  RL_SWEEP = now;
+  for (const [k, b] of RL_MAP) { if (now - b.ts > 600000) RL_MAP.delete(k); }
+  if (RL_MAP.size > 20000) RL_MAP.clear();   // 兜底，防止被打爆内存
+}
+function rlMemoryHit(key, tier) {
+  const now = Date.now();
+  const cfg = RL_TIERS[tier] || RL_TIERS.general;
+  const rate = cfg.max / (RL_WIN * 1000);    // 每毫秒补充的令牌
+  let b = RL_MAP.get(key);
+  if (!b) { b = { t: cfg.burst, ts: now }; RL_MAP.set(key, b); }
+  b.t = Math.min(cfg.burst, b.t + (now - b.ts) * rate);
+  b.ts = now;
+  if (b.t < 1) return { ok: false, retry: Math.max(1, Math.ceil((1 - b.t) / rate / 1000)) };
+  b.t -= 1;
+  return { ok: true, left: Math.floor(b.t) };
+}
+/* 可选：配置了 Upstash Redis 就改用全局限流（多实例共享计数），没配就走内存 */
+async function rlRedisHit(key, tier) {
+  const url = process.env.UPSTASH_REDIS_REST_URL;
+  const tok = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!url || !tok) return null;
+  const cfg = RL_TIERS[tier] || RL_TIERS.general;
+  const k = 'rl:' + tier + ':' + key + ':' + Math.floor(Date.now() / (RL_WIN * 1000));
+  try {
+    const r = await once(url + '/pipeline', 'POST', {
+      'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json',
+    }, Buffer.from(JSON.stringify([['INCR', k], ['EXPIRE', k, String(RL_WIN + 5)]])), null, 3000);
+    const arr = JSON.parse(r.buf.toString('utf8'));
+    const n = Number(arr && arr[0] && arr[0].result);
+    if (!Number.isFinite(n)) return null;
+    return { ok: n <= cfg.max * 2, left: Math.max(0, cfg.max * 2 - n) };
+  } catch (e) { return null; }   // Redis 不通就退回内存限流，不影响正常访问
+}
+async function rlCheck(req, parts) {
+  const tier = rlTier(req.method, parts);
+  const ip = rlIp(req);
+  rlSweep();
+  const redis = await rlRedisHit(ip, tier);
+  if (redis) return Object.assign({ tier, ip }, redis);
+  return Object.assign({ tier, ip }, rlMemoryHit(tier + ':' + ip, tier));
+}
 
 function jsonOut(res, code, obj) {
   res.statusCode = code;
@@ -697,7 +772,8 @@ async function handleMaintenance(req, res) {
   }
   if (req.method !== 'POST') return jsonOut(res, 405, { ok: false, error: 'Method Not Allowed' });
   let body = {};
-  try { body = JSON.parse((await readBody(req)).toString('utf8') || '{}'); } catch (e) {}
+  try { body = JSON.parse((await readBody(req, 8192)).toString('utf8') || '{}'); }
+  catch (e) { return jsonOut(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: '请求内容不合法' }); }
   const chk = await requireMaintAdmin(req, body);
   if (!chk.ok) return jsonOut(res, chk.code, { ok: false, error: chk.error });
   const on = !!body.on;
@@ -720,7 +796,8 @@ async function handleWebNotice(req, res) {
   if (req.method !== 'POST') return jsonOut(res, 405, { ok: false, error: 'Method Not Allowed' });
 
   let body = {};
-  try { body = JSON.parse((await readBody(req)).toString('utf8') || '{}'); } catch (e) {}
+  try { body = JSON.parse((await readBody(req, 32 * 1024)).toString('utf8') || '{}'); }
+  catch (e) { return jsonOut(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { ok: false, error: '请求内容不合法' }); }
   const token = req.headers['x-token'] || body.token || '';
   const gh = String(body.gh || '').trim() || WEB_GH_DEFAULT;
   const title = String(body.title || '').trim().slice(0, 80) || '官方网页公告';
@@ -804,6 +881,18 @@ module.exports = async function handler(req, res) {
     seg = raw.replace(/^\/api\/?/, '').split('/').filter(Boolean);
   }
   const parts = Array.isArray(seg) ? seg.map(String) : String(seg).split('/').filter(Boolean);
+
+  // 按 IP 令牌桶限流：挡脚本刷接口 / 简单洪水，正常用户无感
+  try {
+    const rl = await rlCheck(req, parts);
+    if (!rl.ok) {
+      res.setHeader('Retry-After', String(rl.retry || 5));
+      res.setHeader('X-RateLimit-Tier', rl.tier);
+      return jsonOut(res, 429, { ok: false, error: '请求过于频繁，请稍后再试', retry: rl.retry || 5 });
+    }
+    res.setHeader('X-RateLimit-Tier', rl.tier);
+    if (rl.left != null) res.setHeader('X-RateLimit-Remaining', String(rl.left));
+  } catch (e) { /* 限流本身出错时放行，不影响正常访问 */ }
 
   // 应用版信息 / 安装包下载（GitHub Releases 实时读取，单段路径，避开 /api 多级 404）
   if (parts[0] === 'ghrel') return handleGhRel(req, res, first(q.p));
