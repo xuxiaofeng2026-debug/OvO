@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>COVEPVP · 资讯管理</title>
+<style>
+:root{--bg:#080a0e;--panel:#121722;--line:rgba(255,255,255,.09);--ink:#eef2f8;--muted:#8c94a6;--acc:#ffb400;--ok:#37d67a;--bad:#ff5f57}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:760px;margin:0 auto;padding:22px 16px 60px}
+h1{font-size:20px;margin:6px 0 4px}
+.sub{color:var(--muted);font-size:13px;line-height:1.7;margin-bottom:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:14px;margin:0 0 12px;letter-spacing:.5px}
+.card h2 span{color:var(--acc)}
+.step{display:inline-flex;width:20px;height:20px;border-radius:6px;background:rgba(255,180,0,.14);color:var(--acc);font-size:12px;align-items:center;justify-content:center;margin-right:7px;font-weight:700}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 6px}
+input,textarea,select{width:100%;background:#0d1219;border:1px solid var(--line);border-radius:10px;padding:11px 12px;color:var(--ink);font-size:14px;outline:none;font-family:inherit}
+input:focus,textarea:focus,select:focus{border-color:rgba(255,180,0,.5)}
+textarea{min-height:110px;line-height:1.7;resize:vertical}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:#151b26;color:#e8edf6;padding:11px 18px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;transition:.16s}
+.btn:hover{transform:translateY(-1px)}
+.btn-pr{background:linear-gradient(135deg,var(--acc),#ff6a00);color:#14100a;border:0}
+.btn:disabled{opacity:.5;transform:none;cursor:not-allowed}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.st{font-size:12.5px;margin-top:10px;padding:10px 12px;border-radius:9px;line-height:1.7;display:none}
+.st.ok{display:block;background:rgba(55,214,122,.1);border:1px solid rgba(55,214,122,.3);color:#8ff0b4}
+.st.bad{display:block;background:rgba(255,95,87,.1);border:1px solid rgba(255,95,87,.3);color:#ffb1ad}
+.st.info{display:block;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--muted)}
+.item{border-bottom:1px dashed var(--line);padding:10px 0;font-size:13px;display:flex;gap:10px;align-items:flex-start}
+.item:last-child{border-bottom:0}
+.item b{font-weight:600}
+.item .x{margin-left:auto;color:var(--bad);cursor:pointer;font-size:12px;flex:0 0 auto}
+.tip{font-size:11.5px;color:#6d7587;line-height:1.8;margin-top:8px}
+.back{font-size:13px;color:var(--muted);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="index.html">← 返回官网</a>
+  <h1>资讯管理 · 上传</h1>
+  <div class="sub">只有持有 <b>ZCR 文件夹</b> 的设备（管理员手机）才能发布。两步校验：先选手机存储里的 ZCR 目录，再填管理口令。</div>
+
+  <div class="card">
+    <h2><span class="step">1</span>校验设备：选择手机存储中的 ZCR 文件夹</h2>
+    <input type="file" id="zcrPick" webkitdirectory directory multiple style="display:none">
+    <button class="btn" id="zcrBtn">选择 ZCR 文件夹</button>
+    <div class="st" id="zcrSt"></div>
+    <div class="tip">安卓：在文件选择器里进入「内部存储」，选中名为 <b>ZCR</b> 的文件夹并点“允许/选择”。只要选中的目录或其中任意文件路径以 ZCR 开头即视为通过。</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">2</span>管理口令</h2>
+    <label>口令</label>
+    <input id="code" type="password" placeholder="默认 ZCR-2026">
+    <div class="st" id="codeSt"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">3</span>发布资讯</h2>
+    <label>标题</label>
+    <input id="t" placeholder="例如：版本 1.0.1 更新说明">
+    <div class="row">
+      <div style="flex:1;min-width:130px"><label>分类</label>
+        <select id="tag"><option>公告</option><option>更新</option><option>赛事</option><option>活动</option></select></div>
+      <div style="flex:1;min-width:130px"><label>日期</label><input id="d" type="date"></div>
+    </div>
+    <label>摘要（列表里显示的两行字）</label>
+    <textarea id="s" style="min-height:80px" placeholder="一句话说清这条资讯的重点"></textarea>
+    <div class="row">
+      <button class="btn btn-pr" id="pub">发布到官网</button>
+      <button class="btn" id="copy">复制 JSON</button>
+    </div>
+    <div class="st" id="pubSt"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">4</span>发布通道（GitHub 令牌，只存本机）</h2>
+    <label>Personal Access Token（需对该仓库有 contents 写权限）</label>
+    <input id="pat" type="password" placeholder="ghp_... 或 github_pat_...">
+    <div class="tip">令牌只保存在这台手机的浏览器本地（localStorage），不会上传到任何第三方。没有令牌也可以用「复制 JSON」把内容发给站长手动提交。</div>
+    <div class="st" id="patSt"></div>
+  </div>
+
+  <div class="card">
+    <h2>现有资讯（点 × 可删除）</h2>
+    <div id="list" class="tip">读取中…</div>
+  </div>
+</div>
+
+<script>
+const REPO = 'xuxiaofeng2026-debug/OvO';                                  /* 资讯写进主站仓库 */
+const PATH = 'COVEPVP/news.json';
+const RAW = 'https://raw.githubusercontent.com/' + REPO + '/main/' + PATH;
+const CODE = 'ZCR-2026';   // ← 管理口令，改这里即可
+const $ = s => document.querySelector(s);
+let zcrOK = false, NEWS = [];
+
+const st = (el, cls, txt) => { el.className = 'st ' + cls; el.textContent = txt; };
+
+/* ① ZCR 文件夹校验 */
+$('#zcrBtn').onclick = () => $('#zcrPick').click();
+$('#zcrPick').onchange = e => {
+  const fs = [...(e.target.files || [])];
+  const root = fs.length ? (fs[0].webkitRelativePath || fs[0].name).split('/')[0] : '';
+  zcrOK = root.toUpperCase() === 'ZCR' || fs.some(f => (f.webkitRelativePath || '').toUpperCase().startsWith('ZCR/'));
+  if (zcrOK) st($('#zcrSt'), 'ok', '✓ 已识别 ZCR 文件夹（' + fs.length + ' 个文件），这台设备可以发布。');
+  else st($('#zcrSt'), 'bad', '✗ 选中的不是 ZCR 文件夹（当前：' + (root || '未选择') + '），请重新选择内部存储里的 ZCR 目录。');
+};
+
+/* ② 口令 */
+$('#code').oninput = e => {
+  const ok = e.target.value.trim() === CODE;
+  st($('#codeSt'), ok ? 'ok' : 'info', ok ? '✓ 口令正确' : '口令不正确时无法发布');
+};
+
+/* 读取现有资讯 */
+async function load(){
+  try {
+    const r = await fetch(RAW + '?t=' + Date.now(), { cache:'no-store' });
+    const j = await r.json();
+    NEWS = Array.isArray(j) ? j : (j.items || []);
+  } catch (e) { NEWS = []; }
+  render();
+}
+function render(){
+  $('#list').innerHTML = NEWS.length ? NEWS.map((n, i) =>
+    `<div class="item"><div><b>${esc(n.title)}</b><div class="tip" style="margin-top:3px">${esc(n.tag||'')} · ${esc(n.date||'')}</div></div><span class="x" data-i="${i}">×</span></div>`
+  ).join('') : '还没有资讯。';
+  document.querySelectorAll('#list .x').forEach(x => x.onclick = () => { NEWS.splice(+x.dataset.i, 1); render(); });
+}
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ③ 组装 + 发布 */
+function draft(){
+  const title = $('#t').value.trim();
+  if (!title) { st($('#pubSt'), 'bad', '标题不能为空'); return null; }
+  return { title, tag: $('#tag').value, date: $('#d').value || new Date().toISOString().slice(0,10), summary: $('#s').value.trim() };
+}
+$('#copy').onclick = async () => {
+  const n = draft(); if (!n) return;
+  const json = JSON.stringify([n, ...NEWS], null, 2);
+  try { await navigator.clipboard.writeText(json); st($('#pubSt'), 'ok', '✓ 已复制完整 news.json（连同已有资讯），可直接提交给站长。'); }
+  catch (e) { st($('#pubSt'), 'info', json); }
+};
+
+$('#pub').onclick = async () => {
+  if (!zcrOK) return st($('#pubSt'), 'bad', '请先完成第 1 步：选择 ZCR 文件夹');
+  if ($('#code').value.trim() !== CODE) return st($('#pubSt'), 'bad', '管理口令不正确');
+  const n = draft(); if (!n) return;
+  const pat = $('#pat').value.trim() || localStorage.getItem('cove_pat') || '';
+  if (!pat) return st($('#pubSt'), 'bad', '缺少 GitHub 令牌：填在第 4 步，或改用「复制 JSON」');
+  localStorage.setItem('cove_pat', pat);
+  const btn = $('#pub'); btn.disabled = true; btn.textContent = '发布中…';
+  try {
+    const list = [n, ...NEWS];
+    // 取当前文件 sha
+    let sha = '';
+    const gr = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + PATH, { headers: { Authorization:'Bearer ' + pat, Accept:'application/vnd.github+json' } });
+    if (gr.ok) sha = (await gr.json()).sha || '';
+    const body = { message: '资讯：' + n.title, content: btoa(unescape(encodeURIComponent(JSON.stringify(list, null, 2)))), branch: 'main' };
+    if (sha) body.sha = sha;
+    const pr = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + PATH, {
+      method:'PUT', headers:{ Authorization:'Bearer ' + pat, Accept:'application/vnd.github+json', 'Content-Type':'application/json' }, body: JSON.stringify(body)
+    });
+    const pj = await pr.json();
+    if (!pr.ok) throw new Error(pj.message || ('HTTP ' + pr.status));
+    NEWS = list; render();
+    st($('#pubSt'), 'ok', '✓ 已发布，约 1 分钟后官网生效（GitHub Pages 有缓存）。');
+    $('#t').value = ''; $('#s').value = '';
+  } catch (e) {
+    st($('#pubSt'), 'bad', '发布失败：' + e.message);
+  } finally { btn.disabled = false; btn.textContent = '发布到官网'; }
+};
+
+$('#d').value = new Date().toISOString().slice(0,10);
+const savedPat = localStorage.getItem('cove_pat'); if (savedPat) { $('#pat').value = savedPat; st($('#patSt'), 'info', '已从本机读取上次的令牌'); }
+load();
+</script>
+</body>
+</html>
