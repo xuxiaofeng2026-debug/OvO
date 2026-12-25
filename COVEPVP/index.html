@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>COVEPVP · 战术竞技官方网站</title>
+<meta name="description" content="COVEPVP 官方网站：全新战术竞技射击游戏，百人空降，唯一直面生存。最新资讯、版本下载、赛事动态。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23ffb400'/><text x='16' y='22' font-size='14' font-weight='700' text-anchor='middle' fill='%230b0e13' font-family='Arial'>C</text></svg>">
+<style>
+:root{
+  --bg:#080a0e; --bg2:#0e1219; --panel:#121722; --line:rgba(255,255,255,.08);
+  --ink:#eef2f8; --muted:#8c94a6; --acc:#ffb400; --acc2:#ff6a00; --ok:#37d67a;
+  --max:1180px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased; overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 18px}
+
+/* ---------- 顶栏 ---------- */
+.hd{position:sticky;top:0;z-index:60;background:rgba(8,10,14,.82);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.hd-in{display:flex;align-items:center;gap:18px;height:60px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;letter-spacing:.5px;font-size:18px;flex:0 0 auto}
+.logo i{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:grid;place-items:center;color:#0b0e13;font-style:normal;font-size:14px;font-weight:900}
+.logo span{background:linear-gradient(90deg,#fff,#c9d2e3);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nav{display:flex;gap:4px;margin-left:8px}
+.nav a{padding:8px 12px;border-radius:8px;font-size:14px;color:#c3cad8;transition:.15s}
+.nav a:hover{background:rgba(255,255,255,.06);color:#fff}
+.nav a.on{color:var(--acc)}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;background:#11161f;border:1px solid var(--line);border-radius:10px;padding:7px 11px;min-width:190px;transition:.2s}
+.search:focus-within{border-color:rgba(255,180,0,.55);box-shadow:0 0 0 3px rgba(255,180,0,.10)}
+.search svg{flex:0 0 auto;opacity:.6}
+.search input{background:none;border:0;outline:none;color:var(--ink);font-size:13px;width:100%}
+.search input::placeholder{color:#616a7c}
+.burger{display:none;background:none;border:1px solid var(--line);color:#fff;border-radius:9px;padding:7px 10px;font-size:16px}
+
+/* ---------- 首屏 ---------- */
+.hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.hero::before{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(900px 420px at 78% 8%,rgba(255,106,0,.20),transparent 62%),
+    radial-gradient(700px 380px at 12% 96%,rgba(255,180,0,.13),transparent 60%),
+    linear-gradient(180deg,#0d1219,#080a0e 78%);
+}
+.hero::after{
+  content:"";position:absolute;inset:0;opacity:.30;
+  background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);
+  background-size:44px 44px;
+  mask-image:linear-gradient(180deg,#000,transparent 78%);
+}
+.hero-in{position:relative;z-index:2;padding:64px 0 58px}
+.kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:2px;color:var(--acc);border:1px solid rgba(255,180,0,.35);background:rgba(255,180,0,.07);padding:6px 12px;border-radius:999px}
+.kicker i{width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc);animation:pulse 1.8s infinite}
+@keyframes pulse{50%{opacity:.35}}
+h1.title{font-size:clamp(44px,8vw,86px);line-height:.95;margin:18px 0 0;font-weight:900;letter-spacing:-2px;
+  background:linear-gradient(180deg,#fff 30%,#8e97a8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{font-size:clamp(15px,2.4vw,19px);color:#b9c1d1;margin-top:14px;letter-spacing:1px}
+.sub b{color:var(--acc);font-weight:700}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#151b26;color:#e8edf6;
+  padding:13px 22px;border-radius:11px;font-size:15px;font-weight:600;cursor:pointer;transition:.18s}
+.btn:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.2)}
+.btn-pr{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#14100a;border:0;box-shadow:0 8px 26px rgba(255,140,0,.28)}
+.btn-pr:hover{box-shadow:0 10px 32px rgba(255,140,0,.4)}
+.stats{display:flex;gap:30px;margin-top:38px;flex-wrap:wrap}
+.stat b{display:block;font-size:24px;font-weight:800;color:#fff}
+.stat span{font-size:12px;color:var(--muted);letter-spacing:1px}
+
+/* ---------- 通用区块 ---------- */
+.sec{padding:54px 0}
+.sec-hd{display:flex;align-items:flex-end;gap:14px;margin-bottom:22px}
+.sec-hd h2{margin:0;font-size:23px;letter-spacing:.5px}
+.sec-hd h2::before{content:"";display:inline-block;width:4px;height:17px;background:var(--acc);border-radius:2px;margin-right:10px;vertical-align:-2px}
+.sec-hd .more{margin-left:auto;font-size:13px;color:var(--muted)}
+.sec-hd .more:hover{color:var(--acc)}
+
+/* ---------- 资讯 ---------- */
+.news-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:linear-gradient(180deg,var(--panel),#0e131c);border:1px solid var(--line);border-radius:14px;overflow:hidden;transition:.2s;display:flex;flex-direction:column}
+.card:hover{border-color:rgba(255,180,0,.35);transform:translateY(-2px)}
+.card .thumb{height:132px;background:linear-gradient(135deg,#1b2534,#0d131c);position:relative;overflow:hidden}
+.card .thumb::after{content:"";position:absolute;inset:0;background:
+  repeating-linear-gradient(135deg,rgba(255,255,255,.045) 0 2px,transparent 2px 9px)}
+.card .thumb.alt{background:linear-gradient(135deg,#2a1f14,#141017)}
+.card .tag{position:absolute;left:10px;top:10px;z-index:2;font-size:11px;padding:4px 9px;border-radius:6px;background:rgba(255,180,0,.15);color:var(--acc);border:1px solid rgba(255,180,0,.3)}
+.card .body{padding:14px 15px 16px;display:flex;flex-direction:column;gap:8px;flex:1}
+.card h3{margin:0;font-size:15.5px;line-height:1.5}
+.card p{margin:0;font-size:13px;color:var(--muted);line-height:1.65;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .meta{margin-top:auto;font-size:11.5px;color:#6b7387;display:flex;gap:10px}
+
+/* ---------- 下载 ---------- */
+.dl-box{background:linear-gradient(135deg,#121822,#0b0f16);border:1px solid var(--line);border-radius:16px;padding:22px}
+.dl-row{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px dashed var(--line)}
+.dl-row:last-child{border-bottom:0}
+.dl-ic{width:42px;height:42px;border-radius:11px;background:rgba(255,180,0,.1);border:1px solid rgba(255,180,0,.25);display:grid;place-items:center;color:var(--acc);font-size:18px;flex:0 0 auto}
+.dl-main{min-width:0}
+.dl-main b{display:block;font-size:14.5px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-main span{font-size:12px;color:var(--muted)}
+.dl-row .btn{margin-left:auto;padding:9px 16px;font-size:13px;flex:0 0 auto}
+.empty{color:var(--muted);font-size:13px;padding:18px 4px;line-height:1.8}
+
+/* ---------- 页脚 ---------- */
+footer{border-top:1px solid var(--line);padding:30px 0 44px;color:#6d7587;font-size:12.5px;line-height:1.9}
+footer .fl{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px}
+footer a:hover{color:var(--acc)}
+.disclaim{color:#565e6f;margin-top:8px}
+
+@media(max-width:760px){
+  .nav{display:none}
+  .burger{display:block;margin-left:auto}
+  .search{order:3;margin-left:0;min-width:0;flex:1;display:none}
+  .search.show{display:flex}
+  .hero-in{padding:44px 0 40px}
+  .stats{gap:20px}
+  .sec{padding:38px 0}
+}
+</style>
+</head>
+<body>
+
+<header class="hd">
+  <div class="wrap hd-in">
+    <a class="logo" href="#top"><i>C</i><span>COVEPVP</span></a>
+    <nav class="nav">
+      <a href="#top" class="on">首页</a>
+      <a href="#news">资讯</a>
+      <a href="#download">下载</a>
+      <a href="#about">游戏介绍</a>
+    </nav>
+    <div class="search" id="searchBox">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="搜索资讯 / 版本 / 赛事" autocomplete="off">
+    </div>
+    <button class="burger" id="burger" aria-label="搜索">⌕</button>
+  </div>
+</header>
+
+<section class="hero" id="top">
+  <div class="wrap hero-in">
+    <span class="kicker"><i></i>SEASON 01 · 现已开启</span>
+    <h1 class="title">COVEPVP</h1>
+    <div class="sub">百人空降，<b>唯一直面生存</b>。全新战术竞技射击，落地成盒还是吃鸡封神，只在一念之间。</div>
+    <div class="cta">
+      <a class="btn btn-pr" href="#download">立即下载</a>
+      <a class="btn" href="#news">查看更新公告</a>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>100</b><span>单局人数</span></div>
+      <div class="stat"><b>8×8</b><span>公里战场</span></div>
+      <div class="stat"><b>24</b><span>种枪械</span></div>
+      <div class="stat"><b>∞</b><span>战术可能</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="news">
+  <div class="wrap">
+    <div class="sec-hd"><h2>最新资讯</h2><a class="more" href="#download">版本下载 →</a></div>
+    <div class="news-grid" id="newsGrid"></div>
+    <div class="empty" id="newsEmpty" style="display:none">没有匹配的资讯，换个关键词试试。</div>
+  </div>
+</section>
+
+<section class="sec" id="download" style="background:linear-gradient(180deg,#0a0d12,#0d1219)">
+  <div class="wrap">
+    <div class="sec-hd"><h2>游戏下载</h2><span class="more" id="dlCount"></span></div>
+    <div class="dl-box" id="dlBox"><div class="empty">正在读取安装包…</div></div>
+    <div class="empty" style="padding-top:14px">安装包由官方仓库统一发布，列表会自动同步最新版本；下载后请核对文件大小与版本号。</div>
+  </div>
+</section>
+
+<section class="sec" id="about">
+  <div class="wrap">
+    <div class="sec-hd"><h2>游戏介绍</h2></div>
+    <div class="news-grid">
+      <div class="card"><div class="thumb"></div><div class="body"><h3>战术竞技 · 百人对决</h3><p>从万米高空选择落点，搜集物资、改装枪械，在不断收缩的安全区里活到最后一人。</p></div></div>
+      <div class="card"><div class="thumb alt"></div><div class="body"><h3>载具与地形</h3><p>吉普、摩托、快艇，公路、山地、海岛，用载具把战场变成你的主场。</p></div></div>
+      <div class="card"><div class="thumb"></div><div class="body"><h3>组队开黑</h3><p>四人小队语音协同，救援、架枪、封烟，配合才是唯一的硬通货。</p></div></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="fl"><a href="#top">首页</a><a href="#news">资讯</a><a href="#download">下载</a><a href="#about">介绍</a><a href="admin.html">管理</a></div>
+    <div>© 2026 COVEPVP · 本站为游戏展示与下载站点，与任何第三方商标无关。</div>
+    <div class="disclaim">安装包仅从官方仓库发布，请勿从其它渠道下载，以免安装被篡改的版本。</div>
+  </div>
+</footer>
+
+<script>
+const REPO = 'xuxiaofeng2026-debug/FPSPVP';            /* 安装包所在仓库 */
+const RAW  = 'https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/';  /* 资讯跟官网一起放在主站仓库 */
+let NEWS = [];
+
+const $ = s => document.querySelector(s);
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate = t => { const d = t ? new Date(t) : null; if (!d || isNaN(d)) return ''; const p=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; };
+const fmtSize = b => { if (!b) return ''; const u=['B','KB','MB','GB']; let i=0,n=b; while(n>=1024&&i<u.length-1){n/=1024;i++;} return n.toFixed(n<10?1:0)+' '+u[i]; };
+
+/* ---------- 资讯 ---------- */
+async function loadNews(){
+  try{
+    const r = await fetch(RAW + 'news.json?t=' + Date.now(), { cache:'no-store' });
+    if (r.ok) { const j = await r.json(); NEWS = Array.isArray(j) ? j : (j.items || []); }
+  }catch(e){}
+  if (!NEWS.length) NEWS = [
+    { title:'COVEPVP 首测开启公告', tag:'公告', date:'2026-12-22', summary:'抢先体验版本开放下载，包含海岛、雪地两张地图与 24 种枪械，欢迎反馈问题。' },
+    { title:'版本 1.0.0 更新说明', tag:'更新', date:'2026-12-22', summary:'优化跳伞落点判定、修复载具穿模、新增四人小队语音与战绩面板。' }
+  ];
+  renderNews();
+}
+function renderNews(){
+  const q = ($('#q').value || '').trim().toLowerCase();
+  const list = NEWS.filter(n => !q || (n.title + n.summary + (n.tag||'')).toLowerCase().includes(q));
+  $('#newsGrid').innerHTML = list.map((n, i) => `
+    <article class="card" data-i="${i}">
+      <div class="thumb ${i % 2 ? 'alt' : ''}"><span class="tag">${esc(n.tag || '资讯')}</span></div>
+      <div class="body">
+        <h3>${esc(n.title)}</h3>
+        <p>${esc(n.summary || '')}</p>
+        <div class="meta"><span>${esc(fmtDate(n.date))}</span></div>
+      </div>
+    </article>`).join('');
+  $('#newsEmpty').style.display = list.length ? 'none' : 'block';
+  document.querySelectorAll('#newsGrid .card').forEach(el => {
+    el.onclick = () => { const n = list[+el.dataset.i]; if (n) alert(n.title + '\n\n' + (n.summary || '') + '\n\n' + fmtDate(n.date)); };
+  });
+}
+$('#q').addEventListener('input', () => { renderNews(); loadDownload(); });
+$('#burger').onclick = () => $('#searchBox').classList.toggle('show');
+
+/* ---------- 下载：读仓库 Releases ---------- */
+async function loadDownload(){
+  const box = $('#dlBox');
+  let assets = [];
+  try{
+    const r = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=5', { headers: { 'Accept':'application/vnd.github+json' } });
+    if (r.ok) {
+      const rels = await r.json();
+      for (const rel of (Array.isArray(rels) ? rels : [])) {
+        for (const a of (rel.assets || [])) {
+          if (/\.(apk|apks|xapk|exe|zip)$/i.test(a.name)) assets.push({ name:a.name, size:a.size, url:a.browser_download_url, date:rel.published_at, tag:rel.tag_name });
+        }
+      }
+    }
+  }catch(e){}
+  if (!assets.length){
+    box.innerHTML = '<div class="empty">官方仓库暂未发布安装包。<br>发布 Release（附件为 .apk）后，这里会自动出现下载按钮，无需改代码。</div>';
+    $('#dlCount').textContent = '';
+    return;
+  }
+  const q = ($('#q').value || '').trim().toLowerCase();
+  const list = q ? assets.filter(a => a.name.toLowerCase().includes(q)) : assets;
+  $('#dlCount').textContent = list.length + ' 个安装包';
+  box.innerHTML = list.map(a => `
+    <div class="dl-row">
+      <div class="dl-ic">${/\.apk$/i.test(a.name) ? '📱' : '💻'}</div>
+      <div class="dl-main"><b>${esc(a.name)}</b><span>${esc(a.tag || '')} · ${esc(fmtSize(a.size))} · ${esc(fmtDate(a.date))}</span></div>
+      <a class="btn btn-pr" href="${esc(a.url)}" target="_blank" rel="noopener">下载</a>
+    </div>`).join('');
+}
+
+loadNews().then(loadDownload);
+</script>
+</body>
+</html>
