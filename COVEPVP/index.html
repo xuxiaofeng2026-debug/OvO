@@ -254,8 +254,10 @@ $('#burger').onclick = () => $('#searchBox').classList.toggle('show');
 async function loadDownload(){
   const box = $('#dlBox');
   let assets = [];
+  let fetchOk = true;
   try{
     const r = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=5', { headers: { 'Accept':'application/vnd.github+json' } });
+    if (!r.ok) fetchOk = false;
     if (r.ok) {
       const rels = await r.json();
       for (const rel of (Array.isArray(rels) ? rels : [])) {
@@ -264,7 +266,13 @@ async function loadDownload(){
         }
       }
     }
-  }catch(e){}
+  }catch(e){ fetchOk = false; }
+  if (!fetchOk){
+    box.innerHTML = '<div class="empty">接口暂时被限流，可直接去官方仓库下载：<br>'
+      + '<a class="btn btn-pr" style="display:inline-block;margin-top:12px" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener">打开 GitHub 下载页</a></div>';
+    $('#dlCount').textContent = '';
+    return;
+  }
   if (!assets.length){
     box.innerHTML = '<div class="empty">官方仓库暂未发布安装包。<br>发布 Release（附件为 .apk）后，这里会自动出现下载按钮，无需改代码。</div>';
     $('#dlCount').textContent = '';
