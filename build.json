@@ -1,6 +1,6 @@
 {
-  "build": "20261222Z73",
-  "time": "2026-12-25T17:10:00+08:00",
+  "build": "20261225Z74",
+  "time": "2026-12-25T21:55:00+08:00",
   "name": "OVO 网页版",
-  "note": "官网挪到主站子路径 /COVEPVP（资讯读 OvO/COVEPVP/news.json，安装包读 FPSPVP 仓库 Release）；Z72 的维护记录与专属功能三保留"
+  "note": "COVEPVP 新增网页试玩与双地图（海岛前哨/沙漠遗迹）；FPSPVP 上传 Three.js 工程并替换为 JS 检查"
 }
