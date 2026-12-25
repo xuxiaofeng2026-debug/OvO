@@ -163,7 +163,20 @@ async function handleMaintenance(request) {
   } catch (e) {
     return json({ ok: false, code: 503, msg: String(e.message || e) }, 503);
   }
+  // 留一条历史（失败不影响开关本身）
+  try {
+    const oldLog = await ghRead('maintenance-log.json');
+    const list = Array.isArray(oldLog) ? oldLog : [];
+    list.unshift(obj);
+    await ghWrite('maintenance-log.json', list.slice(0, 60), '维护记录 +1');
+  } catch (e) {}
   return json({ ok: true, on: obj.on, reason: obj.reason, time: obj.time, until: obj.until || '' });
+}
+
+async function handleMaintenanceLog(request) {
+  if (request.method !== 'GET') return json({ ok: false, msg: 'method not allowed' }, 405);
+  const v = await ghRead('maintenance-log.json');
+  return json({ ok: true, list: Array.isArray(v) ? v : [] });
 }
 
 async function handleWebNotice(request) {
@@ -307,6 +320,7 @@ export async function onRequest(context) {
   const path = u.pathname;
   if (request.method === 'OPTIONS') return new Response('', { status: 204, headers: CORS });
   if (path === '/api/maintenance') return handleMaintenance(request);
+  if (path === '/api/maintenance_log') return handleMaintenanceLog(request);
   if (path === '/api/webnotice') return handleWebNotice(request);
   if (path === '/api/srvdiag') return handleDiag();
   return forward(request, path, u.search);
