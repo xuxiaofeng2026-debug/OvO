@@ -393,6 +393,19 @@ function maint_get(): array {
     }
     return $j;
 }
+function maint_hist_file(): string { global $DATA_DIR; return $DATA_DIR . '/maintenance_history.json'; }
+function maint_hist_all(): array {
+    $f = maint_hist_file();
+    if (!is_file($f)) return [];
+    $j = json_decode((string)@file_get_contents($f), true);
+    return is_array($j) ? $j : [];
+}
+function maint_hist_add(array $rec): void {
+    $list = maint_hist_all();
+    array_unshift($list, $rec);
+    if (count($list) > 60) $list = array_slice($list, 0, 60);
+    @file_put_contents(maint_hist_file(), json_encode($list, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+}
 function maint_set(bool $on, string $reason, int $by, string $until = ''): array {
     $j = ['on' => $on, 'reason' => $reason, 'time' => date('c'), 'by' => $by];
     if ($until !== '') {
@@ -400,6 +413,8 @@ function maint_set(bool $on, string $reason, int $by, string $until = ''): array
         if ($ts !== false) $j['until'] = date('c', $ts);
     }
     @file_put_contents(maint_file(), json_encode($j, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+    /* 每次开/关都留一条历史，供「专属功能三」回看当时的维护界面 */
+    maint_hist_add($j);
     return $j;
 }
 
@@ -514,6 +529,11 @@ case '/gate': {
     $u = auth();
     if (!empty($m['on']) && !is_admin($u)) out(['ok' => true, 'locked' => 1, 'text' => $m['reason'] ?: '服务器维护中']);
     ok(['locked' => 0]);
+}
+
+case '/maintenance_log': {
+    if ($method !== 'GET') fail('method not allowed', 405);
+    ok(['list' => maint_hist_all()]);
 }
 
 case '/maintenance': {
