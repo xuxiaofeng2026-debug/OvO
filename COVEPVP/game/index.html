@@ -2146,9 +2146,7 @@
       b.onclick = function () {
         var m = b.getAttribute('data-map');
         try { localStorage.setItem('cove_map', m); } catch (e) {}
-        var u = new URLSearchParams(location.search);
-        u.set('map', m);
-        location.search = u.toString();
+        location.reload();
       };
     });
     $('practiceBtn').onclick = beginPractice;
