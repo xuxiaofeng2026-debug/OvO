@@ -619,6 +619,33 @@ async function fetchMaintenance(force) {
   return null;
 }
 let MNT_AT = 0, MNT_VAL = null;
+/* 维护历史：专属功能三用来回看“当时那一次”维护的界面到底长什么样 */
+async function fetchMaintLog() {
+  const srcs = [];
+  try { if (API.getBase()) srcs.push(API.href('/api/maintenance_log?t=' + Date.now())); } catch (e) {}
+  srcs.push('/api/maintenance_log?t=' + Date.now());
+  srcs.push('https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/maintenance-log.json?t=' + Date.now());
+  if (!onBackupServer()) srcs.push('./index.php?p=maintenance_log&t=' + Date.now());
+  for (const u of srcs) {
+    try {
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const tid = ctl ? setTimeout(() => { try { ctl.abort(); } catch (e) {} }, 6000) : 0;
+      const r = await fetch(u, { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+      if (tid) clearTimeout(tid);
+      if (!r.ok) continue;
+      const j = await r.json();
+      const list = Array.isArray(j) ? j : (j && Array.isArray(j.list) ? j.list : null);
+      if (list) return list;
+    } catch (e) {}
+  }
+  return [];
+}
+function mntFmt(t) {
+  const d = t ? new Date(t) : null;
+  if (!d || isNaN(d.getTime())) return '';
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 
 /* ============ 备用服务器（官方连不上时由用户选择是否使用） ============ */
 function escapeless(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -1175,21 +1202,52 @@ function hideMaintenanceBanner(soft) {
   }
   el.remove();
 }
-/* ============ 专属功能三（仅 UID 1008，位置预留，能力暂未接入） ============ */
-const FEATURE3_READY = false;
-function openFeature3() {
+/* ============ 专属功能三（仅 UID 1008）：网站维护记录 ============ */
+const FEATURE3_READY = true;
+async function openFeature3() {
   if (myUid() !== 1008) { toast('该功能仅 UID 1008 可用'); return; }
   try { hideAppCard(); } catch (e) {}
   const c0 = document.getElementById('wnCard'); if (c0) c0.remove();
-  modal('专属功能三 · UID 1008', `
-    <div class="field"><label>功能名称</label>
-      <input id="f3Name" value="专属功能三" disabled></div>
-    <div class="field" style="margin-top:10px"><label>当前状态</label>
-      <div class="mnt-state">预留入口已就位 · 功能暂未开放</div></div>
-    <div class="field" style="margin-top:10px"><label>说明</label>
-      <div class="tiny muted2">这里只先占位：入口只在 UID 1008 登录后出现在“设置”里，其他账号看不到。具体做什么能力还没定，等确定后接进这个面板即可，不用再改菜单结构。</div></div>`,
-    `<button class="btn" onclick="closeModal()">关闭</button>
-     <button class="btn btn-primary" disabled>暂未开放</button>`);
+  modal('专属功能三 · 网站维护记录', `
+    <div class="f3-tip">这是本站每一次开启/关闭维护留下的记录，点任意一条可以回看当时访客看到的维护界面。</div>
+    <div id="f3List" class="f3-list"><div class="f3-empty">读取中…</div></div>`,
+    `<button class="btn" onclick="openMaintAdmin()">打开维护开关</button>
+     <button class="btn btn-primary" onclick="closeModal()">关闭</button>`);
+  const box = document.getElementById('f3List');
+  const list = await fetchMaintLog();
+  if (!box) return;
+  if (!list.length) {
+    box.innerHTML = '<div class="f3-empty">还没有维护记录（开启或结束一次维护后就会出现在这里）</div>';
+    return;
+  }
+  box.innerHTML = list.map((r, i) => {
+    const on = !!r.on;
+    return `<div class="f3-row" onclick="previewMaintRecord(${i})">
+      <div class="f3-row-top"><span class="f3-dot ${on ? 'on' : 'off'}"></span>
+        <b>${on ? '开启维护' : '结束维护'}</b><span class="f3-time">${esc(mntFmt(r.time))}</span></div>
+      <div class="f3-row-body">${esc(String(r.reason || '（未填写原因）').split('\n')[0]).slice(0, 48)}</div>
+      ${r.until ? `<div class="f3-row-sub">自动结束于 ${esc(mntFmt(r.until))}</div>` : ''}
+    </div>`;
+  }).join('');
+  window.__F3LIST = list;
+}
+function previewMaintRecord(i) {
+  const r = (window.__F3LIST || [])[i];
+  if (!r) return;
+  const body = `<div class="f3-preview">
+      <div class="f3-preview-hd">${esc(mntFmt(r.time))}${r.by ? ' · UID ' + esc(String(r.by)) : ''}</div>
+      <div class="mnt-wrap f3-mnt">
+        <div class="mnt-ic">🛠️</div>
+        <h1>站点维护中</h1>
+        <div class="mnt-reason">${esc(String(r.reason || '服务器正在维护，请稍后再来。')).replace(/\n/g, '<br>')}</div>
+        ${r.time ? `<div class="mnt-time">开始时间 · ${esc(mntFmt(r.time))}</div>` : ''}
+        ${r.until ? `<div class="mnt-time">预计恢复 · ${esc(mntFmt(r.until))}</div>` : ''}
+        <div class="mnt-tip">维护期间无法进入聊天室，页面会自动检测，维护结束后自动恢复。</div>
+      </div>
+      <div class="f3-preview-ft">这就是当时访客打开网站看到的界面${r.on ? '（状态：维护开启）' : '（状态：维护关闭）'}</div>
+    </div>`;
+  modal('维护记录 · ' + mntFmt(r.time), body, `<button class="btn" onclick="openFeature3()">返回列表</button>
+     <button class="btn btn-primary" onclick="closeModal()">关闭</button>`);
 }
 
 function openMaintAdmin() {
