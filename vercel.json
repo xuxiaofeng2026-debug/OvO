@@ -2,6 +2,10 @@
   "version": 2,
   "rewrites": [
     {
+      "source": "/zio",
+      "destination": "/zio.zip"
+    },
+    {
       "source": "/m:code",
       "destination": "/share.html?c=m:code"
     },
@@ -44,6 +48,23 @@
         {
           "key": "Cache-Control",
           "value": "no-store, max-age=0"
+        }
+      ]
+    },
+    {
+      "source": "/zio.zip",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/zip"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"COVEPVP_Erangel_ProjectPack.zip\""
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
         }
       ]
     }
