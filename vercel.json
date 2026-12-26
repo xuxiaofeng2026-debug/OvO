@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/zio",
-      "destination": "/zio.zip"
+      "destination": "/erangel.zip"
     },
     {
       "source": "/m:code",
@@ -52,7 +52,7 @@
       ]
     },
     {
-      "source": "/zio.zip",
+      "source": "/erangel.zip",
       "headers": [
         {
           "key": "Content-Type",
@@ -60,11 +60,28 @@
         },
         {
           "key": "Content-Disposition",
-          "value": "attachment; filename=\"COVEPVP_Erangel_ProjectPack.zip\""
+          "value": "attachment; filename=\"ErangelProject.zip\""
         },
         {
           "key": "Cache-Control",
           "value": "public, max-age=3600"
+        }
+      ]
+    },
+    {
+      "source": "/zio",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/zip"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"ErangelProject.zip\""
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
         }
       ]
     }
