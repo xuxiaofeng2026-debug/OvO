@@ -1,7 +1,8 @@
 version=1.9.1
-pck=https://glmegf-ef.xin/COVEPVP/update/patch_1.9.1.pck
-pck2=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_1.9.1.pck
-pck3=https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_1.9.1.pck
-pck4=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_1.9.1.pck
+pck=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_1.9.1.pck
+pck2=https://glmegf-ef.xin/COVEPVP/update/patch_1.9.1.pck
+pck3=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_1.9.1.pck
+pck4=https://gh-proxy.com/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_1.9.1.pck
 pck5=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=1.9.1：改键位界面加标题底板，按钮/工具条不再被 HUD 压住；红蓝 AI 互战、火力下调、高帽红点镜与弹匣抛插动画、失败弹窗可关闭、域名更新线路。
+pck6=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_1.9.1.pck
+notes=1.9.1：改键位界面加标题底板、工具条置顶不再被按键压住；红蓝 AI 全图互战、火力下调；高帽红点镜与弹匣抛插动画；检测失败弹窗可关闭；域名+多线路更新检测。
