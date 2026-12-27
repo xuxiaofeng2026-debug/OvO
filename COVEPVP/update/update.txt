@@ -1,8 +1,8 @@
-version=3.5.0
-pck=https://aka.doubaocdn.com/s/50hFScfPPp
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.5.0.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.5.0.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.5.0.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.5.0.pck
+version=3.6.0
+pck=https://aka.doubaocdn.com/s/5qx5FvnQZ1
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.6.0.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.6.0.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.6.0.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.6.0.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=3.5.0：新增「高清」画质（轻地图+满配枪模）、倒地变补给箱并散落掉落物（补两枪终止复活）、枪械第六轮细节、智能档再优化、官网移除源码包
+notes=3.6.0：大厅画质五档全部平铺可选（修复只能循环到前三档）、检视动作重做（枪居中展示+卸匣插匣+拉机柄）、枪模第八/九轮细节、手机渲染优化
