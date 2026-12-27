@@ -1,8 +1,8 @@
-version=4.1.0
-pck=https://aka.doubaocdn.com/s/cSyUUHTY3B
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_4.1.0.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_4.1.0.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_4.1.0.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_4.1.0.pck
-pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=4.1.0：接入真实 3D 模型。敌军换成写实斯巴达装甲人物模型（随移动起伏、前倾、侧摆，倒地与复活动画全部保留）；大厅「地图」新增第三张「废墟城区」，用真实战后城市模型按 90 度交错拼成 240×210 米街区，白墙公寓楼、破路面、草树全部带真实贴图，建筑逐片生成实体碰撞（不是空气墙）；枪身新增磨损金属贴图（细划痕与色差），并自动清理离群悬空零件；联机统一使用废墟城区，保证两人看到同一张地图。
+version=4.1.1
+pck=https://aka.doubaocdn.com/s/y8CftIkTDO
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_4.1.1.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_4.1.1.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_4.1.1.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_4.1.1.pck
+pck6=https://github.com/xuxiaofeng2026-debug/latest/download/patch.pck
+notes=4.1.1：枪械全部换成真实枪械模型（AK47、M4A1、SCARL、AWM、M1014、MiniUzi、M9、G18、沙漠之鹰等 30 把，木质护木与金属机匣全部贴图质感，按真实比例摆位，双手正好握住握把与护木）；敌军持续使用斯巴达写实人物模型；大厅第三张地图「废墟城区」用真实战后城市模型；枪身新增磨损金属贴图并自动清理悬空零件。
