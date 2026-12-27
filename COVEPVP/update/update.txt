@@ -1,8 +1,8 @@
-version=1.9.1
-pck=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_1.9.1.pck
-pck2=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_1.9.1.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_1.9.1.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_1.9.1.pck
-pck5=https://gh-proxy.com/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_1.9.1.pck
+version=2.0
+pck=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_2.0.pck
+pck2=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.0.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.0.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.0.pck
+pck5=https://gh-proxy.com/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.0.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=1.9.1：改键位界面加标题底板、工具条置顶不再被按键压住；红蓝 AI 全图互战、火力下调；高帽红点镜与弹匣抛插动画；检测失败弹窗可关闭；域名+多线路更新检测。
+notes=2.0：大逃杀开局（飞机航线 + 玩家跳伞，AI 地面直接开打）；新增第二张地图「雪原禁区」（积雪地面/松林/集装箱堆场，主菜单可切换）；冲刺枪身不再反复抖动；开镜保留枪械轮廓与双手，键位不再被镜层挡住；新增趴下、第三人称、陀螺仪、开火/开镜/压枪灵敏度；每波自动补满弹药。
