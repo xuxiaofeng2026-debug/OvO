@@ -1,8 +1,8 @@
-version=3.6.0
-pck=https://aka.doubaocdn.com/s/5qx5FvnQZ1
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.6.0.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.6.0.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.6.0.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.6.0.pck
+version=3.7.0
+pck=https://aka.doubaocdn.com/s/NenweuNn5W
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.7.0.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.7.0.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.7.0.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.7.0.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=3.6.0：大厅画质五档全部平铺可选（修复只能循环到前三档）、检视动作重做（枪居中展示+卸匣插匣+拉机柄）、枪模第八/九轮细节、手机渲染优化
+notes=枪械模型重构：机匣/护盖/护木/枪托连成一体，消除断口与悬空零件；全枪统一深枪灰哑光配色，表面细节改为贴身纹理；双臂改为从胸甲伸出、手掌包握把；导轨齿/卡座压暗贴合，瞄具加增高座；自动清理飘空碎件（每枪 20~43 个）；画质五档保留、检视动作保留。
