@@ -1,8 +1,8 @@
-version=2.6.1
-pck=https://aka.doubaocdn.com/s/WUgtFeqVXq
-pck2=https://testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_2.6.1.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.6.1.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.6.1.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.6.1.pck
+version=2.6.2
+pck=https://aka.doubaocdn.com/s/Hu6Sp4PM1c
+pck2=https://testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_2.6.2.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.6.2.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.6.2.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.6.2.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=2.6.1：修暂停点不了（暂停按钮与暂停/阵亡界面提到触屏层之上），暂停界面改成与触屏按键同风格的悬浮卡片
+notes=2.6.2：红点镜按和平精英重做（细圆环镜圈、框内全透明、正中一个红点），开镜枪轴正对镜头、镜圈成正圆
