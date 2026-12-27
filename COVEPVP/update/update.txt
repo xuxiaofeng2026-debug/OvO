@@ -1,5 +1,5 @@
 version=2.6
-pck=https://aka.doubaocdn.com/s/BLYGA32SXv
+pck=https://aka.doubaocdn.com/s/n4puB1PIfX
 pck2=https://testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_2.6.pck
 pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.6.pck
 pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.6.pck
