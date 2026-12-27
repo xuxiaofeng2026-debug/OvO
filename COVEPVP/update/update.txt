@@ -1,8 +1,8 @@
-version=2.6
-pck=https://aka.doubaocdn.com/s/n4puB1PIfX
-pck2=https://testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_2.6.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.6.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.6.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.6.pck
+version=2.6.1
+pck=https://aka.doubaocdn.com/s/WUgtFeqVXq
+pck2=https://testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_2.6.1.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.6.1.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.6.1.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.6.1.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=2.6：枪械细节（弹匣前置+弹匣井/抛壳窗/快慢机/消焰器）、红点框内全透明只留红点、换弹左手不穿模、新增局域网真人对战（创建/加入房间）
+notes=2.6.1：修暂停点不了（暂停按钮与暂停/阵亡界面提到触屏层之上），暂停界面改成与触屏按键同风格的悬浮卡片
