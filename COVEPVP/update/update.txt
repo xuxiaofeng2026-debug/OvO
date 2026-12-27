@@ -1,8 +1,8 @@
-version=3.8.0
-pck=https://aka.doubaocdn.com/s/fdhxge1Ing
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.8.0.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.8.0.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.8.0.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.8.0.pck
+version=3.9.0
+pck=https://aka.doubaocdn.com/s/GgxejVLxxY
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.9.0.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.9.0.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.9.0.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.9.0.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=全局写实改造：新增程序化材质库，全场景表面都有真实贴图与法线（混凝土分缝与裂纹、沥青颗粒、砖墙错缝、瓦楞铁与锈斑、木纹、沙袋编织、草地泥土、积雪）；人物换成迷彩布料材质（斑块+织纹），新增腰带金属扣、臂章、手指、靴底与后跟、鼻梁眉骨双耳；枪身加磨砂金属法线与微磨损，护木/袖子布料化；环境音效与动作保留。
+notes=3.9.0：地图重做——中心主城 9 个街区改为沿街连排建筑（2~6 层，最高 20m+），内院围墙/停车/集装箱，街道不再被建筑压占、全程贯通；枪械收尾——薄片/铭牌压成哑光枪灰、护木与机匣磨砂法线减弱、整枪哑光化、无浮空白片；建筑几何降面数优化，构建更快更省内存。
