@@ -1,8 +1,8 @@
-version=3.0.0
-pck=https://aka.doubaocdn.com/s/Yv5L2M7r1y
-pck2=testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.0.0.pck
-pck3=glmegf-ef.xin/COVEPVP/update/patch_3.0.0.pck
-pck4=raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.0.0.pck
-pck5=ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch_3.0.0.pck
-pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=v3.0.0：昼夜无限循环——白天按大厅设置时长（1/2/3/5 分钟）到点入夜，夜里满 2 分钟自动回到白天，再入夜再回白天一直循环，入夜自动开手电；枪械模型继续按真实结构细化（导轨齿、护木散热窗、导气管、机械瞄具、弹匣观察孔与黄铜弹、镜环螺钉、枪托贴腮与托底垫等，每把枪 140~250 个零件）；AI 伤害整体上调约 17%；枪口火光重做（主火舌+五瓣星形侧焰+白热亮核+实时照明）并加入真物理火星（带重力、空气阻力、撞墙撞地反弹衰减）；修物理问题：AI 不再互相误伤、倒地路灯小树不再留下隐形墙挡人挡子弹、开局不再误判天黑；联机每台设备一个永久唯一 UID（8 位），头顶名牌显示对方 UID，快速匹配改成多人排队：先排的人当房主，有人上线自动拉进同一间房（最多 4 人），房间有空位时会持续招呼还在排队的人，匹配通道直连 AI 侧服务器、不走任何网页
+version=3.1.0
+pck=https://aka.doubaocdn.com/s/oLvHtT7Fds
+pck2=testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.1.0.pck
+pck3=glmegf-ef.xin/COVEPVP/update/patch_3.1.0.pck
+pck4=raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.1.0.pck
+pck5=ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch_3.1.0.pck
+pck6=github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
+notes=v3.1.0：联机改为一局两人（快速匹配/创建房间由自建中继承担，UID 唯一可见）；全部模型去积木化（枪械/人物/远端玩家圆角曲面建模，补齐头盔/面罩/护目镜/战术背心/护膝/战术靴）；删光所有空气墙（围墙拆除、人物互不阻挡、越界自动拉回）；写实光影（ACES 影调 + 泛光 + 天空补光 + 四段柔和阴影）
