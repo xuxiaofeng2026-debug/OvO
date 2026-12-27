@@ -1,8 +1,8 @@
 version=2.4
-pck=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_2.4.pck
-pck2=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.4.pck
+pck=https://aka.doubaocdn.com/s/KmVoVHP3Xv
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_2.4.pck
 pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.4.pck
 pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.4.pck
-pck5=https://gh-proxy.com/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.4.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.4.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=2.4：双手改成和平精英式握位——右手扣在枪托/扳机握把、左手握前护木（枪管下方），双臂用圆柱+关节球重建、左右分开有距离感；红点开镜重调，镜窗与红点正好落在屏幕中心；大厅加科技感（网格、扫描线、四角标、SEASON/TACTICAL 徽标、右侧战术终端面板）。
+notes=2.4：更新包改为直连 CDN（手机下载更快）；双手和平精英式握位、双臂分离可见；红点开镜对中心；大厅科技感视觉。
