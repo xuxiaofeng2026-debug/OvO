@@ -1,8 +1,8 @@
-version=2.1
-pck=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_2.1.pck
-pck2=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.1.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.1.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.1.pck
-pck5=https://gh-proxy.com/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.1.pck
+version=2.2
+pck=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_2.2.pck
+pck2=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.2.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.2.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.2.pck
+pck5=https://gh-proxy.com/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.2.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=2.1：第三人称显示战术角色模型（迷彩作战服/头盔护目镜/背包/持枪双臂）、镜头拉远；左右探头点一下常驻、再点收回；全部非狙击武器统一同款宽型全息红点；持枪呼吸微动动画；键位层提到 HUD 之上（字幕不再挡按键），任意横竖屏都不越界；飞机阶段「跳」放大到底部居中，点即跳伞。
+notes=2.2：开镜改成枪上真实红点——红点镜长在枪身上、相机贴到镜后，镜框成为准心视野，取消了屏幕上单独叠出来的假镜窗；瞄准镜片透明、红点常亮不遮挡；同时修掉跳伞键标签报错。
