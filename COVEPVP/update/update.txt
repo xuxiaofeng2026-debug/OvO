@@ -1,8 +1,8 @@
-version=4.0.0
-pck=https://aka.doubaocdn.com/s/ckGtU7jWWG
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_4.0.0.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_4.0.0.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_4.0.0.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_4.0.0.pck
+version=4.1.0
+pck=https://aka.doubaocdn.com/s/cSyUUHTY3B
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_4.1.0.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_4.1.0.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_4.1.0.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_4.1.0.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=4.0.0：枪械加护木散热孔排、M-LOK 安装槽、托底板橡胶垫与前背带环，亮金属件统一压暗（近景不再有发白贴片），布料袖口纹理密度重调；墙面加雨水冲刷痕与污渍，建筑立面整体变旧、更有真实感；临街一层加店招、雨棚与卷帘门盒，街道有商业感；合批改为分块提交，构建峰值内存明显下降。
+notes=4.1.0：接入真实 3D 模型。敌军换成写实斯巴达装甲人物模型（随移动起伏、前倾、侧摆，倒地与复活动画全部保留）；大厅「地图」新增第三张「废墟城区」，用真实战后城市模型按 90 度交错拼成 240×210 米街区，白墙公寓楼、破路面、草树全部带真实贴图，建筑逐片生成实体碰撞（不是空气墙）；枪身新增磨损金属贴图（细划痕与色差），并自动清理离群悬空零件；联机统一使用废墟城区，保证两人看到同一张地图。
