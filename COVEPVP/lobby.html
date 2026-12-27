@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>COVEPVP 联机服务器 · 房间大厅</title>
+<meta name="description" content="COVEPVP 小游戏版联机服务器：在线房间、房间号生成、服务器延迟检测。">
+<meta name="theme-color" content="#0b0f14">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:radial-gradient(1200px 700px at 50% -10%,#16232e 0%,#0b0f14 60%,#070a0d 100%);
+    color:#e6edf3;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100%;display:flex;justify-content:center;padding:22px 16px 40px;
+  }
+  .wrap{width:100%;max-width:560px}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(145deg,#ff8a3d,#c0361b);
+    box-shadow:0 6px 18px rgba(255,120,50,.28);display:flex;align-items:center;justify-content:center;
+    font-weight:800;font-size:17px;color:#fff}
+  h1{font-size:19px;margin:0;letter-spacing:.5px}
+  .sub{font-size:12px;color:#8497a8;margin-top:3px}
+  .card{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);border-radius:16px;
+    padding:16px;margin-top:14px;backdrop-filter:blur(6px)}
+  .row{display:flex;align-items:center;gap:10px}
+  .dot{width:9px;height:9px;border-radius:50%;background:#6b7a88;flex:0 0 auto}
+  .dot.on{background:#42d392;box-shadow:0 0 10px rgba(66,211,146,.8)}
+  .dot.off{background:#ff5d5d;box-shadow:0 0 10px rgba(255,93,93,.7)}
+  .state{font-size:14px;font-weight:600}
+  .meta{font-size:12px;color:#8497a8;margin-left:auto}
+  .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;letter-spacing:6px;
+    text-align:center;padding:14px 0 6px;color:#ffd166;word-break:break-all}
+  .hint{font-size:12.5px;color:#8497a8;line-height:1.7}
+  .btns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  button{flex:1 1 46%;min-height:46px;border-radius:12px;border:1px solid rgba(255,255,255,.12);
+    background:rgba(255,255,255,.06);color:#e6edf3;font-size:15px;font-weight:600;cursor:pointer}
+  button.primary{background:linear-gradient(145deg,#ff8a3d,#d1441c);border-color:transparent;color:#fff;
+    box-shadow:0 8px 20px rgba(209,68,28,.3)}
+  button:active{transform:translateY(1px)}
+  .rooms{margin-top:10px;font-size:13.5px}
+  .room{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);margin-top:8px}
+  .room b{font-family:ui-monospace,Menlo,monospace;letter-spacing:2px;color:#8ee7ff;font-size:15px}
+  .room small{color:#8497a8;margin-left:auto}
+  .empty{color:#6b7a88;font-size:13px;padding:10px 2px}
+  footer{margin-top:18px;font-size:11.5px;color:#5f6d7a;line-height:1.8;text-align:center}
+  a{color:#8ee7ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">VP</div>
+    <div>
+      <h1>COVEPVP 联机服务器</h1>
+      <div class="sub">房间中继 · 不需要公网 IP，也不用端口映射</div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <div class="dot" id="dot"></div>
+      <div class="state" id="stateText">正在连接服务器…</div>
+      <div class="meta" id="latency"></div>
+    </div>
+    <div class="hint" style="margin-top:8px">
+      游戏里点「创建联机房间」会生成一个房间号；对手在「加入联机房间」里填同一个号即可进同一局。
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="hint">房间号（点一下按钮生成，直接发给对手）</div>
+    <div class="code" id="code">------</div>
+    <div class="btns">
+      <button class="primary" id="gen">生成房间号</button>
+      <button id="copy">复制房间号</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row"><div class="state">在线房间</div><div class="meta" id="roomCount">0 个</div></div>
+    <div class="rooms" id="rooms"><div class="empty">暂时没有正在联机的房间，先开一局试试。</div></div>
+  </div>
+
+  <footer>
+    房间服务器：公共 MQTT 中继（broker.emqx.io / broker-cn.emqx.io / broker.hivemq.com）<br>
+    游戏内会按顺序自动挑选能连上的那一台。本服务仅转发对战数据，不留存任何记录。
+  </footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+(function(){
+  const BROKERS = [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker-cn.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt'
+  ];
+  const $ = s => document.querySelector(s);
+  const dot = $('#dot'), stateText = $('#stateText'), latencyEl = $('#latency');
+  const roomsEl = $('#rooms'), roomCountEl = $('#roomCount'), codeEl = $('#code');
+  const rooms = {};           // room -> 最后活动时间
+  let client = null, brokerIdx = 0, ok = false, t0 = 0;
+  const ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+
+  function setState(cls, text){
+    dot.className = 'dot ' + cls;
+    stateText.textContent = text;
+  }
+
+  function connect(){
+    const url = BROKERS[brokerIdx % BROKERS.length];
+    setState('', '正在连接 ' + url.replace('wss://','').split(':')[0] + ' …');
+    try{
+      client = mqtt.connect(url, {
+        protocolVersion: 4,
+        clientId: 'covpvp_lobby_' + Math.random().toString(16).slice(2, 10),
+        connectTimeout: 8000,
+        reconnectPeriod: 0,
+        keepalive: 30
+      });
+    }catch(e){ fallback(); return; }
+    t0 = performance.now();
+    client.on('connect', () => {
+      ok = true;
+      latencyEl.textContent = Math.round(performance.now() - t0) + ' ms';
+      setState('on', '服务器在线 · 可以联机');
+      client.subscribe('covpvp/+/h', {qos: 0});
+    });
+    client.on('message', (topic) => {
+      const parts = topic.split('/');
+      if(parts.length >= 3 && parts[1] !== 'ping') rooms[parts[1]] = Date.now();
+    });
+    client.on('error', () => {});
+    client.on('close', () => { if(ok || true) fallbackLater(); });
+    setTimeout(() => { if(!ok) fallback(); }, 9000);
+  }
+
+  function fallback(){
+    try{ client && client.end(true); }catch(e){}
+    brokerIdx++;
+    if(brokerIdx >= BROKERS.length * 2){
+      setState('off', '服务器暂时连不上，请稍后刷新重试');
+      latencyEl.textContent = '';
+      return;
+    }
+    connect();
+  }
+
+  let fallbackTimer = null;
+  function fallbackLater(){
+    if(fallbackTimer) return;
+    fallbackTimer = setTimeout(() => { fallbackTimer = null; fallback(); }, 1200);
+  }
+
+  function genCode(){
+    let s = '';
+    for(let i=0;i<6;i++) s += ALPHABET[Math.floor(Math.random()*ALPHABET.length)];
+    codeEl.textContent = s;
+    if(navigator.vibrate) navigator.vibrate(12);
+  }
+
+  async function copyCode(){
+    const code = codeEl.textContent.trim();
+    if(!code || code === '------'){ genCode(); }
+    const text = codeEl.textContent.trim();
+    try{ await navigator.clipboard.writeText(text); }
+    catch(e){
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); }catch(_){}
+      document.body.removeChild(ta);
+    }
+    const btn = $('#copy'); const old = btn.textContent;
+    btn.textContent = '已复制 ' + text; setTimeout(()=>btn.textContent = old, 1400);
+  }
+
+  function renderRooms(){
+    const now = Date.now();
+    const list = Object.keys(rooms).filter(r => now - rooms[r] < 12000).sort((a,b)=>rooms[b]-rooms[a]);
+    roomCountEl.textContent = list.length + ' 个';
+    if(!list.length){
+      roomsEl.innerHTML = '<div class="empty">暂时没有正在联机的房间，先开一局试试。</div>';
+      return;
+    }
+    roomsEl.innerHTML = list.slice(0, 8).map(r => {
+      const sec = Math.max(0, Math.round((now - rooms[r]) / 1000));
+      return '<div class="room"><b>' + r + '</b><small>' + sec + ' 秒前有活动</small></div>';
+    }).join('');
+  }
+
+  $('#gen').addEventListener('click', genCode);
+  $('#copy').addEventListener('click', copyCode);
+  genCode();
+  connect();
+  setInterval(renderRooms, 1000);
+  document.addEventListener('visibilitychange', () => {
+    if(document.visibilityState === 'visible' && !ok){ brokerIdx = 0; connect(); }
+  });
+})();
+</script>
+</body>
+</html>
