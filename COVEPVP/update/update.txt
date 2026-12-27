@@ -1,8 +1,8 @@
-version=3.1.0
-pck=https://aka.doubaocdn.com/s/oLvHtT7Fds
-pck2=testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.1.0.pck
-pck3=glmegf-ef.xin/COVEPVP/update/patch_3.1.0.pck
-pck4=raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.1.0.pck
-pck5=ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch_3.1.0.pck
-pck6=github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=v3.1.0：联机改为一局两人（快速匹配/创建房间由自建中继承担，UID 唯一可见）；全部模型去积木化（枪械/人物/远端玩家圆角曲面建模，补齐头盔/面罩/护目镜/战术背心/护膝/战术靴）；删光所有空气墙（围墙拆除、人物互不阻挡、越界自动拉回）；写实光影（ACES 影调 + 泛光 + 天空补光 + 四段柔和阴影）
+version=3.2.0
+pck=https://aka.doubaocdn.com/s/mMwwDeuCoP
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.2.0.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.2.0.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.2.0.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.2.0.pck
+pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
+notes=3.2.0：大厅新增加画质三档（高/中/低）、枪械细节继续加密、和平精英风格大厅、无提示彩蛋
