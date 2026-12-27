@@ -1,8 +1,8 @@
-version=2.8.2
-pck=https://aka.doubaocdn.com/s/iuTj5lUJcZ
-pck2=testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_2.8.2.pck
-pck3=glmegf-ef.xin/COVEPVP/update/patch_2.8.2.pck
-pck4=raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.8.2.pck
-pck5=ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch_2.8.2.pck
+version=2.9.0
+pck=https://aka.doubaocdn.com/s/UfdscUwhbl
+pck2=testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_2.9.0.pck
+pck3=glmegf-ef.xin/COVEPVP/update/patch_2.9.0.pck
+pck4=raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.9.0.pck
+pck5=ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch_2.9.0.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=v2.8.2：新增单局节奏设置——大厅可设「白天时长」（1/2/3/5 分钟，默认 2 分钟），到点自动入夜：天黑后只留一点月光（不是全黑），手电自动打开，光柱照路继续清剿；新增胜利条件——大厅可设「击杀目标」（默认 50 个 AI），达成即弹出胜利结算并可再来一局；HUD 左上角实时显示击杀进度 x/目标
+notes=v2.9.0：联机全部打通——大厅新增「快速匹配（自动找对手）」，点一下自动排队，凑到人自动开房并进同一局；「创建联机房间」生成房间号、「加入联机房间」填号进入，支持最多 4 人房间；房间内实时显示「房间号 · 人数」，第三人状态与伤害由房主自动转发；联机中被击倒不再结束对局，3 秒后在随机出生点重生；掉线自动重连两次，房主掉线会提示并退出房间；服务器为 AI 侧固定中继（公共 MQTT 三线路自动切换），双方都无需公网 IP 与端口映射
