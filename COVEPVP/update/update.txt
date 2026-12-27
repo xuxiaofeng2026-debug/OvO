@@ -1,8 +1,8 @@
-version=2.4
-pck=https://aka.doubaocdn.com/s/KmVoVHP3Xv
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_2.4.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.4.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.4.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.4.pck
+version=2.5
+pck=https://aka.doubaocdn.com/s/gUoNkyzPeB
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_2.5.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.5.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.5.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.5.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=2.4：更新包改为直连 CDN（手机下载更快）；双手和平精英式握位、双臂分离可见；红点开镜对中心；大厅科技感视觉。
+notes=2.5：更新包与官网安装包全部改走直连 CDN（手机下载快很多），仓库线路降为备用；更新器支持 302 重定向跟随。
