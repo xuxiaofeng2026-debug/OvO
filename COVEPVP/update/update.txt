@@ -1,8 +1,8 @@
-version=3.9.0
-pck=https://aka.doubaocdn.com/s/GgxejVLxxY
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.9.0.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.9.0.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.9.0.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.9.0.pck
+version=4.0.0
+pck=https://aka.doubaocdn.com/s/ckGtU7jWWG
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_4.0.0.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_4.0.0.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_4.0.0.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_4.0.0.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=3.9.0：地图重做——中心主城 9 个街区改为沿街连排建筑（2~6 层，最高 20m+），内院围墙/停车/集装箱，街道不再被建筑压占、全程贯通；枪械收尾——薄片/铭牌压成哑光枪灰、护木与机匣磨砂法线减弱、整枪哑光化、无浮空白片；建筑几何降面数优化，构建更快更省内存。
+notes=4.0.0：枪械加护木散热孔排、M-LOK 安装槽、托底板橡胶垫与前背带环，亮金属件统一压暗（近景不再有发白贴片），布料袖口纹理密度重调；墙面加雨水冲刷痕与污渍，建筑立面整体变旧、更有真实感；临街一层加店招、雨棚与卷帘门盒，街道有商业感；合批改为分块提交，构建峰值内存明显下降。
