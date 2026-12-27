@@ -1,8 +1,8 @@
-version=3.3.0
-pck=https://aka.doubaocdn.com/s/X0zWJkp638
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.3.0.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.3.0.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.3.0.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.3.0.pck
+version=3.4.0
+pck=https://aka.doubaocdn.com/s/06FP9hLXIc
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.4.0.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.4.0.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.4.0.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.4.0.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=3.3.0：极限画质拉满（8x MSAA / 8192 阴影 / 更高细分）+ 枪械第四轮细节 + 英文键位自动放大 + 街道细节补全
+notes=3.4.0：新增「智能」画质（同款地图同款细节、FSR/降分辨率优化手机更流畅）、全画质枪模统一真实曲面、倒地后补两枪才彻底结束
