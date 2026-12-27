@@ -1,8 +1,8 @@
-version=2.8.1
-pck=https://aka.doubaocdn.com/s/Jlm5whBcsG
-pck2=testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_2.8.1.pck
-pck3=glmegf-ef.xin/COVEPVP/update/patch_2.8.1.pck
-pck4=raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.8.1.pck
-pck5=ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch_2.8.1.pck
+version=2.8.2
+pck=https://aka.doubaocdn.com/s/iuTj5lUJcZ
+pck2=testingcf.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_2.8.2.pck
+pck3=glmegf-ef.xin/COVEPVP/update/patch_2.8.2.pck
+pck4=raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.8.2.pck
+pck5=ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch_2.8.2.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=v2.8.1：触屏按键按功能上色（开火红、瞄准黄、换弹白、跳/蹲/趴蓝、冲刺青、探头浅蓝、切枪橙、档位紫、手电琥珀），大厅新增「按键文字」中文/英文切换；开镜只清除挡在镜框里的那几块枪件，枪身其余部分照常显示；真人联机新增房间服务器模式：大厅「创建联机房间」自动生成房间号，「加入联机房间」填号即可，双方都不需要公网 IP、不用端口映射；配套联机大厅网页 glmegf-ef.xin/COVEPVP/lobby.html 可生成房间号、看在线房间
+notes=v2.8.2：新增单局节奏设置——大厅可设「白天时长」（1/2/3/5 分钟，默认 2 分钟），到点自动入夜：天黑后只留一点月光（不是全黑），手电自动打开，光柱照路继续清剿；新增胜利条件——大厅可设「击杀目标」（默认 50 个 AI），达成即弹出胜利结算并可再来一局；HUD 左上角实时显示击杀进度 x/目标
