@@ -1,8 +1,8 @@
-version=2.0
-pck=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_2.0.pck
-pck2=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.0.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.0.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.0.pck
-pck5=https://gh-proxy.com/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.0.pck
+version=2.1
+pck=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/FPSPVP@main/update/patch/patch_2.1.pck
+pck2=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.1.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_2.1.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_2.1.pck
+pck5=https://gh-proxy.com/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_2.1.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=2.0：大逃杀开局（飞机航线 + 玩家跳伞，AI 地面直接开打）；新增第二张地图「雪原禁区」（积雪地面/松林/集装箱堆场，主菜单可切换）；冲刺枪身不再反复抖动；开镜保留枪械轮廓与双手，键位不再被镜层挡住；新增趴下、第三人称、陀螺仪、开火/开镜/压枪灵敏度；每波自动补满弹药。
+notes=2.1：第三人称显示战术角色模型（迷彩作战服/头盔护目镜/背包/持枪双臂）、镜头拉远；左右探头点一下常驻、再点收回；全部非狙击武器统一同款宽型全息红点；持枪呼吸微动动画；键位层提到 HUD 之上（字幕不再挡按键），任意横竖屏都不越界；飞机阶段「跳」放大到底部居中，点即跳伞。
