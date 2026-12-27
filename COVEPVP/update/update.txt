@@ -1,8 +1,8 @@
-version=3.2.0
-pck=https://aka.doubaocdn.com/s/mMwwDeuCoP
-pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.2.0.pck
-pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.2.0.pck
-pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.2.0.pck
-pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.2.0.pck
+version=3.3.0
+pck=https://aka.doubaocdn.com/s/X0zWJkp638
+pck2=https://cdn.jsdelivr.net/gh/xuxiaofeng2026-debug/OvO@main/COVEPVP/update/patch_3.3.0.pck
+pck3=https://glmegf-ef.xin/COVEPVP/update/patch_3.3.0.pck
+pck4=https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/COVEPVP/update/patch_3.3.0.pck
+pck5=https://ghproxy.net/https://raw.githubusercontent.com/xuxiaofeng2026-debug/FPSPVP/main/update/patch/patch_3.3.0.pck
 pck6=https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest/download/patch.pck
-notes=3.2.0：大厅新增加画质三档（高/中/低）、枪械细节继续加密、和平精英风格大厅、无提示彩蛋
+notes=3.3.0：极限画质拉满（8x MSAA / 8192 阴影 / 更高细分）+ 枪械第四轮细节 + 英文键位自动放大 + 街道细节补全
