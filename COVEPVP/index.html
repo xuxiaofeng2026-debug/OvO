@@ -176,7 +176,7 @@ footer a:hover{color:var(--acc)}
   <div class="wrap">
     <div class="sec-hd"><h2>游戏下载</h2><span class="more" id="dlCount"></span></div>
     <div class="dl-box" id="dlBox"><div class="empty">正在读取安装包…</div></div>
-    <div class="empty" style="padding-top:14px">安装包由官方仓库统一发布，列表会自动同步最新版本；下载后请核对文件大小与版本号。</div>
+    <div class="empty" style="padding-top:14px">安装包使用 <b>直连 CDN</b> 提供（不走 GitHub 仓库，手机下载更快）；如遇单个线路慢，可换用备用的「不限速线路」。</div>
   </div>
 </section>
 
@@ -254,46 +254,33 @@ function renderNews(){
 $('#q').addEventListener('input', () => { renderNews(); loadDownload(); });
 $('#burger').onclick = () => $('#searchBox').classList.toggle('show');
 
-/* ---------- 下载：读仓库 Releases ---------- */
-async function loadDownload(){
+/* ---------- 下载：直连 CDN（不走仓库，手机下载更快） ---------- */
+const DL = {
+  version: '2.4',
+  items: [
+    { ic:'📱', name:'COVEPVP小游戏版-v2.4.apk', note:'安卓安装包 · 56.7 MB', url:'https://aka.doubaocdn.com/s/3y4bIBJRf7' },
+    { ic:'💻', name:'COVEPVP小游戏版-v2.4-Windows.zip', note:'Windows 免安装 · 43.3 MB', url:'https://aka.doubaocdn.com/s/ELxSeERn4Z' },
+    { ic:'🌐', name:'COVEPVP小游戏版-v2.4-Web.zip', note:'网页版静态包 · 16.8 MB', url:'https://aka.doubaocdn.com/s/POioclAfVu' },
+    { ic:'🧩', name:'COVEPVP小游戏版-v2.4-源码.zip', note:'Godot 4.8 工程源码 · 7.4 MB', url:'https://aka.doubaocdn.com/s/8TbhMtbfcS' }
+  ]
+};
+
+function loadDownload(){
   const box = $('#dlBox');
-  let assets = [];
-  let fetchOk = true;
-  try{
-    const r = await fetch('https://api.github.com/repos/' + REPO + '/releases?per_page=5', { headers: { 'Accept':'application/vnd.github+json' } });
-    if (!r.ok) fetchOk = false;
-    if (r.ok) {
-      const rels = await r.json();
-      for (const rel of (Array.isArray(rels) ? rels : [])) {
-        for (const a of (rel.assets || [])) {
-          if (/\.(apk|apks|xapk|exe|zip)$/i.test(a.name)) assets.push({ name:a.name, size:a.size, url:a.browser_download_url, date:rel.published_at, tag:rel.tag_name });
-        }
-      }
-    }
-  }catch(e){ fetchOk = false; }
-  if (!fetchOk){
-    box.innerHTML = '<div class="empty">接口暂时被限流，可直接去官方仓库下载：<br>'
-      + '<a class="btn btn-pr" style="display:inline-block;margin-top:12px" href="https://github.com/' + REPO + '/releases/latest" target="_blank" rel="noopener">打开 GitHub 下载页</a></div>';
-    $('#dlCount').textContent = '';
-    return;
-  }
-  if (!assets.length){
-    box.innerHTML = '<div class="empty">官方仓库暂未发布安装包。<br>发布 Release（附件为 .apk）后，这里会自动出现下载按钮，无需改代码。</div>';
-    $('#dlCount').textContent = '';
-    return;
-  }
   const q = ($('#q').value || '').trim().toLowerCase();
-  const list = q ? assets.filter(a => a.name.toLowerCase().includes(q)) : assets;
-  $('#dlCount').textContent = list.length + ' 个安装包';
+  const list = q ? DL.items.filter(a => a.name.toLowerCase().includes(q)) : DL.items;
+  $('#dlCount').textContent = 'v' + DL.version + ' · ' + list.length + ' 个文件';
+  if (!list.length){ box.innerHTML = '<div class="empty">没有匹配的文件</div>'; return; }
   box.innerHTML = list.map(a => `
     <div class="dl-row">
-      <div class="dl-ic">${/\.apk$/i.test(a.name) ? '📱' : '💻'}</div>
-      <div class="dl-main"><b>${esc(a.name)}</b><span>${esc(a.tag || '')} · ${esc(fmtSize(a.size))} · ${esc(fmtDate(a.date))}</span></div>
-      <a class="btn btn-pr" href="${esc(a.url)}" target="_blank" rel="noopener">下载</a>
+      <div class="dl-ic">${a.ic}</div>
+      <div class="dl-main"><b>${esc(a.name)}</b><span>${esc(a.note)} · 直连下载</span></div>
+      <a class="btn btn-pr" href="${esc(a.url)}" rel="noopener">下载</a>
     </div>`).join('');
 }
 
-loadNews().then(loadDownload);
+loadNews();
+loadDownload();
 </script>
 </body>
 </html>
