@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>智恨网络科技 · ZhiHen Network Technology</title>
+<meta name="description" content="智恨网络科技官方网站：专注游戏与工具类应用开发，旗下产品包含 COVEPVP 战术竞技射击、OVO 聊天室等。">
+<meta property="og:title" content="智恨网络科技">
+<meta property="og:description" content="游戏与工具类应用开发团队 · 旗下产品与官方下载入口">
+<meta name="theme-color" content="#0b0e13">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2310151d'/><text x='16' y='22' font-size='15' font-weight='700' text-anchor='middle' fill='%23ffb400' font-family='Arial'>智</text></svg>">
+<style>
+  :root{
+    --bg:#0b0e13; --panel:#131922; --panel2:#1a222e; --line:#26303d;
+    --ink:#e9eef5; --ink2:#9aa8b8; --muted:#77869a;
+    --gold:#ffb400; --gold2:#ffd166; --accent:#5b8def; --good:#2dd4bf;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.6;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+  a{color:inherit;text-decoration:none}
+
+  /* ===== 导航 ===== */
+  header{position:sticky;top:0;z-index:30;background:rgba(11,14,19,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:62px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px}
+  .logo-ic{width:34px;height:34px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;color:var(--gold);font-weight:900}
+  .logo small{color:var(--muted);font-weight:500;font-size:11px;letter-spacing:.08em}
+  .nav-links{display:flex;gap:22px;font-size:14px;color:var(--ink2)}
+  .nav-links a:hover{color:var(--gold)}
+  @media (max-width:640px){ .nav-links{gap:14px;font-size:13px} .logo small{display:none} }
+
+  /* ===== Hero ===== */
+  .hero{padding:72px 0 40px;text-align:center}
+  .hero-badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--gold2);font-size:12px;letter-spacing:.16em;margin-bottom:22px}
+  .hero h1{font-size:clamp(30px,5vw,46px);font-weight:900;letter-spacing:.02em}
+  .hero h1 span{color:var(--gold)}
+  .hero p{max-width:620px;margin:18px auto 0;color:var(--ink2);font-size:16px}
+  .hero-acts{margin-top:28px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:12px 20px;font-weight:700;font-size:15px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);transition:.15s}
+  .btn:hover{filter:brightness(1.12)}
+  .btn-gold{background:var(--gold);border-color:var(--gold);color:#17110a}
+  .btn-ghost{background:transparent}
+
+  /* ===== 区块标题 ===== */
+  .sec{padding:46px 0}
+  .sec-hd{display:flex;align-items:baseline;justify-content:space-between;gap:14px;margin-bottom:24px}
+  .sec-hd h2{font-size:24px;font-weight:800}
+  .sec-hd h2::before{content:"";display:inline-block;width:8px;height:18px;border-radius:4px;background:var(--gold);margin-right:10px;vertical-align:-2px}
+  .sec-hd a{color:var(--accent);font-size:14px}
+
+  /* ===== 产品卡片 ===== */
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  @media (max-width:900px){ .grid{grid-template-columns:1fr 1fr} }
+  @media (max-width:600px){ .grid{grid-template-columns:1fr} }
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:12px}
+  .card-ic{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-size:23px;background:var(--panel2);border:1px solid var(--line)}
+  .card h3{font-size:18px;font-weight:800}
+  .card .tag{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--good);border:1px solid rgba(45,212,191,.35);border-radius:999px;padding:3px 10px;width:fit-content}
+  .card p{color:var(--ink2);font-size:14px;flex:1}
+  .card .acts{display:flex;gap:10px;flex-wrap:wrap}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:8px 13px;font-size:13px;font-weight:600;background:var(--panel2)}
+  .chip:hover{border-color:var(--gold);color:var(--gold2)}
+
+  /* ===== 下载区 ===== */
+  .dl-box{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px}
+  .dl-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .dl-row:last-child{border-bottom:none}
+  .dl-txt b{font-size:15px}
+  .dl-txt span{display:block;color:var(--muted);font-size:13px}
+  .dl-note{margin-top:16px;color:var(--muted);font-size:13px}
+
+  /* ===== 联系 ===== */
+  .contact-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  @media (max-width:800px){ .contact-grid{grid-template-columns:1fr 1fr} }
+  @media (max-width:520px){ .contact-grid{grid-template-columns:1fr} }
+  .ct{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .ct .k{color:var(--muted);font-size:13px;margin-bottom:6px}
+  .ct .v{font-weight:700;font-size:15px;word-break:break-all}
+  .ct .v small{color:var(--ink2);font-weight:500}
+
+  footer{border-top:1px solid var(--line);margin-top:30px;padding:30px 0 46px;text-align:center;color:var(--muted);font-size:13px}
+  footer .links{margin-bottom:12px;display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+  footer .links a:hover{color:var(--gold)}
+  .disclaim{max-width:680px;margin:10px auto 0;line-height:1.7;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="#top">
+      <span class="logo-ic">智</span>
+      <span>智恨网络科技<br><small>ZhiHen Network Technology</small></span>
+    </a>
+    <nav class="nav-links">
+      <a href="#products">产品矩阵</a>
+      <a href="#download">官方下载</a>
+      <a href="#contact">联系我们</a>
+      <a href="/">返回 OVO 聊天室</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap" id="top">
+
+  <!-- ===== Hero ===== -->
+  <section class="hero">
+    <div class="hero-badge">GAMES & TOOLS · 游戏与工具开发</div>
+    <h1>智恨网络科技<br><span>专注游戏与工具类应用开发</span></h1>
+    <p>我们由独立开发团队组成，持续打磨战术竞技射击、聊天室等移动端与桌面端产品，本站集中展示旗下作品、官方安装包与联系方式。</p>
+    <div class="hero-acts">
+      <a class="btn btn-gold" href="#download">查看官方下载</a>
+      <a class="btn btn-ghost" href="#products">浏览产品矩阵</a>
+    </div>
+  </section>
+
+  <!-- ===== 产品矩阵 ===== -->
+  <section class="sec" id="products">
+    <div class="sec-hd"><h2>产品矩阵</h2><a href="#download">安装包下载 →</a></div>
+    <div class="grid">
+
+      <div class="card">
+        <div class="card-ic">🎮</div>
+        <h3>COVEPVP 战术竞技射击</h3>
+        <span class="tag">● 持续更新中</span>
+        <p>百人空降的战术竞技射击游戏，海岛 / 雪地地图、多种枪械、小队语音与战绩面板，提供安卓安装包、Windows 压缩包与网页试玩版。</p>
+        <div class="acts">
+          <a class="chip" href="/COVEPVP/">游戏官网</a>
+          <a class="chip" href="/COVEPVP/game/index.html">网页试玩</a>
+          <a class="chip" href="https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest" target="_blank" rel="noopener">历史版本</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-ic">💬</div>
+        <h3>OVO 聊天室</h3>
+        <span class="tag">● 在线运行</span>
+        <p>集聊天、视频、论坛于一体的聊天室，支持网页版、安卓、iOS 与 Windows 电脑版（便携版 / 安装版），网页版无需安装即可直接使用。</p>
+        <div class="acts">
+          <a class="chip" href="/">网页版进入</a>
+          <a class="chip" href="#download">下载客户端</a>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-ic">🗺️</div>
+        <h3>Erangel 写实大逃杀工程</h3>
+        <span class="tag">工程源码包</span>
+        <p>写实风格大逃杀项目工程归档，包含地图、关卡与工程文件，打包为压缩包提供下载，供版本存档与后续移植参考。</p>
+        <div class="acts">
+          <a class="chip" href="/erangel.zip">下载工程压缩包</a>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===== 官方下载 ===== -->
+  <section class="sec" id="download">
+    <div class="sec-hd"><h2>官方下载</h2></div>
+    <div class="dl-box">
+
+      <div class="dl-row">
+        <div class="dl-txt"><b>COVEPVP · 安卓安装包（APK）</b><span>战术竞技射击 · 含最新版与历史版本，在仓库 Release 附件中选择</span></div>
+        <a class="btn btn-gold" href="https://github.com/xuxiaofeng2026-debug/FPSPVP/releases/latest" target="_blank" rel="noopener">前往下载</a>
+      </div>
+
+      <div class="dl-row">
+        <div class="dl-txt"><b>OVO 聊天室 · 安卓版（APK）</b><span>消息更及时，聊天、视频、论坛都在一个 App 里</span></div>
+        <a class="chip" href="https://github.com/rswmovo/ovo-chatslo-android/releases/download/v3.0.55/ovo-chatslo-android-3.0.55.apk" download>下载 APK</a>
+      </div>
+
+      <div class="dl-row">
+        <div class="dl-txt"><b>OVO 聊天室 · iOS 版（IPA）</b><span>需使用 AltStore / 自签工具安装</span></div>
+        <a class="chip" href="https://github.com/rswmovo/ovo-chatslo-ios/releases/download/v3.0.55/ovo-chatslo-ios-3.0.55.ipa" download>下载 IPA</a>
+      </div>
+
+      <div class="dl-row">
+        <div class="dl-txt"><b>OVO 聊天室 · Windows 电脑版</b><span>便携版免安装 / 安装版，均为修复版</span></div>
+        <div class="acts" style="display:flex;gap:10px;flex-wrap:wrap">
+          <a class="chip" href="https://github.com/xuxiaofeng2026-debug/OvO/releases/download/desktop-3.0.55/ovo-chatslo-desktop-3.0.55-portable.exe" download>便携版 .exe</a>
+          <a class="chip" href="https://github.com/xuxiaofeng2026-debug/OvO/releases/download/desktop-3.0.55/ovo-chatslo-desktop-3.0.55-setup.exe" download>安装版 .exe</a>
+        </div>
+      </div>
+
+      <div class="dl-row">
+        <div class="dl-txt"><b>Erangel 写实大逃杀 · 工程源码包</b><span>ZIP 归档，用于版本存档与移植参考</span></div>
+        <a class="chip" href="/erangel.zip" download>下载 ZIP</a>
+      </div>
+
+      <div class="dl-note">安装包仅从本站官方仓库发布，请勿从其他渠道下载被篡改的版本；下载后请核对文件大小与版本号。</div>
+    </div>
+  </section>
+
+  <!-- ===== 联系我们 ===== -->
+  <section class="sec" id="contact">
+    <div class="sec-hd"><h2>联系我们</h2></div>
+    <div class="contact-grid">
+
+      <div class="ct">
+        <div class="k">QQ</div>
+        <div class="v">2829169375</div>
+      </div>
+      <div class="ct">
+        <div class="k">邮箱</div>
+        <div class="v">xuxiaofeng2015@163.com</div>
+      </div>
+      <div class="ct">
+        <div class="k">微信</div>
+        <div class="v">wxid_0v1jo75yhzpg22</div>
+      </div>
+      <div class="ct">
+        <div class="k">抖音</div>
+        <div class="v">智恨科技 <small>（站内搜索账号名）</small></div>
+      </div>
+      <div class="ct">
+        <div class="k">快手</div>
+        <div class="v">智恨科技 <small>（站内搜索账号名）</small></div>
+      </div>
+      <div class="ct">
+        <div class="k">B 站</div>
+        <div class="v">智恨科技 <small>（站内搜索账号名）</small></div>
+      </div>
+      <div class="ct">
+        <div class="k">小红书</div>
+        <div class="v">智恨科技 <small>（站内搜索账号名）</small></div>
+      </div>
+
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="links">
+    <a href="/COVEPVP/">COVE PVP 官网</a>
+    <a href="/">OVO 聊天室</a>
+    <a href="#contact">商务合作</a>
+  </div>
+  <div>© 智恨网络科技 · ZhiHen Network Technology</div>
+  <p class="disclaim">本站由独立开发团队维护，所列游戏与应用均为团队自研作品；除上述 QQ、邮箱、微信与各平台官方同名账号外，其他以本站名义收费、索要密码或售卖账号的行为均与团队无关，请勿相信。</p>
+</footer>
+
+</body>
+</html>

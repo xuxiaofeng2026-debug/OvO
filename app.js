@@ -564,6 +564,8 @@ function hideAppCard() {
   const el = document.getElementById('appCard'); if (el) el.classList.remove('on');
   if (WEB_NOTICE) setTimeout(() => { try { renderWebNoticeCard(); } catch (e) {} }, 500);
 }
+// 打开本站其他官网页面（新标签页，不打断聊天室会话）
+function openSite(path) { window.open(location.origin + path, '_blank', 'noopener'); }
 
 
 /* ============ 网站维护模式（UID 1008 专属开关） ============ */
@@ -3247,7 +3249,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20261225Z74';
+const BUILD = '20270101Z1';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
@@ -3362,6 +3364,10 @@ async function renderSettingsView() {
           <div id="identChecks"></div>
           <button class="mini-btn" onclick="refreshIdentity()">重新检测</button>
         </div>
+      </div>
+      <div class="setting-group mt16">
+        <div class="setting-row" onclick="openSite('/zhihenkeji/')"><span class="label">🏢 智恨科技官网</span><span class="val">公司与作品下载</span><span class="arrow">›</span></div>
+        <div class="setting-row" onclick="openSite('/COVEPVP/')"><span class="label">🎮 COVE PVP 官网</span><span class="val">战术竞技射击游戏</span><span class="arrow">›</span></div>
       </div>
       <div class="setting-group mt16">
         <div class="setting-row sec-entry" onclick="go('security')"><span class="label"><i class="sec-entry-ic">🛡️</i>安全中心</span><span class="val" id="secEntryVal">账号与隐私</span><span class="arrow">›</span></div>
