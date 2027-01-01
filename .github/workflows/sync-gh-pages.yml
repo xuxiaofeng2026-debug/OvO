@@ -15,5 +15,29 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
-      - name: Push current main tree to gh-pages
-        run: git push -f origin HEAD:gh-pages
+      - name: 写入部署指纹并同步到 gh-pages
+        run: |
+          set -e
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          NONCE=$(head -c 24 /dev/urandom | md5sum | cut -c1-16)
+          SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
+          cat > deploy-info.json <<JSON
+          {
+            "ok": true,
+            "from_git": true,
+            "repo": "xuxiaofeng2026-debug/OvO",
+            "branch": "gh-pages",
+            "commit": "$GITHUB_SHA",
+            "short": "$SHORT",
+            "run_id": "$GITHUB_RUN_ID",
+            "run_url": "https://github.com/xuxiaofeng2026-debug/OvO/actions/runs/$GITHUB_RUN_ID",
+            "deployed_at": "$NOW",
+            "nonce": "$NONCE",
+            "by": "GitHub Actions · sync-gh-pages"
+          }
+          JSON
+          git config user.name "xuxiaofeng2026-debug"
+          git config user.email "xuxiaofeng2015@163.com"
+          git add deploy-info.json
+          git commit -m "deploy-info: $GITHUB_SHA" || true
+          git push -f origin HEAD:gh-pages
