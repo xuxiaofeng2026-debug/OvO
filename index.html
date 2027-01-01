@@ -18,7 +18,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0e1116">
-<link rel="stylesheet" href="./app.css?v=20270101Z3">
+<link rel="stylesheet" href="./app.css?v=20270101Z4">
 <style>
 /* 首屏加载：环形进度（内联，保证 JS 还没跑就能看到） */
 #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
@@ -43,7 +43,25 @@
 <body>
 <div id="splash"><div class="sp-wrap"><div class="sp-ring"></div><div class="sp-ring2"></div><div class="sp-logo"><img src="/ovo-icon.png" alt="OVO"></div></div><p>正在进入聊天室<span class="sp-dots"></span></p></div>
 <div id="app"></div>
-<script src="./api.js?v=20270101Z3"></script>
-<script src="./app.js?v=20270101Z3"></script>
+<script src="./api.js?v=20270101Z4"></script>
+<script src="./app.js?v=20270101Z4"></script>
+<script>
+/* 静态托管（GitHub Pages）没有 /api 后端：注册 sw.js，在浏览器里把 /api/* 代理到官方服务器。
+   首次访问 SW 还没接管页面，接管完成后自动刷一次，避免首屏接口 404。 */
+(function(){
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;
+  var kick = false;
+  try {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function(){
+      if (navigator.serviceWorker.controller) { try { sessionStorage.removeItem('ovo_sw_reload'); } catch (e) {} return; }
+      try { if (sessionStorage.getItem('ovo_sw_reload')) return; sessionStorage.setItem('ovo_sw_reload','1'); } catch (e) {}
+      kick = true;
+      navigator.serviceWorker.addEventListener('controllerchange', function(){ location.reload(); }, { once: true });
+      setTimeout(function(){ if (!navigator.serviceWorker.controller) location.reload(); }, 1500);
+    }).catch(function(){});
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>

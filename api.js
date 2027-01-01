@@ -101,6 +101,11 @@ const API = (() => {
     token = t; me = user;
     if (t) localStorage.setItem('ovo_token', t); else localStorage.removeItem('ovo_token');
     if (user) localStorage.setItem('ovo_me', JSON.stringify(user)); else localStorage.removeItem('ovo_me');
+    /* 静态托管（GitHub Pages）时由 sw.js 代接口：<img>/<audio> 这类请求没法带 X-Token 头，
+       所以把登录态同步一份同源 cookie，SW 从 cookie 里取 token 再转成请求头。 */
+    try {
+      document.cookie = 'ovo_t=' + encodeURIComponent(t || '') + ';path=/;max-age=' + (t ? 2592000 : 0) + ';samesite=lax';
+    } catch (e) {}
   }
   function getMe() { return me; }
 
