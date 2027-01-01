@@ -176,7 +176,7 @@ footer a:hover{color:var(--acc)}
   <div class="wrap">
     <div class="sec-hd"><h2>游戏下载</h2><span class="more" id="dlCount"></span></div>
     <div class="dl-box" id="dlBox"><div class="empty">正在读取安装包…</div></div>
-    <div class="empty" style="padding-top:14px">安装包使用 <b>直连 CDN</b> 提供（不走 GitHub 仓库，手机下载更快）；如遇单个线路慢，可换用备用的「不限速线路」。</div>
+    <div class="empty" style="padding-top:14px">安装包统一由 <b>官网域名直连</b> 提供（glmegf-ef.xin/dl/），手机下载更快；网页版可免安装直接玩。</div>
   </div>
 </section>
 
@@ -254,13 +254,13 @@ function renderNews(){
 $('#q').addEventListener('input', () => { renderNews(); loadDownload(); });
 $('#burger').onclick = () => $('#searchBox').classList.toggle('show');
 
-/* ---------- 下载：直连 CDN（不走仓库，手机下载更快） ---------- */
+/* ---------- 下载：统一走官网域名直链 ---------- */
 const DL = {
-  version: '4.1.4',
+  version: '2.5',
   items: [
-    { ic:'📱', name:'COVEPVP小游戏版-v4.1.4.apk', note:'安卓安装包 · 96 MB', url:'https://aka.doubaocdn.com/s/iKt4qIsjN9' },
-    { ic:'💻', name:'COVEPVP小游戏版-v4.1.4-Windows.zip', note:'Windows 免安装 · 82 MB', url:'https://aka.doubaocdn.com/s/ZT2cr6wNBq' },
-    { ic:'🌐', name:'COVEPVP小游戏版-v4.1.4-Web.zip', note:'网页版静态包 · 55 MB', url:'https://aka.doubaocdn.com/s/OXMee90zQA' },]
+    { ic:'📱', name:'COVEPVP-v2.5.apk', note:'安卓安装包 · 57 MB', url:'https://glmegf-ef.xin/dl/COVEPVP-v2.5.apk' },
+    { ic:'🌐', name:'COVEPVP 网页版（免安装）', note:'直接在线玩 · 无需下载', url:'https://glmegf-ef.xin/COVEPVP/game/index.html' },
+  ]
 };
 
 function loadDownload(){

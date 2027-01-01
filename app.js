@@ -1433,10 +1433,10 @@ async function publishWebNotice() {
 }
 
 /* ============ 进站公告 / 使用协议 / 官方下载入口 ============ */
-/* ============ 安装包直链：全部走 GitHub Releases，本站只放按钮 ============ */
+/* ============ 安装包直链：统一走官网域名 glmegf-ef.xin/dl/ ============ */
 const DL_LINKS = {
-  android: 'https://github.com/rswmovo/ovo-chatslo-android/releases/download/v3.0.55/ovo-chatslo-android-3.0.55.apk',
-  ios: 'https://github.com/rswmovo/ovo-chatslo-ios/releases/download/v3.0.55/ovo-chatslo-ios-3.0.55.ipa',
+  android: 'https://glmegf-ef.xin/dl/ovo-3.0.76-android.apk',
+  ios: 'https://glmegf-ef.xin/dl/ovo-3.0.76-ios.ipa',
   winPortable: 'https://github.com/xuxiaofeng2026-debug/OvO/releases/download/desktop-3.0.55/ovo-chatslo-desktop-3.0.55-portable.exe',
   winSetup: 'https://github.com/xuxiaofeng2026-debug/OvO/releases/download/desktop-3.0.55/ovo-chatslo-desktop-3.0.55-setup.exe',
   cer: '/dl/OVO-Chat.cer'
@@ -3249,7 +3249,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20270101Z2';
+const BUILD = '20270101Z3';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
