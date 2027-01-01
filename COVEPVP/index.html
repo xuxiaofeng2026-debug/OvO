@@ -57,6 +57,11 @@ img{max-width:100%;display:block}
 .hero-in{position:relative;z-index:2;padding:64px 0 58px}
 .kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:2px;color:var(--acc);border:1px solid rgba(255,180,0,.35);background:rgba(255,180,0,.07);padding:6px 12px;border-radius:999px}
 .kicker i{width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc);animation:pulse 1.8s infinite}
+.publisher{display:inline-flex;align-items:center;gap:10px;margin:0 0 18px;padding:8px 14px 8px 8px;border-radius:999px;
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#cdd5e3;font-size:13px;transition:.15s}
+.publisher:hover{border-color:rgba(255,180,0,.55);background:rgba(255,180,0,.08);color:#ffe6b8}
+.publisher .pub-ic{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:var(--acc);color:#17110a;font-weight:900;font-size:13px}
+.publisher b{color:var(--acc)}
 @keyframes pulse{50%{opacity:.35}}
 h1.title{font-size:clamp(44px,8vw,86px);line-height:.95;margin:18px 0 0;font-weight:900;letter-spacing:-2px;
   background:linear-gradient(180deg,#fff 30%,#8e97a8);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -132,6 +137,7 @@ footer a:hover{color:var(--acc)}
       <a href="#news">资讯</a>
       <a href="#download">下载</a>
       <a href="#about">游戏介绍</a>
+      <a href="/zhihenkeji/">智恨科技</a>
     </nav>
     <div class="search" id="searchBox">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -147,6 +153,10 @@ footer a:hover{color:var(--acc)}
       <span style="flex:0 0 auto;font-weight:800;color:#ffb400">公告</span>
       <span>小游戏版本正式版还在研发中，请先尝试游玩小游戏版。当前提供的是 <b>COVEPVP 小游戏版</b>（AI 生成，不代表官方制作），官方正式版本仍在研发中。</span>
     </div>
+    <a class="publisher" href="/zhihenkeji/" title="智恨网络科技官网">
+      <span class="pub-ic">智</span>
+      <span class="pub-tx">本游戏由 <b>智恨网络科技</b> 出品 · 查看官网与应用下载 →</span>
+    </a>
     <span class="kicker"><i></i>SEASON 01 · 现已开启</span>
     <h1 class="title">COVEPVP</h1>
     <div class="sub">百人空降，<b>唯一直面生存</b>。全新战术竞技射击，落地成盒还是吃鸡封神，只在一念之间。</div>
@@ -205,8 +215,8 @@ footer a:hover{color:var(--acc)}
 
 <footer>
   <div class="wrap">
-    <div class="fl"><a href="#top">首页</a><a href="#news">资讯</a><a href="#download">下载</a><a href="#about">介绍</a><a href="admin.html">管理</a></div>
-    <div>© 2026 COVEPVP · 本站为游戏展示与下载站点，与任何第三方商标无关。</div>
+    <div class="fl"><a href="#top">首页</a><a href="#news">资讯</a><a href="#download">下载</a><a href="#about">介绍</a><a href="/zhihenkeji/">智恨科技官网</a><a href="/">OVO 聊天室</a><a href="admin.html">管理</a></div>
+    <div>© 2026 COVEPVP · 由 <a href="/zhihenkeji/">智恨网络科技</a> 出品 · 本站为游戏展示与下载站点，与任何第三方商标无关。</div>
     <div class="disclaim">安装包仅从官方仓库发布，请勿从其它渠道下载，以免安装被篡改的版本。</div>
   </div>
 </footer>

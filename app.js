@@ -1732,7 +1732,10 @@ function renderAuth() {
       </div>
       <div id="authForm"></div>
       ${authServerBar()}
-      <div class="auth-foot">© 2026 ovo-chatslo · Web 版</div>
+      <div class="auth-foot">© 2026 ovo-chatslo · Web 版<br>
+        <span class="auth-by">由 <a href="/zhihenkeji/">智恨网络科技</a> 出品 ·
+        <a href="/zhihenkeji/#apps">软件下载</a> ·
+        <a href="/COVEPVP/">COVE PVP 官网</a></span></div>
     </div>
   </div>`;
   renderAuthForm(mode);
@@ -1830,6 +1833,8 @@ function renderShell() {
       <div class="rail-top"><div class="rail-logo">O</div><button class="rail-toggle" onclick="toggleRail()" title="隐藏侧边栏">«</button></div>
       ${navs.map(n => `<button class="rail-item ${S.view === n.key ? 'on' : ''}" data-nav="${n.key}">${ICON[n.icon]}<span>${n.label}</span>${n.key === 'friends' ? '<i class="badge hidden" id="reqBadge"></i>' : ''}</button>`).join('')}
       <div class="rail-spacer"></div>
+      <button class="rail-item rail-site" onclick="openSite('/zhihenkeji/')" title="智恨网络科技官网 · 公司与软件下载"><span class="rs-ic">🏢</span><span>智恨科技</span></button>
+      <button class="rail-item rail-site" onclick="openSite('/COVEPVP/')" title="COVE PVP 游戏官网"><span class="rs-ic">🎮</span><span>COVE PVP</span></button>
       <img class="rail-me" src="${esc(me.avatar)}" title="${esc(me.nickname)}" onclick="go('settings')">
     </div>
     <nav class="mnav" id="mnav">${navs.map(n => `<button class="mnav-item ${S.view === n.key ? 'on' : ''}" data-nav="${n.key}">${ICON[n.icon]}<span>${n.label}</span>${n.key === 'friends' ? '<i class="badge hidden" id="reqBadgeM"></i>' : ''}</button>`).join('')}</nav>
@@ -3249,7 +3254,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20270101Z5';
+const BUILD = '20270101Z6';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
