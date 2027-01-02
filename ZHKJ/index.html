@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>应用上传中心 · 智恨网络科技</title>
+<title>文件上传中心 · 智恨网络科技</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0b0e13">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2310151d'/><text x='16' y='22' font-size='14' font-weight='700' text-anchor='middle' fill='%23ffb400' font-family='Arial'>智</text></svg>">
@@ -69,12 +69,12 @@
   .err{margin-top:12px;color:var(--bad);font-size:13px;white-space:pre-wrap;display:none}
   .err.on{display:block}
 
-  .item{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
   .item:last-child{border-bottom:0}
-  .item .ic{width:36px;height:36px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-size:17px;flex:0 0 auto}
-  .item .nm{flex:1;min-width:150px;font-size:14px;font-weight:600;word-break:break-all}
-  .item .sz{color:var(--muted);font-size:12px;font-weight:400;display:block;margin-top:2px}
-  .empty{color:var(--muted);font-size:13px;padding:18px 0;text-align:center}
+  .item .ic{width:34px;height:34px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-size:16px;flex:0 0 auto}
+  .item .nm{flex:1;min-width:150px;font-size:13.5px;font-weight:600;word-break:break-all}
+  .item .sz{color:var(--muted);font-size:11.5px;font-weight:400;display:block;margin-top:2px}
+  .empty{color:var(--muted);font-size:13px;padding:6px 0}
 
   details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:16px}
   details summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--gold2)}
@@ -96,27 +96,29 @@
 
 <main class="wrap">
   <section class="hero">
-    <h1>应用上传中心 <span>/ZHKJ</span></h1>
-    <p>在这里传一个安装包，传完自动生成可以直接下载的链接，地址就是：</p>
-    <div class="path">https://glmegf-ef.xin/ZHKJ/你的文件名.apk</div>
-    <p class="hint" style="margin-top:12px">不用注册、不用登录、不用填密钥——选包 → 点上传 → 拿链接，就这三步。</p>
+    <h1>文件上传中心 <span>/ZHKJ</span></h1>
+    <p>什么文件都能传：安装包、图片、压缩包、文档、音视频都行。传完自动生成一条可以下载的直链，地址就是：</p>
+    <div class="path">https://glmegf-ef.xin/ZHKJ/你的文件名.后缀</div>
+    <p class="hint" style="margin-top:12px">不用注册、不用登录、不用填密钥——选文件 → 点上传 → 拿链接，就这三步。</p>
   </section>
 
   <section class="sec">
     <div class="card">
-      <h2><i></i>上传安装包</h2>
-      <p class="hint">支持 APK / IPA / ZIP / APKS / AAB，单个文件建议 50 MB 以内（上限约 95 MB）。<br>上传后 1～3 分钟自动发布，链接就能直接下载。</p>
+      <h2><i></i>上传文件</h2>
+      <p class="hint">任意格式都可以（APK、IPA、ZIP、RAR、JPG、PNG、GIF、MP4、MP3、PDF、TXT、DOCX…）；<br>
+        <b style="color:#ffb400">网页文件和脚本不支持</b>：<b>.html / .htm / .php / .md</b> 这几类传不了。<br>
+        单个文件建议 50 MB 以内（上限约 95 MB），上传后 1～3 分钟自动发布。</p>
 
       <label class="f">1. 选文件</label>
       <div class="drop" id="drop">
         <span class="ic">📦</span>
-        <b id="dropTxt">点这里选择安装包</b>
+        <b id="dropTxt">点这里选择文件</b>
         <span id="dropSub">也可以把文件拖进来</span>
       </div>
-      <input type="file" id="file" accept=".apk,.ipa,.zip,.apks,.aab,application/vnd.android.package-archive" hidden>
+      <input type="file" id="file" hidden>
 
       <label class="f">2. 文件名（决定链接后缀，留空就用原文件名）</label>
-      <input type="text" id="name" placeholder="例如 myapp-1.0.apk">
+      <input type="text" id="name" placeholder="例如 myphoto.jpg">
       <div class="row" style="margin-top:10px">
         <label class="hint" style="display:flex;align-items:center;gap:7px;color:var(--ink2)">
           <input type="checkbox" id="overwrite" checked> 同名文件直接覆盖（不勾则不允许覆盖）
@@ -143,8 +145,9 @@
     <details>
       <summary>上传说明</summary>
       <ul>
-        <li>文件会存进本站仓库的 <b>ZHKJ/</b> 目录，随后由 GitHub Actions 自动同步发布，链接固定为 <b>glmegf-ef.xin/ZHKJ/文件名</b>，永久有效、不走网盘。</li>
-        <li>文件名里不能用的符号（空格、#、%、斜杠等）会自动换成 <b>-</b>，扩展名没写会自动补 <b>.apk</b>。</li>
+        <li>文件存进本站仓库的 <b>ZHKJ/</b> 目录，由 GitHub Actions 自动同步发布，链接固定为 <b>glmegf-ef.xin/ZHKJ/文件名</b>，永久有效、不走网盘。</li>
+        <li><b>不允许上传</b>：<b>.html / .htm / .xhtml / .php / .phtml / .md / .markdown</b>（网页文件、PHP 脚本、Markdown）。选了这类文件，页面会直接拦下并提示。</li>
+        <li>文件名里不能用的符号（空格、#、%、斜杠等）会自动换成 <b>-</b>；扩展名按你选的文件保留，不会强行改。</li>
         <li>同名文件默认覆盖；取消勾选「同名文件直接覆盖」后，传同名文件会被拦下，避免误盖旧版本。</li>
         <li>上传完那一刻只是提交进仓库，线上要等 1～3 分钟，页面上的「检测是否已上线」会自动帮你重试。</li>
         <li>单个文件硬上限 100 MB（页面闸在 95 MB）；手机浏览器转码大文件吃内存，超过 50 MB 建议在电脑上操作。</li>
@@ -154,11 +157,11 @@
 
   <section class="sec">
     <div class="card">
-      <h2><i></i>已上传的安装包</h2>
-      <div id="list"><div class="empty">读取中…</div></div>
-      <div class="row" style="margin-top:14px">
-        <button class="btn btn-sm" id="reload">刷新列表</button>
-        <span class="hint">列表来自仓库 ZHKJ/ 目录</span>
+      <h2><i></i>这台设备传过的文件</h2>
+      <p class="hint">只保存在你自己浏览器的本地记录里，别人打开这个页面看不到任何人的上传内容。</p>
+      <div id="hist" class="empty">这台设备还没有上传记录</div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn btn-sm" id="clearHist">清空本机记录</button>
       </div>
     </div>
   </section>
@@ -178,6 +181,7 @@
   var OWNER = 'xuxiaofeng2026-debug', REPO = 'OvO', BRANCH = 'main', DIR = 'ZHKJ';
   var API = 'https://api.github.com/repos/' + OWNER + '/' + REPO;
   var SITE = location.origin;
+  var HIST_KEY = 'zhkj_hist';
 
   /* 内置上传口令：分片存放，运行时拼回来，页面源码里没有整串明文 */
   var _p = ['Z2l0aHViX3BhdF8xMUNU', 'UTVMTEEwb3VVZ0cyTVdW', 'anpOXzZ1aEZkQ2ZWYjdj', 'TEtEMXIzUlp5RjVram1vRHNxWDRkcFBjSzAzZXk4N1lONkJUM0tCSUJacGxsSTFX'];
@@ -192,6 +196,10 @@
   var $ = function (id) { return document.getElementById(id); };
   var file = null;
 
+  /* 禁止上传的类型：网页 / PHP / Markdown */
+  var BLOCK = /\.(html?|xhtml|shtml|php\d?|phtml|md|markdown)$/i;
+  var BLOCK_TIP = '网页文件、PHP 脚本和 Markdown 不能上传（.html / .htm / .php / .md）';
+
   function fmtSize(n) {
     if (n < 1024) return n + ' B';
     if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
@@ -200,6 +208,17 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]; }); }
   function err(msg) { var e = $('err'); e.textContent = msg; e.classList.add('on'); }
   function errOff() { $('err').classList.remove('on'); }
+  function iconOf(n) {
+    var e = (String(n).match(/\.([A-Za-z0-9]{1,12})$/i) || [])[1];
+    e = (e || '').toLowerCase();
+    if (/^(apk|apks|aab|ipa)$/.test(e)) return '📦';
+    if (/^(jpg|jpeg|png|gif|webp|bmp|heic|heif|svg)$/.test(e)) return '🖼️';
+    if (/^(mp4|mov|mkv|avi|webm)$/.test(e)) return '🎬';
+    if (/^(mp3|wav|flac|m4a|aac|ogg)$/.test(e)) return '🎵';
+    if (/^(zip|rar|7z|tar|gz)$/.test(e)) return '🗜️';
+    if (/^(pdf|doc|docx|xls|xlsx|ppt|pptx|txt|csv)$/.test(e)) return '📄';
+    return '📎';
+  }
 
   /* ---------- 选文件 ---------- */
   var drop = $('drop'), input = $('file');
@@ -217,6 +236,14 @@
   });
   function pick(f) {
     if (!f) return;
+    if (BLOCK.test(f.name)) {
+      file = null;
+      input.value = '';
+      $('dropTxt').textContent = '点这里选择文件';
+      $('dropSub').textContent = '也可以把文件拖进来';
+      err('「' + f.name + '」不能上传：' + BLOCK_TIP);
+      return;
+    }
     file = f;
     $('dropTxt').textContent = f.name;
     $('dropSub').textContent = fmtSize(f.size) + ' · 点这里可以换一个';
@@ -224,35 +251,42 @@
     errOff();
   }
   function safeName(n) {
-    var base = String(n).replace(/[\\/:*?"<>|#%{}^~\[\]`]/g, '-').replace(/\s+/g, '-');
-    if (!/\.(apk|ipa|zip|apks|aab)$/i.test(base)) base += '.apk';
-    return base;
+    var s = String(n).replace(/[\\/:*?"<>|#%{}^~\[\]`]/g, '-').replace(/\s+/g, '-');
+    return s || 'file';
   }
 
-  /* ---------- 已上传列表 ---------- */
-  function loadList() {
-    var box = $('list');
-    box.innerHTML = '<div class="empty">读取中…</div>';
-    fetch(API + '/contents/' + DIR + '?ref=' + BRANCH + '&t=' + Date.now(), { headers: authHeaders() })
-      .then(function (r) { if (r.status === 404) return []; if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (arr) {
-        var files = (Array.isArray(arr) ? arr : []).filter(function (x) { return x.type === 'file' && /\.(apk|ipa|zip|apks|aab)$/i.test(x.name); });
-        if (!files.length) { box.innerHTML = '<div class="empty">还没有上传过文件，上面传第一个吧</div>'; return; }
-        files.sort(function (a, b) { return b.size - a.size; });
-        box.innerHTML = files.map(function (f) {
-          var url = SITE + '/' + DIR + '/' + encodeURIComponent(f.name);
-          return '<div class="item"><div class="ic">📦</div>' +
-            '<div class="nm">' + esc(f.name) + '<span class="sz">' + fmtSize(f.size) + ' · ' + (f.name.split('.').pop() || '').toUpperCase() + '</span></div>' +
-            '<a class="btn btn-sm btn-gold" href="' + url + '" download>下载</a>' +
-            '<button class="btn btn-sm" data-copy="' + esc(url) + '">复制链接</button></div>';
-        }).join('');
-        Array.prototype.forEach.call(box.querySelectorAll('[data-copy]'), function (b) {
-          b.onclick = function () { copyText(b.getAttribute('data-copy'), b); };
-        });
-      })
-      .catch(function (e) { box.innerHTML = '<div class="empty">列表读取失败：' + esc(e.message) + '</div>'; });
+  /* ---------- 本机记录（只存这台设备） ---------- */
+  function histRead() {
+    try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]') || []; } catch (e) { return []; }
   }
-  $('reload').onclick = loadList;
+  function histRender() {
+    var box = $('hist'), arr = histRead();
+    if (!arr.length) { box.className = 'empty'; box.textContent = '这台设备还没有上传记录'; return; }
+    box.className = '';
+    box.innerHTML = arr.map(function (h) {
+      return '<div class="item"><div class="ic">' + iconOf(h.name) + '</div>' +
+        '<div class="nm">' + esc(h.name) + '<span class="sz">' + fmtSize(h.size) + ' · ' + esc(h.time) + '</span></div>' +
+        '<a class="btn btn-sm btn-gold" href="' + esc(h.url) + '" download>下载</a>' +
+        '<button class="btn btn-sm" data-copy="' + esc(h.url) + '">复制链接</button></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-copy]'), function (b) {
+      b.onclick = function () { copyText(b.getAttribute('data-copy'), b); };
+    });
+  }
+  function histPush(name, url, size) {
+    var d = new Date();
+    var t = (d.getMonth() + 1) + '-' + d.getDate() + ' ' +
+      ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    var arr = histRead().filter(function (x) { return x.name !== name; });
+    arr.unshift({ name: name, url: url, size: size, time: t });
+    arr = arr.slice(0, 20);
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(arr)); } catch (e) {}
+    histRender();
+  }
+  $('clearHist').onclick = function () {
+    try { localStorage.removeItem(HIST_KEY); } catch (e) {}
+    histRender();
+  };
 
   /* ---------- 复制 ---------- */
   function copyText(text, btn) {
@@ -272,10 +306,13 @@
   /* ---------- 上传 ---------- */
   $('up').onclick = function () {
     errOff();
-    if (!file) { err('先选一个要上传的安装包'); return; }
+    if (!file) { err('先选一个要上传的文件'); return; }
+    if (BLOCK.test(file.name)) { err('这个文件不能上传：' + BLOCK_TIP); return; }
     if (file.size > 95 * 1024 * 1024) { err('文件 ' + fmtSize(file.size) + ' 太大了，超过 95 MB 传不上去，请压缩或拆分'); return; }
 
     var name = safeName($('name').value.trim() || file.name);
+    if (BLOCK.test(name)) { err('文件名不能用这个后缀：' + BLOCK_TIP); return; }
+
     var btn = $('up'); btn.disabled = true;
     $('result').classList.remove('on');
     var bar = $('bar'); bar.classList.add('on');
@@ -308,7 +345,7 @@
           $('copy').onclick = function () { copyText(url, $('copy')); };
           $('probe').onclick = function () { probe(url); };
           btn.disabled = false;
-          loadList();
+          histPush(name, url, file.size);
         }, done);
       }, done);
     }, done);
@@ -339,7 +376,7 @@
   }
 
   function putFile(path, b64, sha, name, ok, fail) {
-    var body = { message: '上传安装包 ' + name, content: b64, branch: BRANCH };
+    var body = { message: '上传文件 ' + name, content: b64, branch: BRANCH };
     if (sha) body.sha = sha;
     var xhr = new XMLHttpRequest();
     xhr.open('PUT', API + '/contents/' + encodeURI(path), true);
@@ -383,7 +420,7 @@
     })();
   }
 
-  loadList();
+  histRender();
 })();
 </script>
 </body>
