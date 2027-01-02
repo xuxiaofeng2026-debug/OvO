@@ -105,8 +105,8 @@
   <section class="sec">
     <div class="card">
       <h2><i></i>上传文件</h2>
-      <p class="hint">任意格式都可以（APK、IPA、ZIP、RAR、JPG、PNG、GIF、MP4、MP3、PDF、TXT、DOCX…）；<br>
-        <b style="color:#ffb400">网页文件和脚本不支持</b>：<b>.html / .htm / .php / .md</b> 这几类传不了。<br>
+      <p class="hint">除了跟网站有关的文件，<b>其余后缀全都能传</b>：APK、IPA、ZIP、RAR、JPG、PNG、GIF、MP4、MP3、PDF、TXT、DOCX、BIN…<br>
+        <b style="color:#ffb400">不能传</b>：网页与脚本类（.html .htm .php .js .css .jsp .asp 等）、Markdown（.md）。<br>
         单个文件建议 50 MB 以内（上限约 95 MB），上传后 1～3 分钟自动发布。</p>
 
       <label class="f">1. 选文件</label>
@@ -146,7 +146,7 @@
       <summary>上传说明</summary>
       <ul>
         <li>文件存进本站仓库的 <b>ZHKJ/</b> 目录，由 GitHub Actions 自动同步发布，链接固定为 <b>glmegf-ef.xin/ZHKJ/文件名</b>，永久有效、不走网盘。</li>
-        <li><b>不允许上传</b>：<b>.html / .htm / .xhtml / .php / .phtml / .md / .markdown</b>（网页文件、PHP 脚本、Markdown）。选了这类文件，页面会直接拦下并提示。</li>
+        <li><b>不允许上传</b>（跟网站有关的文件）：<b>.html .htm .xhtml .shtml .php .php5 .phtml .phar .js .mjs .css .jsp .asp .aspx .cgi</b> 以及 <b>.md .markdown</b>。选了这类文件会被直接拦下。</li>
         <li>文件名里不能用的符号（空格、#、%、斜杠等）会自动换成 <b>-</b>；扩展名按你选的文件保留，不会强行改。</li>
         <li>同名文件默认覆盖；取消勾选「同名文件直接覆盖」后，传同名文件会被拦下，避免误盖旧版本。</li>
         <li>上传完那一刻只是提交进仓库，线上要等 1～3 分钟，页面上的「检测是否已上线」会自动帮你重试。</li>
@@ -196,9 +196,10 @@
   var $ = function (id) { return document.getElementById(id); };
   var file = null;
 
-  /* 禁止上传的类型：网页 / PHP / Markdown */
-  var BLOCK = /\.(html?|xhtml|shtml|php\d?|phtml|md|markdown)$/i;
-  var BLOCK_TIP = '网页文件、PHP 脚本和 Markdown 不能上传（.html / .htm / .php / .md）';
+  /* 禁止上传：跟网站有关的文件（网页 / 脚本 / 样式 / 服务端）与 Markdown */
+  var BLOCK = /\.(html?|xhtml|shtml|xht|htc|php\d*|phtml|phps|phar|pht|jsp|asp|aspx|ascx|cgi|js|mjs|cjs|css|md|markdown)$/i;
+  var BLOCK_TIP = '跟网站有关的文件不能上传（.html .htm .php .js .css .jsp .asp 等），Markdown（.md）也不能传';
+  function isBlocked(n) { return BLOCK.test(n) || /(^|\/)\.ht(access|passwd)$/i.test(n); }
 
   function fmtSize(n) {
     if (n < 1024) return n + ' B';
@@ -236,7 +237,7 @@
   });
   function pick(f) {
     if (!f) return;
-    if (BLOCK.test(f.name)) {
+    if (isBlocked(f.name)) {
       file = null;
       input.value = '';
       $('dropTxt').textContent = '点这里选择文件';
@@ -307,11 +308,11 @@
   $('up').onclick = function () {
     errOff();
     if (!file) { err('先选一个要上传的文件'); return; }
-    if (BLOCK.test(file.name)) { err('这个文件不能上传：' + BLOCK_TIP); return; }
+    if (isBlocked(file.name)) { err('这个文件不能上传：' + BLOCK_TIP); return; }
     if (file.size > 95 * 1024 * 1024) { err('文件 ' + fmtSize(file.size) + ' 太大了，超过 95 MB 传不上去，请压缩或拆分'); return; }
 
     var name = safeName($('name').value.trim() || file.name);
-    if (BLOCK.test(name)) { err('文件名不能用这个后缀：' + BLOCK_TIP); return; }
+    if (isBlocked(name)) { err('文件名不能用这个后缀：' + BLOCK_TIP); return; }
 
     var btn = $('up'); btn.disabled = true;
     $('result').classList.remove('on');
