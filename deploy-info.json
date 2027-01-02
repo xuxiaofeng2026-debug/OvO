@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "from_git": true,
+  "repo": "xuxiaofeng2026-debug/OvO",
+  "branch": "gh-pages",
+  "commit": "92c39f3f6274ee658bf17f94e6a43725f3375cc6",
+  "short": "92c39f3",
+  "run_id": "53295193699",
+  "run_url": "https://github.com/xuxiaofeng2026-debug/OvO/actions/runs/53295193699",
+  "deployed_at": "2027-01-02T12:08:29Z",
+  "nonce": "05ad17808c6f4d35",
+  "by": "GitHub Actions · sync-gh-pages"
+}
