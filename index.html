@@ -18,7 +18,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0e1116">
-<link rel="stylesheet" href="./app.css?v=20270102Z1">
+<link rel="stylesheet" href="./app.css?v=20270102Z2">
 <style>
 /* 首屏加载：环形进度（内联，保证 JS 还没跑就能看到） */
 #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
@@ -47,8 +47,8 @@
 <body>
 <div id="splash"><div class="sp-wrap"><div class="sp-ring"></div><div class="sp-ring2"></div><div class="sp-logo"><img src="/ovo-icon.png" alt="OVO"></div></div><p>正在进入聊天室<span class="sp-dots"></span></p><a class="sp-mark" href="/zhihenkeji/">由 <b>智恨网络科技</b> 出品 · 官网与软件下载</a></div>
 <div id="app"></div>
-<script src="./api.js?v=20270102Z1"></script>
-<script src="./app.js?v=20270102Z1"></script>
+<script src="./api.js?v=20270102Z2"></script>
+<script src="./app.js?v=20270102Z2"></script>
 <script>
 /* 静态托管（GitHub Pages）没有 /api 后端：注册 sw.js，在浏览器里把 /api/* 代理到官方服务器。
    首次访问 SW 还没接管页面，接管完成后自动刷一次，避免首屏接口 404。 */

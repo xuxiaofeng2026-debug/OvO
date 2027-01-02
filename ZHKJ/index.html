@@ -121,41 +121,41 @@
 <main class="wrap">
   <section class="hero">
     <h1><span data-i18n="h1">文件上传中心</span><em>/ZHKJ</em></h1>
-    <p data-i18n="lead"></p>
+    <p data-i18n="lead">什么文件都能传：安装包、图片、压缩包、文档、音视频都行。传完自动生成一条可以直接下载的直链。</p>
     <div class="path">https://glmegf-ef.xin/ZHKJ/your-file.ext</div>
   </section>
 
   <section class="sec">
     <div class="card">
-      <p class="hint"><span data-i18n="f1"></span><br><span data-i18n="f2" style="color:#ffb400"></span></p>
+      <p class="hint"><span data-i18n="f1">任意格式都可以（APK、IPA、ZIP、JPG、PNG、MP4、PDF、DOCX…）。</span><br><span data-i18n="f2" style="color:#ffb400"></span></p>
 
-      <label class="f" data-i18n="s1"></label>
+      <label class="f" data-i18n="s1">1. 选文件</label>
       <div class="drop" id="drop">
         <span class="ic">📦</span>
-        <b id="dropTxt" data-i18n="dropT"></b>
-        <span id="dropSub" data-i18n="dropS"></span>
+        <b id="dropTxt" data-i18n="dropT">点这里选择文件</b>
+        <span id="dropSub" data-i18n="dropS">也可以把文件拖进来</span>
       </div>
       <input type="file" id="file" hidden>
 
-      <label class="f" data-i18n="s2"></label>
-      <input type="text" id="name" data-i18n-ph="namePh">
+      <label class="f" data-i18n="s2">2. 文件名（决定链接后缀，留空就用原文件名）</label>
+      <input type="text" id="name" data-i18n-ph="namePh" placeholder="例如 myphoto.jpg">
       <div class="row" style="margin-top:10px">
         <label class="hint" style="display:flex;align-items:center;gap:7px;color:var(--ink2)">
-          <input type="checkbox" id="overwrite" checked> <span data-i18n="over"></span>
+          <input type="checkbox" id="overwrite" checked> <span data-i18n="over">同名文件直接覆盖（不勾则不允许覆盖）</span>
         </label>
       </div>
 
-      <button class="btn btn-gold btn-wide" id="up" data-i18n="up"></button>
+      <button class="btn btn-gold btn-wide" id="up" data-i18n="up">开始上传并生成链接</button>
       <div class="bar" id="bar"><i></i></div>
       <div class="stat" id="stat"></div>
 
       <div class="result" id="result">
-        <b style="font-size:14px;color:var(--good)" data-i18n="ok"></b>
+        <b style="font-size:14px;color:var(--good)" data-i18n="ok">上传成功，链接已生成：</b>
         <div class="lk"><code id="link"></code>
-          <button class="btn btn-sm" id="copy" data-i18n="copy"></button>
-          <a class="btn btn-sm" id="open" target="_blank" rel="noopener" data-i18n="open"></a></div>
+          <button class="btn btn-sm" id="copy" data-i18n="copy">复制</button>
+          <a class="btn btn-sm" id="open" target="_blank" rel="noopener" data-i18n="open">打开</a></div>
         <div class="row" style="margin-top:12px">
-          <button class="btn btn-sm" id="probe" data-i18n="probe"></button>
+          <button class="btn btn-sm" id="probe" data-i18n="probe">检测是否已上线</button>
         </div>
         <div class="stat" id="probeStat"></div>
       </div>
@@ -164,23 +164,23 @@
     </div>
 
     <details style="margin-top:16px">
-      <summary data-i18n="notes"></summary>
+      <summary data-i18n="notes">上传说明</summary>
       <ul>
-        <li data-i18n="n1"></li>
-        <li data-i18n="n2"></li>
-        <li data-i18n="n3"></li>
-        <li data-i18n="n4"></li>
+        <li data-i18n="n1">文件存进本站仓库的 ZHKJ/ 目录，由 GitHub Actions 自动同步发布，链接固定为 glmegf-ef.xin/ZHKJ/文件名，永久有效、不走网盘。</li>
+        <li data-i18n="n2">不允许上传：.html .htm .xhtml .php .js .css .jsp .asp .md .markdown（网页、脚本、样式、Markdown）。</li>
+        <li data-i18n="n3">文件名里的空格和特殊符号会自动换成 -，扩展名按你选的文件保留。</li>
+        <li data-i18n="n4">上传完线上要等 1～3 分钟才能下载，单文件上限 95 MB。</li>
       </ul>
     </details>
   </section>
 
   <section class="sec">
     <div class="card">
-      <h2><i></i><span data-i18n="histT"></span></h2>
-      <p class="hint" data-i18n="histD"></p>
-      <div id="hist" class="empty" data-i18n="histE"></div>
+      <h2><i></i><span data-i18n="histT">这台设备传过的文件</span></h2>
+      <p class="hint" data-i18n="histD">只保存在你自己浏览器的本地记录里，别人打开这个页面看不到任何人的上传内容。</p>
+      <div id="hist" class="empty" data-i18n="histE">这台设备还没有上传记录</div>
       <div class="row" style="margin-top:12px">
-        <button class="btn btn-sm" id="clearHist" data-i18n="clear"></button>
+        <button class="btn btn-sm" id="clearHist" data-i18n="clear">清空本机记录</button>
       </div>
     </div>
   </section>
@@ -198,11 +198,11 @@
 <div class="lang-mask" id="langMask"></div>
 <div class="lang-panel" id="langPanel" role="dialog" aria-modal="true">
   <div class="lp-head">
-    <b data-i18n="menuTip"></b>
+    <b data-i18n="menuTip">选择语言</b>
     <input type="text" id="langSearch" placeholder="Search / 搜索">
   </div>
   <div class="lp-list" id="langList"></div>
-  <div class="lp-tip" data-i18n="more"></div>
+  <div class="lp-tip" data-i18n="more">其他语言默认用英语显示</div>
 </div>
 
 <script src="./i18n.js"></script>
