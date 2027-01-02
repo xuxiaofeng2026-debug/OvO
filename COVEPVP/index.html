@@ -133,15 +133,16 @@ footer a:hover{color:var(--acc)}
   <div class="wrap hd-in">
     <a class="logo" href="#top"><i>C</i><span>COVEPVP</span></a>
     <nav class="nav">
-      <a href="#top" class="on">首页</a>
-      <a href="#news">资讯</a>
-      <a href="#download">下载</a>
-      <a href="#about">游戏介绍</a>
-      <a href="/zhihenkeji/">智恨科技</a>
+      <a href="#top" class="on" data-zh="nav_home">首页</a>
+      <a href="#news" data-zh="nav_news">资讯</a>
+      <a href="#download" data-zh="nav_dl">下载</a>
+      <a href="#about" data-zh="nav_about">游戏介绍</a>
+      <a href="/zhihenkeji/" data-zh="nav_brand">智恨科技</a>
     </nav>
+    <span id="zhLangSlot" style="flex:0 0 auto"></span>
     <div class="search" id="searchBox">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="搜索资讯 / 版本 / 赛事" autocomplete="off">
+      <input id="q" type="search" data-zh-ph="search_ph" placeholder="搜索资讯 / 版本 / 赛事" autocomplete="off">
     </div>
     <button class="burger" id="burger" aria-label="搜索">⌕</button>
   </div>
@@ -150,74 +151,74 @@ footer a:hover{color:var(--acc)}
 <section class="hero" id="top">
   <div class="wrap hero-in">
     <div style="display:flex;align-items:flex-start;gap:10px;margin:0 0 18px;padding:13px 16px;border-radius:12px;border:1px solid rgba(255,180,0,.42);background:linear-gradient(90deg,rgba(255,180,0,.14),rgba(255,106,0,.07));color:#ffe6b8;font-size:14px;line-height:1.6">
-      <span style="flex:0 0 auto;font-weight:800;color:#ffb400">公告</span>
-      <span>小游戏版本正式版还在研发中，请先尝试游玩小游戏版。当前提供的是 <b>COVEPVP 小游戏版</b>（AI 生成，不代表官方制作），官方正式版本仍在研发中。</span>
+      <span style="flex:0 0 auto;font-weight:800;color:#ffb400" data-zh="notice_tag">公告</span>
+      <span data-zh-html="notice">小游戏版本正式版还在研发中，请先尝试游玩小游戏版。当前提供的是 <b>COVEPVP 小游戏版</b>（AI 生成，不代表官方制作），官方正式版本仍在研发中。</span>
     </div>
     <a class="publisher" href="/zhihenkeji/" title="智恨网络科技官网">
       <span class="pub-ic">智</span>
-      <span class="pub-tx">本游戏由 <b>智恨网络科技</b> 出品 · 查看官网与应用下载 →</span>
+      <span class="pub-tx" data-zh-html="pub">本游戏由 <b>智恨网络科技</b> 出品 · 查看官网与应用下载 →</span>
     </a>
-    <span class="kicker"><i></i>SEASON 01 · 现已开启</span>
+    <span class="kicker"><i></i><span data-zh="kicker">SEASON 01 · 现已开启</span></span>
     <h1 class="title">COVEPVP</h1>
-    <div class="sub">百人空降，<b>唯一直面生存</b>。全新战术竞技射击，落地成盒还是吃鸡封神，只在一念之间。</div>
+    <div class="sub" data-zh-html="hero_sub">百人空降，<b>唯一直面生存</b>。全新战术竞技射击，落地成盒还是吃鸡封神，只在一念之间。</div>
     <div class="cta">
-      <a class="btn btn-pr" href="game/index.html">立即试玩（网页版）</a>
-      <a class="btn" href="#download">下载 APK</a>
-      <a class="btn" href="#maps">地图</a>
+      <a class="btn btn-pr" href="game/index.html" data-zh="btn_try">立即试玩（网页版）</a>
+      <a class="btn" href="#download" data-zh="btn_apk">下载 APK</a>
+      <a class="btn" href="#maps" data-zh="btn_maps">地图</a>
     </div>
     <div class="stats">
-      <div class="stat"><b>100</b><span>单局人数</span></div>
-      <div class="stat"><b>8×8</b><span>公里战场</span></div>
-      <div class="stat"><b>24</b><span>种枪械</span></div>
-      <div class="stat"><b>∞</b><span>战术可能</span></div>
+      <div class="stat"><b>100</b><span data-zh="stat1">单局人数</span></div>
+      <div class="stat"><b>8×8</b><span data-zh="stat2">公里战场</span></div>
+      <div class="stat"><b>24</b><span data-zh="stat3">种枪械</span></div>
+      <div class="stat"><b>∞</b><span data-zh="stat4">战术可能</span></div>
     </div>
   </div>
 </section>
 
 <section class="sec" id="news">
   <div class="wrap">
-    <div class="sec-hd"><h2>最新资讯</h2><a class="more" href="#download">版本下载 →</a></div>
+    <div class="sec-hd"><h2 data-zh="sec_news">最新资讯</h2><a class="more" href="#download" data-zh="link_dl">版本下载 →</a></div>
     <div class="news-grid" id="newsGrid"></div>
-    <div class="empty" id="newsEmpty" style="display:none">没有匹配的资讯，换个关键词试试。</div>
+    <div class="empty" id="newsEmpty" style="display:none" data-zh="empty_news">没有匹配的资讯，换个关键词试试。</div>
   </div>
 </section>
 
 <section class="sec" id="download" style="background:linear-gradient(180deg,#0a0d12,#0d1219)">
   <div class="wrap">
-    <div class="sec-hd"><h2>游戏下载</h2><span class="more" id="dlCount"></span></div>
-    <div class="dl-box" id="dlBox"><div class="empty">正在读取安装包…</div></div>
-    <div class="empty" style="padding-top:14px">安装包统一由 <b>官网域名直连</b> 提供（glmegf-ef.xin/dl/），手机下载更快；网页版可免安装直接玩。</div>
+    <div class="sec-hd"><h2 data-zh="sec_dl">游戏下载</h2><span class="more" id="dlCount"></span></div>
+    <div class="dl-box" id="dlBox"><div class="empty" data-zh="dl_loading">正在读取安装包…</div></div>
+    <div class="empty" style="padding-top:14px" data-zh-html="dl_note_html">安装包统一由 <b>官网域名直连</b> 提供（glmegf-ef.xin/dl/），手机下载更快；网页版可免安装直接玩。</div>
   </div>
 </section>
 
 <section class="sec" id="maps" style="background:linear-gradient(180deg,#0a0d12,#0d1219)">
   <div class="wrap">
-    <div class="sec-hd"><h2>战场地图</h2><span class="more">游戏内可切换</span></div>
+    <div class="sec-hd"><h2 data-zh="sec_maps">战场地图</h2><span class="more" data-zh="maps_note">游戏内可切换</span></div>
     <div class="news-grid">
       <div class="card"><div class="thumb" style="background:#141c16"><img src="assets/maps/island.png" alt="海岛前哨俯视图" style="width:100%;height:100%;object-fit:cover"></div>
-        <div class="body"><h3>海岛前哨</h3><p>74×74 外场，建筑群、集装箱与金属掩体交错，适合中近距离刚枪与练枪。</p></div></div>
+        <div class="body"><h3 data-zh="map1t">海岛前哨</h3><p data-zh="map1p">74×74 外场，建筑群、集装箱与金属掩体交错，适合中近距离刚枪与练枪。</p></div></div>
       <div class="card"><div class="thumb alt" style="background:#241c10"><img src="assets/maps/desert.png" alt="沙漠遗迹俯视图" style="width:100%;height:100%;object-fit:cover"></div>
-        <div class="body"><h3>沙漠遗迹</h3><p>土坯建筑、中央高塔与开阔沙地，视野更远，适合远距离对枪与绕后突袭。</p></div></div>
+        <div class="body"><h3 data-zh="map2t">沙漠遗迹</h3><p data-zh="map2p">土坯建筑、中央高塔与开阔沙地，视野更远，适合远距离对枪与绕后突袭。</p></div></div>
     </div>
   </div>
 </section>
 
 <section class="sec" id="about">
   <div class="wrap">
-    <div class="sec-hd"><h2>游戏介绍</h2></div>
+    <div class="sec-hd"><h2 data-zh="sec_about">游戏介绍</h2></div>
     <div class="news-grid">
-      <div class="card"><div class="thumb"></div><div class="body"><h3>战术竞技 · 百人对决</h3><p>从万米高空选择落点，搜集物资、改装枪械，在不断收缩的安全区里活到最后一人。</p></div></div>
-      <div class="card"><div class="thumb alt"></div><div class="body"><h3>载具与地形</h3><p>吉普、摩托、快艇，公路、山地、海岛，用载具把战场变成你的主场。</p></div></div>
-      <div class="card"><div class="thumb"></div><div class="body"><h3>组队开黑</h3><p>四人小队语音协同，救援、架枪、封烟，配合才是唯一的硬通货。</p></div></div>
+      <div class="card"><div class="thumb"></div><div class="body"><h3 data-zh="ab1t">战术竞技 · 百人对决</h3><p data-zh="ab1p">从万米高空选择落点，搜集物资、改装枪械，在不断收缩的安全区里活到最后一人。</p></div></div>
+      <div class="card"><div class="thumb alt"></div><div class="body"><h3 data-zh="ab2t">载具与地形</h3><p data-zh="ab2p">吉普、摩托、快艇，公路、山地、海岛，用载具把战场变成你的主场。</p></div></div>
+      <div class="card"><div class="thumb"></div><div class="body"><h3 data-zh="ab3t">组队开黑</h3><p data-zh="ab3p">四人小队语音协同，救援、架枪、封烟，配合才是唯一的硬通货。</p></div></div>
     </div>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
-    <div class="fl"><a href="#top">首页</a><a href="#news">资讯</a><a href="#download">下载</a><a href="#about">介绍</a><a href="/zhihenkeji/">智恨科技官网</a><a href="/">OVO 聊天室</a><a href="admin.html">管理</a></div>
-    <div>© 2026 COVEPVP · 由 <a href="/zhihenkeji/">智恨网络科技</a> 出品 · 本站为游戏展示与下载站点，与任何第三方商标无关。</div>
-    <div class="disclaim">安装包仅从官方仓库发布，请勿从其它渠道下载，以免安装被篡改的版本。</div>
+    <div class="fl"><a href="#top" data-zh="foot_home">首页</a><a href="#news" data-zh="foot_news">资讯</a><a href="#download" data-zh="foot_dl">下载</a><a href="#about" data-zh="foot_about">介绍</a><a href="/zhihenkeji/" data-zh="foot_brand">智恨科技官网</a><a href="/" data-zh="foot_chat">OVO 聊天室</a><a href="admin.html" data-zh="foot_admin">管理</a></div>
+    <div data-zh-html="foot_copy">© 2026 COVEPVP · 由 <a href="/zhihenkeji/">智恨网络科技</a> 出品 · 本站为游戏展示与下载站点，与任何第三方商标无关。</div>
+    <div class="disclaim" data-zh="dl_disclaim">安装包仅从官方仓库发布，请勿从其它渠道下载，以免安装被篡改的版本。</div>
   </div>
 </footer>
 
@@ -227,6 +228,8 @@ const RAW  = 'https://raw.githubusercontent.com/xuxiaofeng2026-debug/OvO/main/CO
 let NEWS = [];
 
 const $ = s => document.querySelector(s);
+/* 多语言取词：词库缺失时用中文兜底 */
+const ZHt = (k, fb) => { try { return (window.ZH && window.ZH.t(k)) || fb; } catch (e) { return fb; } };
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDate = t => { const d = t ? new Date(t) : null; if (!d || isNaN(d)) return ''; const p=n=>String(n).padStart(2,'0');
   return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; };
@@ -249,7 +252,7 @@ function renderNews(){
   const list = NEWS.filter(n => !q || (n.title + n.summary + (n.tag||'')).toLowerCase().includes(q));
   $('#newsGrid').innerHTML = list.map((n, i) => `
     <article class="card" data-i="${i}">
-      <div class="thumb ${i % 2 ? 'alt' : ''}"><span class="tag">${esc(n.tag || '资讯')}</span></div>
+      <div class="thumb ${i % 2 ? 'alt' : ''}"><span class="tag">${esc(n.tag || ZHt('js_notag','资讯'))}</span></div>
       <div class="body">
         <h3>${esc(n.title)}</h3>
         <p>${esc(n.summary || '')}</p>
@@ -268,8 +271,8 @@ $('#burger').onclick = () => $('#searchBox').classList.toggle('show');
 const DL = {
   version: '2.5',
   items: [
-    { ic:'📱', name:'COVEPVP-v2.5.apk', note:'安卓安装包 · 57 MB', url:'https://glmegf-ef.xin/dl/COVEPVP-v2.5.apk' },
-    { ic:'🌐', name:'COVEPVP 网页版（免安装）', note:'直接在线玩 · 无需下载', url:'https://glmegf-ef.xin/COVEPVP/game/index.html' },
+    { ic:'📱', name:'COVEPVP-v2.5.apk', note:ZHt('dl1n','安卓安装包 · 57 MB'), url:'https://glmegf-ef.xin/dl/COVEPVP-v2.5.apk' },
+    { ic:'🌐', name:'COVEPVP 网页版（免安装）', note:ZHt('dl2n','直接在线玩 · 无需下载'), url:'https://glmegf-ef.xin/COVEPVP/game/index.html' },
   ]
 };
 
@@ -277,18 +280,22 @@ function loadDownload(){
   const box = $('#dlBox');
   const q = ($('#q').value || '').trim().toLowerCase();
   const list = q ? DL.items.filter(a => a.name.toLowerCase().includes(q)) : DL.items;
-  $('#dlCount').textContent = 'v' + DL.version + ' · ' + list.length + ' 个文件';
-  if (!list.length){ box.innerHTML = '<div class="empty">没有匹配的文件</div>'; return; }
+  $('#dlCount').textContent = ZHt('js_dlcount', 'v{ver} · {n} 个文件').replace('{ver}', DL.version).replace('{n}', list.length);
+  if (!list.length){ box.innerHTML = '<div class="empty">' + ZHt('js_nomatch','没有匹配的文件') + '</div>'; return; }
   box.innerHTML = list.map(a => `
     <div class="dl-row">
       <div class="dl-ic">${a.ic}</div>
-      <div class="dl-main"><b>${esc(a.name)}</b><span>${esc(a.note)} · 直连下载</span></div>
-      <a class="btn btn-pr" href="${esc(a.url)}" rel="noopener">下载</a>
+      <div class="dl-main"><b>${esc(a.name)}</b><span>${esc(a.note)} · ${ZHt('js_direct','直连下载')}</span></div>
+      <a class="btn btn-pr" href="${esc(a.url)}" rel="noopener">${ZHt('js_download','下载')}</a>
     </div>`).join('');
 }
 
 loadNews();
 loadDownload();
+/* 切换语言后，把 JS 渲染的内容也重刷一遍 */
+window.ZH_ONAPPLY = () => { try { renderNews(); loadDownload(); } catch (e) {} };
 </script>
+<script src="./i18n.js?v=20270102Z3"></script>
+<script src="/i18n/core.js?v=20270102Z3"></script>
 </body>
 </html>

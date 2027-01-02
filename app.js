@@ -2,6 +2,8 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/* 多语言取词：zh_lang 由 /i18n/core.js 管理，词库缺失时用中文兜底 */
+const ZT = (k, fb) => { try { return (window.ZH && window.ZH.t(k)) || fb; } catch (e) { return fb; } };
 const DEFAULT_AV = 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" rx="16" fill="#5B8DEF"/><text x="40" y="54" font-size="40" fill="#fff" text-anchor="middle" font-family="sans-serif">O</text></svg>');
 const avatar = (u, size = '', uid = null) => `<img class="avatar ${size}${uid ? ' clickable' : ''}" src="${esc(u.avatar || DEFAULT_AV)}" alt="" ${uid ? `data-uid="${uid}" onclick="openUserCard(event,${uid})" title="查看名片"` : ''} onerror="this.onerror=null;this.src='${DEFAULT_AV}'">`;
 const fmtTime = t => { const d = new Date(Number(t) || 0), n = new Date(); if (!t || isNaN(d.getTime())) return ''; if (d.toDateString() === n.toDateString()) return d.toTimeString().slice(0, 5); return `${d.getMonth() + 1}/${d.getDate()}`; };
@@ -1680,6 +1682,20 @@ function confirmBox(text, onYes) {
   $('#cfmYes').onclick = () => { closeModal(); onYes(); };
 }
 
+/* 语言切换后：登录页与侧栏标签就地换语言 */
+window.ZH_ONAPPLY = () => {
+  try {
+    const h = location.hash || '';
+    if (document.querySelector('.auth') || h.indexOf('login') >= 0 || h.indexOf('register') >= 0) { renderAuth(); return; }
+    $$('.rail-item[data-nav], .mnav-item[data-nav]').forEach(b => {
+      const k = NKEY[b.dataset.nav];
+      if (!k) return;
+      const sp = b.querySelector('span');
+      if (sp) sp.textContent = ZT(k, sp.textContent);
+    });
+  } catch (e) {}
+};
+
 /* ============ 登录页 ============ */
 /* 内置备用地址留空：旧的那台（lumina2.gt.tc）已整站宕机，填进去只会让人白等。
    现在只认用户自己填过、并测试通过的地址。 */
@@ -1725,17 +1741,17 @@ function renderAuth() {
     <div class="auth-card">
       <div class="auth-logo"><img src="/ovo-icon.png?v=20261219f" alt="OVO"></div>
       <h1>OVO 聊天室</h1>
-      <p class="sub">聊天 · 视频 · 论坛 · Web 版</p>
+      <p class="sub">${ZT('auth_sub', '聊天 · 视频 · 论坛 · Web 版')}</p>
       <div class="tabs-auth">
-        <button class="${mode === 'login' ? 'on' : ''}" onclick="location.hash='${baseOn ? '#login-bak' : '#login'}'">登录</button>
-        <button class="${mode === 'register' ? 'on' : ''}" onclick="location.hash='${baseOn ? '#register-bak' : '#register'}'">注册</button>
+        <button class="${mode === 'login' ? 'on' : ''}" onclick="location.hash='${baseOn ? '#login-bak' : '#login'}'">${ZT('auth_login', '登录')}</button>
+        <button class="${mode === 'register' ? 'on' : ''}" onclick="location.hash='${baseOn ? '#register-bak' : '#register'}'">${ZT('auth_register', '注册')}</button>
       </div>
       <div id="authForm"></div>
       ${authServerBar()}
       <div class="auth-foot">© 2026 ovo-chatslo · Web 版<br>
-        <span class="auth-by">由 <a href="/zhihenkeji/">智恨网络科技</a> 出品 ·
-        <a href="/zhihenkeji/#apps">软件下载</a> ·
-        <a href="/COVEPVP/">COVE PVP 官网</a></span></div>
+        <span class="auth-by">${ZT('auth_by', '由 <a href="/zhihenkeji/">智恨网络科技</a> 出品')} ·
+        <a href="/zhihenkeji/#apps">${ZT('auth_dl', '软件下载')}</a> ·
+        <a href="/COVEPVP/">${ZT('auth_game', 'COVE PVP 官网')}</a></span></div>
     </div>
   </div>`;
   renderAuthForm(mode);
@@ -1744,11 +1760,11 @@ function renderAuthForm(mode) {
   const box = $('#authForm'); if (!box) return;
   if (mode === 'login') {
     const bakNow = onBackupServer();
-    box.innerHTML = `<div class="field"><label>${bakNow ? '备用服务器账号' : '账号 ID / 邮箱'}</label><input id="aUid" placeholder="${bakNow ? '昵称或 UUID' : '输入官方账号 ID 或邮箱'}" value=""></div>
-      <div class="field"><label>密码</label><input id="aPwd" type="password" placeholder="输入密码" value=""></div>
+    box.innerHTML = `<div class="field"><label>${ZT('auth_uid', '账号 ID / 邮箱')}</label><input id="aUid" placeholder="${ZT('auth_uid_ph', '输入官方账号 ID 或邮箱')}" value=""></div>
+      <div class="field"><label>${ZT('auth_pwd', '密码')}</label><input id="aPwd" type="password" placeholder="${ZT('auth_pwd_ph', '输入密码')}" value=""></div>
       <div class="auth-err" id="authErr">${(() => { const t = Number(localStorage.getItem('ovo_kick_at') || 0); return (t && Date.now() - t < 10 * 60 * 1000) ? '登录状态刚刚失效（可能在其他设备登录），请重新登录' : ''; })()}</div>
-      <button class="btn btn-primary btn-block" id="authSubmit">登 录</button>
-      <div class="demo-tip">${bakNow ? '正在用 <b>备用服务器</b> 登录（独立账号，与官方不互通）' : '使用你的 <b>OVO 官方账号</b> 登录（与安卓 App 同一账号体系）'}</div>`;
+      <button class="btn btn-primary btn-block" id="authSubmit">${ZT('auth_submit', '登 录')}</button>
+      <div class="demo-tip">${bakNow ? '正在用 <b>备用服务器</b> 登录（独立账号，与官方不互通）' : ZT('auth_tip', '使用你的 <b>OVO 官方账号</b> 登录（与安卓 App 同一账号体系）')}</div>`;
     $('#authSubmit').onclick = async () => {
       const btn = $('#authSubmit'); btn.disabled = true; btn.textContent = '登录中…';
       window.__ovoAuthProgress = t => { try { if (btn && btn.disabled) btn.textContent = t || '登录中…'; } catch (e) {} };
@@ -1814,19 +1830,20 @@ function renderAuthForm(mode) {
 }
 
 /* ============ 主框架 ============ */
+const NKEY = { chat: 'nav_chat', friends: 'nav_friends', groups: 'nav_groups', forum: 'nav_forum', checkin: 'nav_checkin', settings: 'nav_me', admin: 'nav_admin' };
 const NAV = [
-  { key: 'chat', icon: 'chat', label: '消息' },
-  { key: 'friends', icon: 'friends', label: '好友' },
-  { key: 'groups', icon: 'group', label: '群聊' },
-  { key: 'forum', icon: 'forum', label: '论坛' },
-  { key: 'checkin', icon: 'checkin', label: '签到' },
-  { key: 'settings', icon: 'settings', label: '我的' },
+  { key: 'chat', icon: 'chat', label: ZT('nav_chat', '消息') },
+  { key: 'friends', icon: 'friends', label: ZT('nav_friends', '好友') },
+  { key: 'groups', icon: 'group', label: ZT('nav_groups', '群聊') },
+  { key: 'forum', icon: 'forum', label: ZT('nav_forum', '论坛') },
+  { key: 'checkin', icon: 'checkin', label: ZT('nav_checkin', '签到') },
+  { key: 'settings', icon: 'settings', label: ZT('nav_me', '我的') },
 ];
 function renderShell() {
   const me = API.getMe();
   const isAdmin = me.is_admin;
   const navs = [...NAV];
-  if (isAdmin) navs.splice(7, 0, { key: 'admin', icon: 'admin', label: '管理' });
+  if (isAdmin) navs.splice(7, 0, { key: 'admin', icon: 'admin', label: ZT('nav_admin', '管理') });
   $('#app').innerHTML = `<div class="shell" id="shell">
     <div class="rail" id="rail">
       <button class="rail-expand" onclick="toggleRail()" title="展开侧边栏">»</button>
@@ -3254,7 +3271,7 @@ function modalAnnounce() { modal('发布系统公告', `<div class="field"><labe
 
 /* ============ 我的 / 设置 ============ */
 const WIN_VER = '3.0.55';
-const BUILD = '20270102Z2';
+const BUILD = '20270102Z3';
 
 /* ---------- 身份识别：站长 / 管理员 / 审核员 / 群主 / 群管理员 / 普通成员 ---------- */
 let IDENT = null;
