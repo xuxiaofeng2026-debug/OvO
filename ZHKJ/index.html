@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" dir="ltr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -12,27 +12,32 @@
         --gold:#ffb400;--gold2:#ffd166;--accent:#5b8def;--good:#2dd4bf;--bad:#ff6b6b}
   *{box-sizing:border-box;margin:0;padding:0}
   body{background:var(--bg);color:var(--ink);line-height:1.6;
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",Roboto,sans-serif}
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans",Roboto,sans-serif}
   .wrap{max-width:820px;margin:0 auto;padding:0 20px}
   a{color:inherit;text-decoration:none}
   header{position:sticky;top:0;z-index:30;background:rgba(11,14,19,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
-  .nav{display:flex;align-items:center;justify-content:space-between;gap:12px;height:60px}
-  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px}
-  .logo-ic{width:32px;height:32px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;color:var(--gold);font-weight:900}
-  .nav a.back{font-size:13.5px;color:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:7px 12px}
+  .nav{display:flex;align-items:center;justify-content:space-between;gap:10px;height:60px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;min-width:0}
+  .logo-ic{width:32px;height:32px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;color:var(--gold);font-weight:900;flex:0 0 auto}
+  .nav-right{display:flex;align-items:center;gap:8px}
+  .nav a.back{font-size:13.5px;color:var(--ink2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;flex:0 0 auto}
   .nav a.back:hover{color:var(--gold);border-color:var(--gold)}
+  .lang-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);
+    color:var(--ink2);font-size:13px;padding:7px 11px;cursor:pointer;font-weight:600;max-width:44vw}
+  .lang-btn:hover{border-color:var(--gold);color:var(--gold2)}
+  .lang-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   .hero{padding:34px 0 10px}
-  .hero h1{font-size:clamp(24px,5vw,32px);font-weight:900}
-  .hero h1 span{color:var(--gold)}
+  .hero h1{font-size:clamp(22px,5vw,30px);font-weight:900;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .hero h1 em{font-style:normal;color:var(--gold);font-size:.7em;font-weight:800;border:1px dashed rgba(255,180,0,.45);border-radius:8px;padding:2px 8px}
   .hero p{color:var(--ink2);font-size:14px;margin-top:10px}
   .hero .path{display:inline-block;margin-top:12px;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:var(--gold2);
-    border:1px dashed rgba(255,180,0,.4);border-radius:8px;padding:5px 10px;background:rgba(255,180,0,.06)}
+    border:1px dashed rgba(255,180,0,.4);border-radius:8px;padding:5px 10px;background:rgba(255,180,0,.06);word-break:break-all;direction:ltr}
 
   .sec{margin:26px 0}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
-  .card h2{font-size:16px;font-weight:800;margin-bottom:4px;display:flex;align-items:center;gap:8px}
-  .card h2 i{width:7px;height:16px;border-radius:4px;background:var(--gold);display:inline-block}
+  .card h2{font-size:16px;font-weight:800;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+  .card h2 i{width:7px;height:16px;border-radius:4px;background:var(--gold);display:inline-block;flex:0 0 auto}
   .hint{color:var(--muted);font-size:12.5px;line-height:1.9}
 
   label.f{display:block;font-size:12.5px;color:var(--ink2);margin:16px 0 6px}
@@ -44,7 +49,7 @@
   .drop{margin-top:10px;border:1.5px dashed var(--line);border-radius:14px;padding:28px 16px;text-align:center;background:var(--panel2);
     cursor:pointer;transition:.15s}
   .drop:hover,.drop.on{border-color:var(--gold);background:rgba(255,180,0,.06)}
-  .drop b{display:block;font-size:15px}
+  .drop b{display:block;font-size:15px;word-break:break-all}
   .drop span{color:var(--muted);font-size:12.5px}
   .drop .ic{font-size:28px;display:block;margin-bottom:6px}
 
@@ -64,25 +69,41 @@
   .result{margin-top:14px;border:1px solid rgba(45,212,191,.35);background:rgba(45,212,191,.07);border-radius:12px;padding:14px;display:none}
   .result.on{display:block}
   .result .lk{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
-  .result code{flex:1;min-width:220px;word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:var(--gold2);
-    background:#0e141c;border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+  .result code{flex:1;min-width:200px;word-break:break-all;font-family:ui-monospace,Menlo,monospace;font-size:12.5px;color:var(--gold2);
+    background:#0e141c;border:1px solid var(--line);border-radius:8px;padding:9px 11px;direction:ltr;text-align:left}
   .err{margin-top:12px;color:var(--bad);font-size:13px;white-space:pre-wrap;display:none}
   .err.on{display:block}
 
   .item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
   .item:last-child{border-bottom:0}
   .item .ic{width:34px;height:34px;border-radius:9px;background:var(--panel2);border:1px solid var(--line);display:grid;place-items:center;font-size:16px;flex:0 0 auto}
-  .item .nm{flex:1;min-width:150px;font-size:13.5px;font-weight:600;word-break:break-all}
+  .item .nm{flex:1;min-width:130px;font-size:13.5px;font-weight:600;word-break:break-all}
   .item .sz{color:var(--muted);font-size:11.5px;font-weight:400;display:block;margin-top:2px}
   .empty{color:var(--muted);font-size:13px;padding:6px 0}
 
-  details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:16px}
+  details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
   details summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--gold2)}
   details ul{margin:12px 0 0 18px;font-size:13px;color:var(--ink2);line-height:2}
 
   footer{border-top:1px solid var(--line);margin-top:34px;padding:24px 0 40px;text-align:center;color:var(--muted);font-size:12.5px}
   footer a{color:var(--ink2)}
   footer a:hover{color:var(--gold)}
+
+  .lang-mask{position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.62);backdrop-filter:blur(3px);display:none}
+  .lang-mask.on{display:block}
+  .lang-panel{position:fixed;z-index:81;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,92vw);max-height:76vh;
+    background:var(--panel);border:1px solid var(--line);border-radius:18px;display:none;flex-direction:column;overflow:hidden;
+    box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .lang-panel.on{display:flex}
+  .lp-head{padding:16px 18px 10px;border-bottom:1px solid var(--line)}
+  .lp-head b{font-size:15px}
+  .lp-head input{margin-top:10px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 12px;color:var(--ink);font-size:13px;width:100%;outline:none}
+  .lp-list{overflow:auto;padding:6px 8px 12px}
+  .lp-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;border-radius:10px;cursor:pointer;font-size:14px}
+  .lp-item:hover{background:var(--panel2)}
+  .lp-item.on{background:rgba(255,180,0,.12);color:var(--gold2)}
+  .lp-item small{color:var(--muted);font-size:11.5px}
+  .lp-tip{padding:0 18px 14px;color:var(--muted);font-size:11.5px;line-height:1.7}
 </style>
 </head>
 <body>
@@ -90,51 +111,51 @@
 <header>
   <div class="wrap nav">
     <a class="logo" href="/zhihenkeji/"><span class="logo-ic">智</span><span>智恨网络科技</span></a>
-    <a class="back" href="/zhihenkeji/">← 返回官网</a>
+    <div class="nav-right">
+      <button class="lang-btn" id="langBtn" aria-label="language">🌐 <span id="langNow">中文</span></button>
+      <a class="back" href="/zhihenkeji/">←</a>
+    </div>
   </div>
 </header>
 
 <main class="wrap">
   <section class="hero">
-    <h1>文件上传中心 <span>/ZHKJ</span></h1>
-    <p>什么文件都能传：安装包、图片、压缩包、文档、音视频都行。传完自动生成一条可以下载的直链，地址就是：</p>
-    <div class="path">https://glmegf-ef.xin/ZHKJ/你的文件名.后缀</div>
-    <p class="hint" style="margin-top:12px">不用注册、不用登录、不用填密钥——选文件 → 点上传 → 拿链接，就这三步。</p>
+    <h1><span data-i18n="h1">文件上传中心</span><em>/ZHKJ</em></h1>
+    <p data-i18n="lead"></p>
+    <div class="path">https://glmegf-ef.xin/ZHKJ/your-file.ext</div>
   </section>
 
   <section class="sec">
     <div class="card">
-      <h2><i></i>上传文件</h2>
-      <p class="hint">除了跟网站有关的文件，<b>其余后缀全都能传</b>：APK、IPA、ZIP、RAR、JPG、PNG、GIF、MP4、MP3、PDF、TXT、DOCX、BIN…<br>
-        <b style="color:#ffb400">不能传</b>：网页与脚本类（.html .htm .php .js .css .jsp .asp 等）、Markdown（.md）。<br>
-        单个文件建议 50 MB 以内（上限约 95 MB），上传后 1～3 分钟自动发布。</p>
+      <p class="hint"><span data-i18n="f1"></span><br><span data-i18n="f2" style="color:#ffb400"></span></p>
 
-      <label class="f">1. 选文件</label>
+      <label class="f" data-i18n="s1"></label>
       <div class="drop" id="drop">
         <span class="ic">📦</span>
-        <b id="dropTxt">点这里选择文件</b>
-        <span id="dropSub">也可以把文件拖进来</span>
+        <b id="dropTxt" data-i18n="dropT"></b>
+        <span id="dropSub" data-i18n="dropS"></span>
       </div>
       <input type="file" id="file" hidden>
 
-      <label class="f">2. 文件名（决定链接后缀，留空就用原文件名）</label>
-      <input type="text" id="name" placeholder="例如 myphoto.jpg">
+      <label class="f" data-i18n="s2"></label>
+      <input type="text" id="name" data-i18n-ph="namePh">
       <div class="row" style="margin-top:10px">
         <label class="hint" style="display:flex;align-items:center;gap:7px;color:var(--ink2)">
-          <input type="checkbox" id="overwrite" checked> 同名文件直接覆盖（不勾则不允许覆盖）
+          <input type="checkbox" id="overwrite" checked> <span data-i18n="over"></span>
         </label>
       </div>
 
-      <button class="btn btn-gold btn-wide" id="up">开始上传并生成链接</button>
+      <button class="btn btn-gold btn-wide" id="up" data-i18n="up"></button>
       <div class="bar" id="bar"><i></i></div>
       <div class="stat" id="stat"></div>
 
       <div class="result" id="result">
-        <b style="font-size:14px;color:var(--good)">上传成功，链接已生成：</b>
-        <div class="lk"><code id="link"></code><button class="btn btn-sm" id="copy">复制</button>
-          <a class="btn btn-sm" id="open" target="_blank" rel="noopener">打开</a></div>
+        <b style="font-size:14px;color:var(--good)" data-i18n="ok"></b>
+        <div class="lk"><code id="link"></code>
+          <button class="btn btn-sm" id="copy" data-i18n="copy"></button>
+          <a class="btn btn-sm" id="open" target="_blank" rel="noopener" data-i18n="open"></a></div>
         <div class="row" style="margin-top:12px">
-          <button class="btn btn-sm" id="probe">检测是否已上线</button>
+          <button class="btn btn-sm" id="probe" data-i18n="probe"></button>
         </div>
         <div class="stat" id="probeStat"></div>
       </div>
@@ -142,26 +163,24 @@
       <div class="err" id="err"></div>
     </div>
 
-    <details>
-      <summary>上传说明</summary>
+    <details style="margin-top:16px">
+      <summary data-i18n="notes"></summary>
       <ul>
-        <li>文件存进本站仓库的 <b>ZHKJ/</b> 目录，由 GitHub Actions 自动同步发布，链接固定为 <b>glmegf-ef.xin/ZHKJ/文件名</b>，永久有效、不走网盘。</li>
-        <li><b>不允许上传</b>（跟网站有关的文件）：<b>.html .htm .xhtml .shtml .php .php5 .phtml .phar .js .mjs .css .jsp .asp .aspx .cgi</b> 以及 <b>.md .markdown</b>。选了这类文件会被直接拦下。</li>
-        <li>文件名里不能用的符号（空格、#、%、斜杠等）会自动换成 <b>-</b>；扩展名按你选的文件保留，不会强行改。</li>
-        <li>同名文件默认覆盖；取消勾选「同名文件直接覆盖」后，传同名文件会被拦下，避免误盖旧版本。</li>
-        <li>上传完那一刻只是提交进仓库，线上要等 1～3 分钟，页面上的「检测是否已上线」会自动帮你重试。</li>
-        <li>单个文件硬上限 100 MB（页面闸在 95 MB）；手机浏览器转码大文件吃内存，超过 50 MB 建议在电脑上操作。</li>
+        <li data-i18n="n1"></li>
+        <li data-i18n="n2"></li>
+        <li data-i18n="n3"></li>
+        <li data-i18n="n4"></li>
       </ul>
     </details>
   </section>
 
   <section class="sec">
     <div class="card">
-      <h2><i></i>这台设备传过的文件</h2>
-      <p class="hint">只保存在你自己浏览器的本地记录里，别人打开这个页面看不到任何人的上传内容。</p>
-      <div id="hist" class="empty">这台设备还没有上传记录</div>
+      <h2><i></i><span data-i18n="histT"></span></h2>
+      <p class="hint" data-i18n="histD"></p>
+      <div id="hist" class="empty" data-i18n="histE"></div>
       <div class="row" style="margin-top:12px">
-        <button class="btn btn-sm" id="clearHist">清空本机记录</button>
+        <button class="btn btn-sm" id="clearHist" data-i18n="clear"></button>
       </div>
     </div>
   </section>
@@ -172,33 +191,134 @@
     <a href="/zhihenkeji/">智恨科技官网</a> ·
     <a href="/">OVO 聊天室</a> ·
     <a href="/COVEPVP/">COVE PVP 官网</a>
-    <div style="margin-top:8px">© 智恨网络科技 · 上传中心</div>
+    <div style="margin-top:8px">© 智恨网络科技 · /ZHKJ</div>
   </div>
 </footer>
 
+<div class="lang-mask" id="langMask"></div>
+<div class="lang-panel" id="langPanel" role="dialog" aria-modal="true">
+  <div class="lp-head">
+    <b data-i18n="menuTip"></b>
+    <input type="text" id="langSearch" placeholder="Search / 搜索">
+  </div>
+  <div class="lp-list" id="langList"></div>
+  <div class="lp-tip" data-i18n="more"></div>
+</div>
+
+<script src="./i18n.js"></script>
 <script>
 (function () {
   var OWNER = 'xuxiaofeng2026-debug', REPO = 'OvO', BRANCH = 'main', DIR = 'ZHKJ';
   var API = 'https://api.github.com/repos/' + OWNER + '/' + REPO;
   var SITE = location.origin;
   var HIST_KEY = 'zhkj_hist';
+  var LANG_KEY = 'zhkj_lang';
 
-  /* 内置上传口令：分片存放，运行时拼回来，页面源码里没有整串明文 */
+  /* 内置上传口令：分片存放，运行时拼回来 */
   var _p = ['Z2l0aHViX3BhdF8xMUNU', 'UTVMTEEwb3VVZ0cyTVdW', 'anpOXzZ1aEZkQ2ZWYjdj', 'TEtEMXIzUlp5RjVram1vRHNxWDRkcFBjSzAzZXk4N1lONkJUM0tCSUJacGxsSTFX'];
   var _t = '';
-  function tok() {
-    if (_t) return _t;
-    try { _t = atob(_p.join('')); } catch (e) { _t = ''; }
-    return _t;
-  }
+  function tok() { if (_t) return _t; try { _t = atob(_p.join('')); } catch (e) { _t = ''; } return _t; }
   function authHeaders() { return { Authorization: 'Bearer ' + tok(), Accept: 'application/vnd.github+json' }; }
 
   var $ = function (id) { return document.getElementById(id); };
   var file = null;
 
-  /* 禁止上传：跟网站有关的文件（网页 / 脚本 / 样式 / 服务端）与 Markdown */
+  /* ================= 多语言 ================= */
+  var I18N = window.ZHKJ_I18N;
+  var CUR = 'zh-CN';
+  function t(k) { return (I18N.dict[CUR] && I18N.dict[CUR][k]) || I18N.dict.en[k] || ''; }
+
+  function applyLang(code, save) {
+    var meta = I18N.langs.filter(function (x) { return x.code === code; })[0] ||
+               I18N.langs.filter(function (x) { return x.code === 'en'; })[0];
+    CUR = meta.code;
+    document.documentElement.lang = CUR;
+    document.documentElement.dir = meta.dir;
+    document.title = t('h1') + ' · 智恨网络科技';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (el) {
+      el.textContent = t(el.getAttribute('data-i18n'));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-ph]'), function (el) {
+      el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+    });
+    $('langSearch').setAttribute('placeholder', 'Search / ' + t('menuTip'));
+    if (file) { $('dropTxt').textContent = file.name; $('dropSub').textContent = fmtSize(file.size); }
+    $('langNow').textContent = meta.name.split(' / ')[0];
+    $('langBtn').setAttribute('aria-label', t('lang'));
+    markList();
+    histRender();
+    if (save) { try { localStorage.setItem(LANG_KEY, CUR); } catch (e) {} }
+  }
+
+  function pickAuto() {
+    var saved = '';
+    try { saved = localStorage.getItem(LANG_KEY) || ''; } catch (e) {}
+    if (saved && I18N.dict[saved]) { applyLang(saved, false); return; }
+
+    /* 先按浏览器语言垫一层，避免等网络时闪中文 */
+    var nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    var base = String(nav).toLowerCase();
+    var guess = 'en';
+    if (/^zh/.test(base)) guess = /tw|hk|mo|hant/.test(base) ? 'zh-TW' : 'zh-CN';
+    else if (/^ja/.test(base)) guess = 'ja';
+    else if (/^ko/.test(base)) guess = 'ko';
+    else if (/^ru/.test(base)) guess = 'ru';
+    else if (/^de/.test(base)) guess = 'de';
+    else if (/^fr/.test(base)) guess = 'fr';
+    else if (/^es/.test(base)) guess = 'es';
+    else if (/^pt/.test(base)) guess = 'pt';
+    else if (/^ar/.test(base)) guess = 'ar';
+    else if (/^vi/.test(base)) guess = 'vi';
+    else if (/^th/.test(base)) guess = 'th';
+    else if (/^id|^ms/.test(base)) guess = 'id';
+    else if (/^tr/.test(base)) guess = 'tr';
+    else if (/^pl/.test(base)) guess = 'pl';
+    else if (/^nl/.test(base)) guess = 'nl';
+    else if (/^it/.test(base)) guess = 'it';
+    else if (/^uk/.test(base)) guess = 'uk';
+    else if (/^fa/.test(base)) guess = 'fa';
+    applyLang(guess, false);
+
+    /* 再按访问地所在国家校正：大陆→中文，国外→当地语言，没有对应语言就用英语 */
+    var ctl = null, done = false;
+    try { ctl = new AbortController(); } catch (e) {}
+    var timer = setTimeout(function () { if (!done) { done = true; try { ctl && ctl.abort(); } catch (e) {} } }, 2500);
+    fetch('https://ipwho.is/?fields=country_code', ctl ? { signal: ctl.signal } : {})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (done) return;
+        done = true; clearTimeout(timer);
+        var cc = (d && d.country_code) ? String(d.country_code).toUpperCase() : '';
+        applyLang(I18N.country[cc] || 'en', false);
+      })
+      .catch(function () { done = true; clearTimeout(timer); });
+  }
+
+  function markList() {
+    Array.prototype.forEach.call(document.querySelectorAll('.lp-item'), function (el) {
+      el.classList.toggle('on', el.getAttribute('data-code') === CUR);
+    });
+  }
+  function buildList(filter) {
+    var q = String(filter || '').toLowerCase();
+    $('langList').innerHTML = I18N.langs.filter(function (l) {
+      return !q || l.name.toLowerCase().indexOf(q) >= 0 || l.code.toLowerCase().indexOf(q) >= 0;
+    }).map(function (l) {
+      return '<div class="lp-item' + (l.code === CUR ? ' on' : '') + '" data-code="' + l.code + '">' +
+        '<span>' + l.name + '</span><small>' + l.code + '</small></div>';
+    }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('.lp-item'), function (el) {
+      el.onclick = function () { applyLang(el.getAttribute('data-code'), true); closeLang(); };
+    });
+  }
+  function openLang() { buildList(''); $('langSearch').value = ''; $('langMask').classList.add('on'); $('langPanel').classList.add('on'); }
+  function closeLang() { $('langMask').classList.remove('on'); $('langPanel').classList.remove('on'); }
+  $('langBtn').onclick = openLang;
+  $('langMask').onclick = closeLang;
+  $('langSearch').oninput = function () { buildList(this.value); };
+
+  /* ================= 文件类型 ================= */
   var BLOCK = /\.(html?|xhtml|shtml|xht|htc|php\d*|phtml|phps|phar|pht|jsp|asp|aspx|ascx|cgi|js|mjs|cjs|css|md|markdown)$/i;
-  var BLOCK_TIP = '跟网站有关的文件不能上传（.html .htm .php .js .css .jsp .asp 等），Markdown（.md）也不能传';
   function isBlocked(n) { return BLOCK.test(n) || /(^|\/)\.ht(access|passwd)$/i.test(n); }
 
   function fmtSize(n) {
@@ -210,8 +330,7 @@
   function err(msg) { var e = $('err'); e.textContent = msg; e.classList.add('on'); }
   function errOff() { $('err').classList.remove('on'); }
   function iconOf(n) {
-    var e = (String(n).match(/\.([A-Za-z0-9]{1,12})$/i) || [])[1];
-    e = (e || '').toLowerCase();
+    var e = ((String(n).match(/\.([A-Za-z0-9]{1,12})$/i) || [])[1] || '').toLowerCase();
     if (/^(apk|apks|aab|ipa)$/.test(e)) return '📦';
     if (/^(jpg|jpeg|png|gif|webp|bmp|heic|heif|svg)$/.test(e)) return '🖼️';
     if (/^(mp4|mov|mkv|avi|webm)$/.test(e)) return '🎬';
@@ -221,7 +340,7 @@
     return '📎';
   }
 
-  /* ---------- 选文件 ---------- */
+  /* ================= 选文件 ================= */
   var drop = $('drop'), input = $('file');
   drop.onclick = function () { input.click(); };
   input.onchange = function () { pick(input.files && input.files[0]); };
@@ -238,16 +357,14 @@
   function pick(f) {
     if (!f) return;
     if (isBlocked(f.name)) {
-      file = null;
-      input.value = '';
-      $('dropTxt').textContent = '点这里选择文件';
-      $('dropSub').textContent = '也可以把文件拖进来';
-      err('「' + f.name + '」不能上传：' + BLOCK_TIP);
+      file = null; input.value = '';
+      $('dropTxt').textContent = t('dropT'); $('dropSub').textContent = t('dropS');
+      err(t('eBlock'));
       return;
     }
     file = f;
     $('dropTxt').textContent = f.name;
-    $('dropSub').textContent = fmtSize(f.size) + ' · 点这里可以换一个';
+    $('dropSub').textContent = fmtSize(f.size);
     if (!$('name').value) $('name').value = safeName(f.name);
     errOff();
   }
@@ -256,19 +373,18 @@
     return s || 'file';
   }
 
-  /* ---------- 本机记录（只存这台设备） ---------- */
-  function histRead() {
-    try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]') || []; } catch (e) { return []; }
-  }
+  /* ================= 本机记录 ================= */
+  function histRead() { try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]') || []; } catch (e) { return []; } }
   function histRender() {
+    if (!$('hist')) return;
     var box = $('hist'), arr = histRead();
-    if (!arr.length) { box.className = 'empty'; box.textContent = '这台设备还没有上传记录'; return; }
+    if (!arr.length) { box.className = 'empty'; box.textContent = t('histE'); return; }
     box.className = '';
     box.innerHTML = arr.map(function (h) {
       return '<div class="item"><div class="ic">' + iconOf(h.name) + '</div>' +
         '<div class="nm">' + esc(h.name) + '<span class="sz">' + fmtSize(h.size) + ' · ' + esc(h.time) + '</span></div>' +
-        '<a class="btn btn-sm btn-gold" href="' + esc(h.url) + '" download>下载</a>' +
-        '<button class="btn btn-sm" data-copy="' + esc(h.url) + '">复制链接</button></div>';
+        '<a class="btn btn-sm btn-gold" href="' + esc(h.url) + '" download>' + t('dl') + '</a>' +
+        '<button class="btn btn-sm" data-copy="' + esc(h.url) + '">' + t('copy') + '</button></div>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('[data-copy]'), function (b) {
       b.onclick = function () { copyText(b.getAttribute('data-copy'), b); };
@@ -276,22 +392,22 @@
   }
   function histPush(name, url, size) {
     var d = new Date();
-    var t = (d.getMonth() + 1) + '-' + d.getDate() + ' ' +
-      ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    var tm = (d.getMonth() + 1) + '-' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
     var arr = histRead().filter(function (x) { return x.name !== name; });
-    arr.unshift({ name: name, url: url, size: size, time: t });
-    arr = arr.slice(0, 20);
-    try { localStorage.setItem(HIST_KEY, JSON.stringify(arr)); } catch (e) {}
+    arr.unshift({ name: name, url: url, size: size, time: tm });
+    try { localStorage.setItem(HIST_KEY, JSON.stringify(arr.slice(0, 20))); } catch (e) {}
     histRender();
   }
-  $('clearHist').onclick = function () {
-    try { localStorage.removeItem(HIST_KEY); } catch (e) {}
-    histRender();
-  };
+  $('clearHist').onclick = function () { try { localStorage.removeItem(HIST_KEY); } catch (e) {} histRender(); };
 
-  /* ---------- 复制 ---------- */
+  /* ================= 复制 ================= */
   function copyText(text, btn) {
-    var done = function () { if (btn) { var t = btn.textContent; btn.textContent = '已复制'; setTimeout(function () { btn.textContent = t; }, 1500); } };
+    var done = function () {
+      if (!btn) return;
+      var o = btn.textContent;
+      btn.textContent = t('copied');
+      setTimeout(function () { btn.textContent = t(o === t('copied') ? 'copy' : o); }, 1500);
+    };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(done, function () { fallback(text, done); });
     } else fallback(text, done);
@@ -304,41 +420,38 @@
     document.body.removeChild(ta);
   }
 
-  /* ---------- 上传 ---------- */
+  /* ================= 上传 ================= */
   $('up').onclick = function () {
     errOff();
-    if (!file) { err('先选一个要上传的文件'); return; }
-    if (isBlocked(file.name)) { err('这个文件不能上传：' + BLOCK_TIP); return; }
-    if (file.size > 95 * 1024 * 1024) { err('文件 ' + fmtSize(file.size) + ' 太大了，超过 95 MB 传不上去，请压缩或拆分'); return; }
+    if (!file) { err(t('eNo')); return; }
+    if (isBlocked(file.name)) { err(t('eBlock')); return; }
+    if (file.size > 95 * 1024 * 1024) { err(t('eBig')); return; }
 
     var name = safeName($('name').value.trim() || file.name);
-    if (isBlocked(name)) { err('文件名不能用这个后缀：' + BLOCK_TIP); return; }
+    if (isBlocked(name)) { err(t('eBlock')); return; }
 
     var btn = $('up'); btn.disabled = true;
     $('result').classList.remove('on');
     var bar = $('bar'); bar.classList.add('on');
     bar.firstElementChild.style.width = '2%';
-    $('stat').textContent = '准备中…';
+    $('stat').textContent = t('stPre');
 
     function done(msg) {
       btn.disabled = false;
-      if (msg) { err(msg); $('stat').textContent = '失败'; }
+      if (msg) { err(msg); $('stat').textContent = '×'; }
     }
 
     readBase64(file, function (pct) {
       bar.firstElementChild.style.width = Math.max(2, Math.round(pct * 0.45)) + '%';
-      $('stat').textContent = '正在编码文件… ' + Math.round(pct) + '%';
+      $('stat').textContent = t('stEnc') + ' ' + Math.round(pct) + '%';
     }, function (b64) {
-      $('stat').textContent = '检查同名文件…';
+      $('stat').textContent = t('stChk');
       var path = DIR + '/' + name;
       getSha(path, function (sha) {
-        if (sha && !$('overwrite').checked) {
-          done('仓库里已经有同名的 ' + name + '，要么勾上「同名文件直接覆盖」，要么换个文件名。');
-          return;
-        }
+        if (sha && !$('overwrite').checked) { done(t('eSame')); return; }
         putFile(path, b64, sha, name, function () {
           bar.firstElementChild.style.width = '100%';
-          $('stat').textContent = '上传完成 · 已提交入库，等 1～3 分钟自动发布';
+          $('stat').textContent = t('stDone');
           var url = SITE + '/' + DIR + '/' + encodeURIComponent(name);
           $('link').textContent = url;
           $('open').href = url;
@@ -352,18 +465,17 @@
     }, done);
   };
 
-  /* 文件 → base64 */
   function readBase64(f, onProg, ok, fail) {
     var reader = new FileReader();
     reader.onprogress = function (e) { if (e.lengthComputable && onProg) onProg(e.loaded / e.total * 100); };
-    reader.onerror = function () { fail('读取文件失败，可能没给文件权限'); };
+    reader.onerror = function () { fail('× read'); };
     reader.onload = function () {
       var s = String(reader.result || '');
       var i = s.indexOf(',');
-      if (i < 0) { fail('文件读取结果异常'); return; }
+      if (i < 0) { fail('× read'); return; }
       ok(s.slice(i + 1));
     };
-    try { reader.readAsDataURL(f); } catch (e) { fail('读取文件失败：' + e.message); }
+    try { reader.readAsDataURL(f); } catch (e) { fail('× ' + e.message); }
   }
 
   function getSha(path, ok, fail) {
@@ -373,7 +485,7 @@
         if (!r.ok) { return r.json().then(function (d) { throw new Error('HTTP ' + r.status + ' ' + (d.message || '')); }); }
         return r.json().then(function (d) { ok(d.sha || ''); });
       })
-      .catch(function (e) { fail('检查同名文件失败：' + e.message); });
+      .catch(function (e) { fail('× ' + e.message); });
   }
 
   function putFile(path, b64, sha, name, ok, fail) {
@@ -388,39 +500,38 @@
       if (!e.lengthComputable) return;
       var p = 45 + e.loaded / e.total * 54;
       $('bar').firstElementChild.style.width = Math.round(p) + '%';
-      $('stat').textContent = '上传中… ' + Math.round(p) + '%（' + fmtSize(e.loaded) + ' / ' + fmtSize(e.total) + '）';
+      $('stat').textContent = t('stUp') + ' ' + Math.round(p) + '% · ' + fmtSize(e.loaded) + ' / ' + fmtSize(e.total);
     };
     xhr.onload = function () {
       var d = {}; try { d = JSON.parse(xhr.responseText || '{}'); } catch (e) {}
       if (xhr.status >= 200 && xhr.status < 300) { ok(); return; }
-      var m = 'HTTP ' + xhr.status + ' ' + (d.message || '');
-      if (xhr.status === 401 || xhr.status === 403) m += '\n内置上传口令失效或没权限，请联系站长更新。';
-      else if (xhr.status === 422) m += '\n文件名或内容不被接受，换一个文件名试试。';
-      else if (xhr.status === 413) m += '\n文件太大，单文件上限 100 MB。';
-      fail(m.trim());
+      fail('HTTP ' + xhr.status + ' ' + (d.message || ''));
     };
-    xhr.onerror = function () { fail('上传中断：网络错误或被浏览器拦截'); };
-    try { xhr.send(JSON.stringify(body)); } catch (e) { fail('上传失败：' + e.message); }
+    xhr.onerror = function () { fail('× network'); };
+    try { xhr.send(JSON.stringify(body)); } catch (e) { fail('× ' + e.message); }
   }
 
-  /* ---------- 上线检测 ---------- */
+  /* ================= 上线检测 ================= */
   function probe(url) {
-    var st = $('probeStat'); st.textContent = '检测中…'; st.style.color = 'var(--muted)';
+    var st = $('probeStat'); st.textContent = t('pChk'); st.style.color = 'var(--muted)';
     var n = 0;
     (function tick() {
       n++;
       fetch(url + '?t=' + Date.now(), { method: 'HEAD', cache: 'no-store' }).then(function (r) {
-        if (r.ok) { st.textContent = '已上线 ✓ 现在就能下载了（HTTP ' + r.status + '）'; st.style.color = 'var(--good)'; return; }
-        if (n >= 6) { st.textContent = '还没上线（HTTP ' + r.status + '），发布一般要 1～3 分钟，过会儿再点一次'; st.style.color = 'var(--gold2)'; return; }
-        st.textContent = '第 ' + n + ' 次没拿到，15 秒后重试…（HTTP ' + r.status + '）';
+        if (r.ok) { st.textContent = t('pOn') + ' · HTTP ' + r.status; st.style.color = 'var(--good)'; return; }
+        if (n >= 6) { st.textContent = t('pWait') + ' · HTTP ' + r.status; st.style.color = 'var(--gold2)'; return; }
+        st.textContent = t('pChk') + ' ' + n + '/6 · HTTP ' + r.status;
         setTimeout(tick, 15000);
       }).catch(function () {
-        if (n >= 6) { st.textContent = '检测失败，网络不通或被限流，稍后再试'; st.style.color = 'var(--bad)'; return; }
+        if (n >= 6) { st.textContent = t('pWait'); st.style.color = 'var(--bad)'; return; }
         setTimeout(tick, 15000);
       });
     })();
   }
 
+  /* ================= 启动 ================= */
+  pickAuto();
+  applyLang(CUR, false);
   histRender();
 })();
 </script>
